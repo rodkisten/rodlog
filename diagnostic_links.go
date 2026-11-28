@@ -10,8 +10,15 @@ import (
 )
 
 func diagnosticCount(n int, noun string) string {
- if n!=1 { noun+="s" }
- return fmt.Sprintf("%d %s",n,noun)
+ if n != 1 {
+  switch noun {
+  case "quick fix":
+   noun = "quick fixes"
+  default:
+   noun += "s"
+  }
+ }
+ return fmt.Sprintf("%d %s", n, noun)
 }
 
 func fileHyperlink(file string, line, column int, opts Options) string {

@@ -167,7 +167,7 @@ func TestLowConfidenceQuickFixesAreHiddenUnlessVerbose(t *testing.T) {
 func TestTypeScriptLongCompilerMessageIsCollapsedOutsideVerbose(t *testing.T) {
 	message := strings.Join([]string{
 		"No overload matches this call.",
-		"Overload 1 gave the following error.",
+		"Overload 1 gave the following error with an intentionally very long signature that should not dominate a narrow terminal.",
 		"detail 1",
 		"detail 2",
 		"detail 3",
@@ -182,8 +182,11 @@ func TestTypeScriptLongCompilerMessageIsCollapsedOutsideVerbose(t *testing.T) {
 	normal := ansiPattern.ReplaceAllString(string(renderDiagnosticWithDetail(
 		d, SemanticColors{}, resolveDiagnosticIcons(DiagnosticIcons{}, true), SyntaxTheme{}, DetailNormal,
 	)), "")
-	if !strings.Contains(normal, "3 more compiler lines · --detail=verbose") || strings.Contains(normal, "detail 9") {
+	if !strings.Contains(normal, "6 more compiler lines · --detail=verbose") || strings.Contains(normal, "detail 9") {
 		t.Fatalf("normal detail did not collapse long compiler message: %q", normal)
+	}
+	if strings.Contains(normal, "dominate a narrow terminal") {
+		t.Fatalf("normal overload line was not truncated: %q", normal)
 	}
 	verbose := ansiPattern.ReplaceAllString(string(renderDiagnosticWithDetail(
 		d, SemanticColors{}, resolveDiagnosticIcons(DiagnosticIcons{}, true), SyntaxTheme{}, DetailVerbose,
@@ -206,5 +209,28 @@ func TestExpectedReceivedDoesNotRepeatCompareSuggestion(t *testing.T) {
 	}
 	if strings.Contains(plain, "Compare the expected and actual types") {
 		t.Fatalf("redundant suggestion still rendered: %q", plain)
+	}
+}
+
+
+func TestMultilineRelatedSignatureIsPreviewedOutsideVerbose(t *testing.T) {
+	d := &Diagnostic{
+		Tool:TypeScript, Level:Error, Code:"TS2322", Message:"bad serializable",
+		Related:[]*Diagnostic{{
+			File:"src/types.ts", Line:87, Column:1, Message:"Type declared here",
+			Signature:"type Serializable = | string\n| number\n| boolean\n| null\n| Serializable[]\n| { [key: string]: Serializable }",
+		}},
+	}
+	normal := ansiPattern.ReplaceAllString(string(renderDiagnosticWithDetail(
+		d, SemanticColors{}, resolveDiagnosticIcons(DiagnosticIcons{}, true), SyntaxTheme{}, DetailNormal,
+	)), "")
+	if !strings.Contains(normal, "type Serializable") || !strings.Contains(normal, "…") || strings.Contains(normal, "{ [key: string]: Serializable }") {
+		t.Fatalf("normal signature preview is too verbose: %q", normal)
+	}
+	verbose := ansiPattern.ReplaceAllString(string(renderDiagnosticWithDetail(
+		d, SemanticColors{}, resolveDiagnosticIcons(DiagnosticIcons{}, true), SyntaxTheme{}, DetailVerbose,
+	)), "")
+	if !strings.Contains(verbose, "{ [key: string]: Serializable }") {
+		t.Fatalf("verbose signature lost full declaration: %q", verbose)
 	}
 }

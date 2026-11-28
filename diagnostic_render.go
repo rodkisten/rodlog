@@ -290,17 +290,43 @@ func diagnosticMessageLines(d *Diagnostic, message string, detail DiagnosticDeta
 	if d == nil || d.Tool != TypeScript || detail == DetailVerbose {
 		return lines, 0
 	}
+
 	limit := len(lines)
+	maxRunes := 88
 	switch detail {
 	case DetailCompact:
 		limit = min(limit, 4)
+		maxRunes = 68
 	default:
 		limit = min(limit, 8)
 	}
-	if len(lines) <= limit {
-		return lines, 0
+
+	if d.Code == "TS2769" || strings.Contains(strings.ToLower(message), "no overload matches this call") {
+		if detail == DetailCompact {
+			limit = min(len(lines), 3)
+			maxRunes = 64
+		} else {
+			limit = min(len(lines), 5)
+			maxRunes = 76
+		}
 	}
-	return lines[:limit], len(lines) - limit
+
+	visible := append([]string(nil), lines[:limit]...)
+	for i := range visible {
+		visible[i] = truncateDiagnosticLine(visible[i], maxRunes)
+	}
+	return visible, len(lines) - limit
+}
+
+func truncateDiagnosticLine(line string, maxRunes int) string {
+	if maxRunes <= 1 {
+		return line
+	}
+	runes := []rune(strings.TrimRight(line, " \t"))
+	if len(runes) <= maxRunes {
+		return string(runes)
+	}
+	return string(runes[:maxRunes-1]) + "…"
 }
 
 func renderFixTextChange(out *strings.Builder, change DiagnosticTextChange, colors SemanticColors, theme SyntaxTheme) {
@@ -389,7 +415,7 @@ func renderRelatedDiagnostics(out *strings.Builder, parent *Diagnostic, colors S
 			for i, item := range candidates {
 				fmt.Fprintf(out, "    %d  %s %s\n", i+1,
 					wrapANSI(semanticColor(colors.Info, "36"), icons.Signature),
-					renderSignatureFocus(item, colors, theme),
+					renderSignatureFocusWithDetail(item, colors, theme, detail),
 				)
 				renderSignatureFocusHint(out, item, colors, icons)
 				if loc := formatDiagnosticLocation(item); loc != "" {
@@ -475,7 +501,7 @@ func renderRelatedDiagnostics(out *strings.Builder, parent *Diagnostic, colors S
 				fmt.Fprintf(out, "  %s %s", wrapANSI(semanticColor(colors.Location, "36"), icons.Location), wrapANSI("2", location))
 			}
 			out.WriteByte('\n')
-			fmt.Fprintf(out, "    %s %s\n", wrapANSI(semanticColor(colors.Info, "36"), icons.Signature), renderSignatureFocus(item, colors, theme))
+			fmt.Fprintf(out, "    %s %s\n", wrapANSI(semanticColor(colors.Info, "36"), icons.Signature), renderSignatureFocusWithDetail(item, colors, theme, detail))
 			renderSignatureFocusHint(out, item, colors, icons)
 			if item.Documentation != "" && detail != DetailCompact {
 				fmt.Fprintf(out, "    %s %s\n", wrapANSI(semanticColor(colors.Info, "36"), icons.Documentation), wrapANSI("2", item.Documentation))
@@ -495,6 +521,46 @@ func renderRelatedDiagnostics(out *strings.Builder, parent *Diagnostic, colors S
 	if hidden > 0 {
 		fmt.Fprintf(out, "  %s %s\n", wrapANSI("2", "…"), wrapANSI("2", diagnosticCount(hidden, "more related detail")+" · --detail=verbose"))
 	}
+}
+
+func renderSignatureFocusWithDetail(item *Diagnostic, colors SemanticColors, theme SyntaxTheme, detail DiagnosticDetail) string {
+	if item == nil || detail == DetailVerbose || !strings.Contains(item.Signature, "\n") {
+		return renderSignatureFocus(item, colors, theme)
+	}
+
+	clone := *item
+	lines := strings.Split(item.Signature, "\n")
+	limit := 4
+	if detail == DetailCompact {
+		limit = 2
+	}
+	if len(lines) <= limit {
+		return renderSignatureFocus(item, colors, theme)
+	}
+
+	selected := append([]string(nil), lines[:limit]...)
+	if item.SignatureFocus != "" {
+		focusLine := -1
+		for i, line := range lines {
+			if strings.Contains(line, item.SignatureFocus) {
+				focusLine = i
+				break
+			}
+		}
+		if focusLine >= limit {
+			selected = append([]string{lines[0], "…", lines[focusLine]}, selected[1:min(limit-1, len(selected))]...)
+			if detail == DetailCompact && len(selected) > 3 {
+				selected = selected[:3]
+			}
+		}
+	}
+	if len(selected) < len(lines) && (len(selected) == 0 || selected[len(selected)-1] != "…") {
+		selected = append(selected, "…")
+	}
+	clone.Signature = strings.Join(selected, "\n")
+	clone.SignatureFocusStart = -1
+	clone.SignatureFocusEnd = -1
+	return renderSignatureFocus(&clone, colors, theme)
 }
 
 func renderSignatureFocus(item *Diagnostic, colors SemanticColors, theme SyntaxTheme) string {

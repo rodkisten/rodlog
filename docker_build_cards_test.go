@@ -392,7 +392,7 @@ func TestDockerTimelineUsesCanonicalTypeScriptRenderer(t *testing.T) {
 	}
 	raw := out.String()
 	plain := ansiPattern.ReplaceAllString(raw, "")
-	for _, want := range []string{"◆ tsc", "ERROR", "[TS2322]", "src/index.ts:12:7", "Expected:", "Received:", "Compare the expected and actual types"} {
+	for _, want := range []string{"◆ tsc", "ERROR", "[TS2322]", "src/index.ts:12:7", "Expected:", "Received:"} {
 		if !strings.Contains(plain, want) { t.Fatalf("missing canonical TypeScript fragment %q:\n%s", want, plain) }
 	}
 	if !strings.Contains(raw, "\x1b[7;") && !strings.Contains(raw, "\x1b[1;7;") {

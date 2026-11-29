@@ -40,7 +40,7 @@ func TestRenderDisplayedCommandGetsASTHighlightAndSurface(t *testing.T) {
 	}, Options{Mode: Transform, Color: true}))
 	plain := ansiPattern.ReplaceAllString(got, "")
 
-	if !strings.Contains(plain, ">  pnpm --filter app build") {
+	if !strings.Contains(plain, "> pnpm --filter app build") {
 		t.Fatalf("displayed command changed unexpectedly: %q", plain)
 	}
 	if !strings.Contains(got, commandSurfaceBackground) {
@@ -63,5 +63,17 @@ func TestDecorateRenderedDurationsNeverTouchesANSIParameters(t *testing.T) {
 	plain := ansiPattern.ReplaceAllString(got, "")
 	if plain != "◷ 0.2s" {
 		t.Fatalf("visible duration was not decorated: %q", plain)
+	}
+}
+
+
+func TestVisibleANSITextOffsetsIgnoresControlSequences(t *testing.T) {
+	input := "\x1b[36m0.2s\x1b[0m \x1b]8;;https://example.com\x1b\\link\x1b]8;;\x1b\\"
+	plain, offsets := visibleANSITextOffsets(input)
+	if plain != "0.2s link" {
+		t.Fatalf("visible text mismatch: %q", plain)
+	}
+	if len(offsets) != len(plain)+1 {
+		t.Fatalf("offset map length=%d want %d", len(offsets), len(plain)+1)
 	}
 }

@@ -399,7 +399,7 @@ func renderDockerInstruction(command string, opts Options) string {
 		(len(command) == 3 || command[3] == ' ' || command[3] == '\t') {
 		source := strings.TrimSpace(command[3:])
 		highlighted := highlightShellCommandAST(source, opts)
-		wrapped := ansi.Wrap(highlighted, 48, "/:@-")
+		wrapped := ansi.Wrap(highlighted, 48, "/:@")
 		lines := strings.Split(wrapped, "\n")
 
 		info := semanticColor(opts.SemanticColors.Info, "36")

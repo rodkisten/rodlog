@@ -767,8 +767,11 @@ func TestDockerRunCommandUsesASTSemanticSyntaxHighlighting(t *testing.T) {
 	raw := out.String()
 	plain := ansiPattern.ReplaceAllString(raw, "")
 	for _, want := range []string{
-		" RUN ", "pnpm --filter @rodsandbox/runtime-agent build &&",
-		"pnpm --filter @rodsandbox/runtime-agent deploy --prod /bundle",
+		" RUN ",
+		"pnpm --filter @rodsandbox/runtime-agent build",
+		"pnpm --filter @rodsandbox/runtime-agent deploy",
+		"--prod",
+		"/bundle",
 	} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("AST command rendering lost %q:\n%s", want, plain)
@@ -787,6 +790,9 @@ func TestDockerRunCommandUsesASTSemanticSyntaxHighlighting(t *testing.T) {
 	}
 	if !strings.Contains(raw, "\x1b[1;7;38;2;10;20;30m RUN \x1b[0m") {
 		t.Fatalf("RUN badge is not visually distinct:\n%q", raw)
+	}
+	if strings.Contains(plain, "-\n-prod") {
+		t.Fatalf("responsive wrapping split a long flag token:\n%s", plain)
 	}
 }
 

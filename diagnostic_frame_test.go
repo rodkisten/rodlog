@@ -128,3 +128,32 @@ func TestDiagnosticFrameUsesStructuredSourceLines(t *testing.T) {
 		t.Fatalf("structured context should be faint: %q", got)
 	}
 }
+
+
+func TestStructuredSourceWindowUsesOriginalSpanCoordinates(t *testing.T) {
+	before, after := 1, 1
+	d := &Diagnostic{
+		Tool: TypeScript,
+		File: "src/window.ts",
+		Line: 42,
+		Column: 7,
+		ContextBefore: &before,
+		ContextAfter: &after,
+		SourceLines: []string{
+			"const before = 1;",
+			"const target = nope;",
+			"const after = 3;",
+		},
+		Spans: []DiagnosticSpan{{
+			File:"src/window.ts", Line:42, Column:7, EndColumn:13, Primary:true,
+		}},
+	}
+	got := diagnosticFrame(d, SyntaxTheme{Style:"monokai", Profile:"truecolor"})
+	plain := ansiPattern.ReplaceAllString(got, "")
+	if !strings.Contains(plain, "42 | const target = nope;") {
+		t.Fatalf("target line lost original file coordinates:\n%s", plain)
+	}
+	if !strings.Contains(plain, "^^^^^^") {
+		t.Fatalf("span caret did not use original diagnostic coordinates:\n%s", plain)
+	}
+}

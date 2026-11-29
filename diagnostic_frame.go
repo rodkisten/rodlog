@@ -50,34 +50,52 @@ func diagnosticFrame(d *Diagnostic, themes ...SyntaxTheme) string {
 }
 
 func renderSourceContext(d *Diagnostic, lines []string, theme SyntaxTheme) string {
- if d.Line < 1 || d.Line > len(lines) { return "" }
- before, after := 2, 2
- if d.ContextBefore != nil { before = min(20,max(0,*d.ContextBefore)) }
- if d.ContextAfter != nil { after = min(20,max(0,*d.ContextAfter)) }
- first := max(1,d.Line-before)
- last := min(len(lines),d.Line+after)
+	if d.Line < 1 || d.Line > len(lines) {
+		return ""
+	}
+	before, after := 2, 2
+	if d.ContextBefore != nil {
+		before = min(20, max(0, *d.ContextBefore))
+	}
+	if d.ContextAfter != nil {
+		after = min(20, max(0, *d.ContextAfter))
+	}
+	first := max(1, d.Line-before)
+	last := min(len(lines), d.Line+after)
+	return renderSourceWindow(d, lines[first-1:last], theme, first)
+}
+
+func renderSourceWindow(d *Diagnostic, lines []string, theme SyntaxTheme, startLine int) string {
+	if len(lines) == 0 || startLine < 1 {
+		return ""
+	}
 
 	var b strings.Builder
-	for i := first; i <= last; i++ {
-		isTarget := i == d.Line
+	for index, source := range lines {
+		lineNumber := startLine + index
+		isTarget := lineNumber == d.Line
 
 		marker := " "
-		lineText := highlightSourceLine(lines[i-1], d.File, theme)
+		lineText := highlightSourceLine(source, d.File, theme)
 		if isTarget {
 			marker = styleActiveMarker.Render(">")
 		} else {
 			lineText = dimPreservingANSI(lineText)
 		}
 
-		gutter := styleGutter.Render(fmt.Sprintf("%4d |", i))
+		gutter := styleGutter.Render(fmt.Sprintf("%4d |", lineNumber))
 		fmt.Fprintf(&b, "  %s %s %s\n", marker, gutter, lineText)
 
 		if isTarget && d.Column > 0 && d.Column < 512 {
-			padding := strings.Repeat(" ", visualColumn(lines[i-1], d.Column))
+			padding := strings.Repeat(" ", visualColumn(source, d.Column))
 			emptyGutter := styleGutter.Render("         |")
-			end := d.Column+1
- for _, span := range d.Spans { if span.Line==i && span.Column==d.Column && span.EndColumn>end { end=min(span.EndColumn,513) } }
- pointer := stylePointer.Render(strings.Repeat("^",max(1,visualColumn(lines[i-1],end)-visualColumn(lines[i-1],d.Column))))
+			end := d.Column + 1
+			for _, span := range d.Spans {
+				if span.Line == lineNumber && span.Column == d.Column && span.EndColumn > end {
+					end = min(span.EndColumn, 513)
+				}
+			}
+			pointer := stylePointer.Render(strings.Repeat("^", max(1, visualColumn(source, end)-visualColumn(source, d.Column))))
 			fmt.Fprintf(&b, "%s %s%s\n", emptyGutter, padding, pointer)
 		}
 	}
@@ -89,10 +107,9 @@ func renderDiagnosticSourceLines(d *Diagnostic, sourceLines []string, theme Synt
 		return ""
 	}
 
-	// Structured diagnostics may carry either the whole file or only the
-	// requested context window. If the diagnostic line exists directly in the
-	// slice, render it as a full file. Otherwise infer the slice's first source
-	// line from ContextBefore.
+	// Structured diagnostics can carry either a full file or only the
+	// requested source window. Keep diagnostic coordinates in their original
+	// file space instead of rewriting ANSI-decorated gutters after rendering.
 	if d.Line <= len(sourceLines) {
 		return renderSourceContext(d, sourceLines, theme)
 	}
@@ -102,36 +119,12 @@ func renderDiagnosticSourceLines(d *Diagnostic, sourceLines []string, theme Synt
 		before = min(20, max(0, *d.ContextBefore))
 	}
 	startLine := max(1, d.Line-before)
-	targetIndex := d.Line - startLine
-	if targetIndex < 0 || targetIndex >= len(sourceLines) {
+	endLine := startLine + len(sourceLines) - 1
+	if d.Line < startLine || d.Line > endLine {
 		return ""
 	}
 
-	clone := *d
-	clone.Line = targetIndex + 1
-	rendered := renderSourceContext(&clone, sourceLines, theme)
-	return rewriteSourceLineNumbers(rendered, startLine-1)
-}
-
-func rewriteSourceLineNumbers(rendered string, offset int) string {
-	if offset == 0 || rendered == "" {
-		return rendered
-	}
-	lines := strings.Split(rendered, "\n")
-	for i, line := range lines {
-		if line == "" {
-			continue
-		}
-		plain := ansiPattern.ReplaceAllString(line, "")
-		var lineNo int
-		if _, err := fmt.Sscanf(plain, " %*s %d |", &lineNo); err != nil {
-			continue
-		}
-		old := fmt.Sprintf("%4d |", lineNo)
-		newValue := fmt.Sprintf("%4d |", lineNo+offset)
-		lines[i] = strings.Replace(line, old, newValue, 1)
-	}
-	return strings.Join(lines, "\n")
+	return renderSourceWindow(d, sourceLines, theme, startLine)
 }
 
 func dimPreservingANSI(text string) string {

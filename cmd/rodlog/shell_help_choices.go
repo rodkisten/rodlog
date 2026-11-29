@@ -17,7 +17,12 @@ func parseHelpChoices(tool, help string) []CommandChoice {
 	inCommands := false
 	for _, raw := range strings.Split(help, "\n") {
 		line := strings.TrimSpace(raw)
-		switch strings.ToLower(strings.TrimSuffix(line, ":")) {
+		heading := strings.ToLower(strings.TrimSuffix(line, ":"))
+		if raw == strings.TrimLeft(raw, " \t") && strings.HasSuffix(heading, " commands") {
+			inCommands = true
+			continue
+		}
+		switch heading {
 		case "commands", "available commands", "subcommands", "core commands", "management commands", "additional commands":
 			inCommands = true
 			continue
@@ -36,7 +41,7 @@ func parseHelpChoices(tool, help string) []CommandChoice {
 		if len(parts) != 2 {
 			continue
 		}
-		name := strings.TrimPrefix(parts[0], tool+" ")
+		name := strings.TrimSuffix(strings.TrimPrefix(parts[0], tool+" "), ":")
 		description := strings.TrimSpace(parts[1])
 		if !helpCommandName.MatchString(name) || description == "" || seen[name] {
 			continue

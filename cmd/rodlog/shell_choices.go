@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"unicode"
 
@@ -33,10 +34,10 @@ func subcommandChoices(args []string, message string) []CommandChoice {
 	}
 	tool := filepath.Base(call.Args[0].Lit())
 	if choices := cachedHelpChoices(tool); len(choices) > 0 {
-		return choices[:min(6, len(choices))]
+		return rankedChoices(choices, call.Args[1].Lit())
 	}
 	if choices := documentedChoices(tool); len(choices) > 0 {
-		return choices
+		return rankedChoices(choices, call.Args[1].Lit())
 	}
 	cache := os.Getenv("RODLOG_COMPLETION_CACHE")
 	if cache == "" {
@@ -66,6 +67,24 @@ func subcommandChoices(args []string, message string) []CommandChoice {
 	return choices
 }
 
+func rankedChoices(choices []CommandChoice, typo string) []CommandChoice {
+	result := append([]CommandChoice(nil), choices...)
+	sort.SliceStable(result, func(i, j int) bool {
+		return choiceRank(result[i].Name, typo) < choiceRank(result[j].Name, typo)
+	})
+	return result[:min(6, len(result))]
+}
+
+func choiceRank(name, typo string) int {
+	if name == typo {
+		return 0
+	}
+	if oneEdit(name, typo) {
+		return 1
+	}
+	return 2
+}
+
 func renderSubcommandChoices(w io.Writer, args []string, message string) {
 	choices := subcommandChoices(args, message)
 	if len(choices) == 0 {
@@ -81,6 +100,9 @@ func renderSubcommandChoices(w io.Writer, args []string, message string) {
 				return r
 			}, s)
 		}
-		fmt.Fprintf(w, "  %-12s %s\n", clean(choice.Name), clean(choice.Description))
+		fmt.Fprintf(w, "  %s\n", clean(choice.Name))
+		if choice.Description != "" {
+			fmt.Fprintf(w, "    %s\n", clean(choice.Description))
+		}
 	}
 }

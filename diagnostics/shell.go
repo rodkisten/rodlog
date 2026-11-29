@@ -1,0 +1,61 @@
+// Package diagnostics provides standalone, opt-in shell error analysis.
+package diagnostics
+
+import (
+ "regexp"
+ "strconv"
+ "strings"
+)
+
+type Diagnostic struct {
+ Shell string `json:"shell"`
+ Code string `json:"code"`
+ Message string `json:"message"`
+ File string `json:"file,omitempty"`
+ Line int `json:"line,omitempty"`
+ ExitCode int `json:"exitCode"`
+ Suggestion string `json:"suggestion,omitempty"`
+}
+
+var bashLocation = regexp.MustCompile(`^(.+): line ([0-9]+): (.*)$`)
+var shellLocation = regexp.MustCompile(`^(.+):([0-9]+):[ ]*(.*)$`)
+var posixLocation = regexp.MustCompile(`^(.+): ([0-9]+):[ ]*(.*)$`)
+
+// Analyze parses a single stderr line without executing commands or reading files.
+// Unknown locations remain unset rather than being guessed.
+func Analyze(shell, stderr string, exitCode int) Diagnostic {
+ d := Diagnostic{Shell: shell, Code: "SH_UNKNOWN", Message: strings.TrimSpace(stderr), ExitCode: exitCode}
+ for _, pattern := range []*regexp.Regexp{bashLocation, shellLocation, posixLocation} {
+  if m := pattern.FindStringSubmatch(d.Message); m != nil {
+   d.File = m[1]
+   d.Line, _ = strconv.Atoi(m[2])
+   d.Message = m[3]
+   break
+  }
+ }
+ msg := strings.ToLower(d.Message)
+ switch {
+ case strings.Contains(msg, "function definition file not found"):
+  d.Code = "SH_MISSING_FUNCTION"
+  d.Suggestion = "Inspect registered hooks and autoload paths; remove stale hooks or restore the function."
+ case strings.Contains(msg, "command not found"), strings.Contains(msg, ": not found"):
+  d.Code = "SH_COMMAND_NOT_FOUND"
+  d.Suggestion = "Check the command spelling, PATH, and whether the dependency is installed."
+ case strings.Contains(msg, "permission denied"):
+  d.Code = "SH_PERMISSION_DENIED"
+  d.Suggestion = "Inspect file permissions, ownership and the intended execution method."
+ case strings.Contains(msg, "unbound variable"), strings.Contains(msg, "parameter not set"):
+  d.Code = "SH_UNBOUND_VARIABLE"
+  d.Suggestion = "Check the variable spelling and initialization before expansion."
+ case strings.Contains(msg, "bad substitution"):
+  d.Code = "SH_BAD_SUBSTITUTION"
+  d.Suggestion = "Check whether this expansion is supported by the selected shell."
+ case strings.Contains(msg, "syntax error"), strings.Contains(msg, "parse error"):
+  d.Code = "SH_SYNTAX"
+  d.Suggestion = "Run the selected shell with -n and inspect nearby quotes, delimiters and keywords."
+ case exitCode == 137:
+  d.Code = "SH_SIGKILL_POSSIBLE"
+  d.Suggestion = "Check for SIGKILL, memory limits, OOM events or an explicit termination."
+ }
+ return d
+}

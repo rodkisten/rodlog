@@ -34,6 +34,9 @@ func subcommandChoices(args []string, message string) []CommandChoice {
 		return nil
 	}
 	tool := filepath.Base(call.Args[0].Lit())
+	if choices := documentedChoices(tool); len(choices) > 0 {
+		return choices
+	}
 	cache := os.Getenv("RODLOG_COMPLETION_CACHE")
 	if cache == "" {
 		if dir, err := os.UserCacheDir(); err == nil {
@@ -49,7 +52,7 @@ func subcommandChoices(args []string, message string) []CommandChoice {
 		if len(choices) >= 6 {
 			break
 		}
-		if name == "" || strings.ContainsAny(name, " \t\r\n") {
+		if name == "" || name != strings.ToLower(name) || strings.ContainsAny(name, " \t\r\n") {
 			continue
 		}
 		descriptions, _ := loadCompletionCandidates(cache, tool+"::description::"+name)
@@ -67,7 +70,7 @@ func renderSubcommandChoices(w io.Writer, args []string, message string) {
 	if len(choices) == 0 {
 		return
 	}
-	fmt.Fprintln(w, "Available subcommands · completion hints")
+	fmt.Fprintln(w, "Available subcommands · selected commands")
 	for _, choice := range choices {
 		clean := func(s string) string {
 			return strings.Map(func(r rune) rune {

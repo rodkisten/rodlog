@@ -40,8 +40,12 @@ func subcommandCorrection(args []string, message string) string {
 	if corrected := nearestCommand(missing, candidates); corrected != "" {
 		return "Did you mean " + tool + " " + corrected + "? (completion cache; verify support)"
 	}
-	if len(candidates) > 0 {
-		return ""
+	candidates = nil
+	for _, choice := range documentedChoices(tool) {
+		candidates = append(candidates, choice.Name)
+	}
+	if corrected := nearestCommand(missing, candidates); corrected != "" {
+		return "Did you mean " + tool + " " + corrected + "? (known subcommand; verify before running)"
 	}
 	switch tool {
 	case "pnpm", "npm":

@@ -69,12 +69,6 @@ func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stder
 			break
 		}
 	}
-	fmt.Fprintf(stderr, "\n[rodlog] %s · %s · exit %d\n", shell, d.Code, status)
-	if d.File != "" {
-		fmt.Fprintf(stderr, "  Location: %q:%d\n", d.File, d.Line)
-	}
-	if d.Suggestion != "" {
-		fmt.Fprintf(stderr, "  Help: %s\n", d.Suggestion)
-	}
+	fmt.Fprintln(stderr, renderShellDiagnostic(d, stderr))
 	return status
 }

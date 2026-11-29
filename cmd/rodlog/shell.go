@@ -23,10 +23,14 @@ func runShell(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) == 2 && args[0] == "init" {
 		switch args[1] {
 		case "bash":
-			fmt.Fprint(stdout, bashHook)
+			if _, err := io.WriteString(stdout, bashHook); err != nil {
+				return 1
+			}
 			return 0
 		case "zsh":
-			fmt.Fprint(stdout, zshHook)
+			if _, err := io.WriteString(stdout, zshHook); err != nil {
+				return 1
+			}
 			return 0
 		}
 	}

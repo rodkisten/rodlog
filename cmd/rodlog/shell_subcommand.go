@@ -3,17 +3,15 @@ package main
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
+	"github.com/rodkisten/rodlog/diagnostics"
 	"mvdan.cc/sh/v3/syntax"
 )
 
-var missingSubcommand = regexp.MustCompile("(?i)command [\"']([^\"']+)[\"'] not found")
-
 func subcommandCorrection(args []string, message string) string {
-	match := missingSubcommand.FindStringSubmatch(message)
-	if len(match) != 2 {
+	missing := diagnostics.UnknownSubcommand(message)
+	if missing == "" {
 		return ""
 	}
 	source := shellCommandArgument(args)
@@ -25,7 +23,7 @@ func subcommandCorrection(args []string, message string) string {
 		return ""
 	}
 	call, ok := file.Stmts[0].Cmd.(*syntax.CallExpr)
-	if !ok || len(call.Args) < 2 || call.Args[1].Lit() != match[1] {
+	if !ok || len(call.Args) < 2 || call.Args[1].Lit() != missing {
 		return ""
 	}
 	tool := filepath.Base(call.Args[0].Lit())
@@ -39,7 +37,7 @@ func subcommandCorrection(args []string, message string) string {
 	if cache != "" {
 		candidates, _ = loadCompletionCandidates(cache, tool+"::subcommands")
 	}
-	if corrected := nearestCommand(match[1], candidates); corrected != "" {
+	if corrected := nearestCommand(missing, candidates); corrected != "" {
 		return "Did you mean " + tool + " " + corrected + "? (completion cache; verify support)"
 	}
 	if len(candidates) > 0 {
@@ -48,10 +46,20 @@ func subcommandCorrection(args []string, message string) string {
 	switch tool {
 	case "pnpm", "npm":
 		candidates = []string{"install", "uninstall", "update", "add", "remove", "run", "exec", "test", "publish", "list", "help", "init", "audit", "build"}
+	case "git":
+		candidates = []string{"status", "commit", "branch", "pull", "push", "fetch"}
+	case "docker", "cargo", "go":
+		candidates = []string{"build", "run", "test", "install", "check"}
+	case "kubectl":
+		candidates = []string{"apply", "get", "describe", "logs"}
+	case "gh":
+		candidates = []string{"pr", "issue", "repo", "workflow"}
+	case "wrangler":
+		candidates = []string{"deploy", "dev", "tail", "login"}
 	default:
 		return ""
 	}
-	if corrected := nearestCommand(match[1], candidates); corrected != "" {
+	if corrected := nearestCommand(missing, candidates); corrected != "" {
 		return "Did you mean " + tool + " " + corrected + "? (known subcommand; verify before running)"
 	}
 	return ""

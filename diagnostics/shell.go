@@ -40,7 +40,7 @@ func Analyze(shell, stderr string, exitCode int) Diagnostic {
 	case strings.Contains(msg, "function definition file not found"):
 		d.Code = "SH_MISSING_FUNCTION"
 		d.Suggestion = "Inspect registered hooks and autoload paths; remove stale hooks or restore the function."
-	case quotedCommand.MatchString(d.Message):
+	case UnknownSubcommand(d.Message) != "":
 		d.Code = "SH_UNKNOWN_SUBCOMMAND"
 		d.Suggestion = "Check the subcommand spelling or run the tool with --help."
 	case strings.Contains(msg, "command not found"), strings.Contains(msg, ": not found"):

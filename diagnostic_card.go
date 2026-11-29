@@ -1,6 +1,7 @@
 package rodlog
 
 import (
+ "github.com/charmbracelet/x/ansi"
  "regexp"
  "strings"
 
@@ -24,7 +25,7 @@ var wranglerCardError = regexp.MustCompile(`\[ERROR\]\s*(.*?)(?:\s*\[code:\s*(\d
 func ParseDiagnosticCard(tool Tool, lines []string) DiagnosticCard {
  d:=DiagnosticCard{Tool:tool}
  for _,line:=range lines {
-  clean:=strings.TrimSpace(ansi.ReplaceAllString(line,""))
+  clean:=strings.TrimSpace(ansi.Strip(line))
   if clean=="" {continue}
   switch tool {
   case GCloud:

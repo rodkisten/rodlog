@@ -1,6 +1,7 @@
 package rodlog
 
 import (
+ "github.com/charmbracelet/x/ansi"
 	"regexp"
 	"strconv"
 	"strings"
@@ -38,7 +39,7 @@ var (
 // remains authoritative, while this optional record powers cards and annotations.
 // Unknown lines return nil so ordinary logs keep their original presentation.
 func ParseDiagnostic(tool Tool, input string) *Diagnostic {
-	line := strings.TrimSpace(ansi.ReplaceAllString(input, ""))
+	line := strings.TrimSpace(ansi.Strip(input))
 	if line == "" {
 		return nil
 	}

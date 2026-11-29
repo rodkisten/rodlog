@@ -21,7 +21,7 @@ type ShellAnalysis struct {
 	Commands []ShellCommand `json:"commands"`
 }
 
-// AnalyzeShell parses POSIX shell, Bash, mksh, or Zsh using mvdan's syntax AST.
+// AnalyzeShell parses POSIX shell, Bash, or mksh using mvdan's syntax AST.
 // Dynamic expansions ($VAR, $(...), globs) are intentionally not resolved or executed.
 func AnalyzeShell(source string, dialect string) (ShellAnalysis, error) {
 	variant, err := resolveShellVariant(dialect)
@@ -88,8 +88,7 @@ func resolveShellVariant(dialect string) (syntax.LangVariant, error) {
 	case "mksh":
 		return syntax.LangMirBSDKorn, nil
 	case "zsh":
-		// Supported in mvdan.cc/sh/v3 >= v3.9.0.
-		return syntax.LangZsh, nil
+		return 0, fmt.Errorf("Zsh AST is not supported by mvdan/sh; use native Zsh diagnostics")
 	default:
 		return 0, fmt.Errorf("unsupported shell dialect %q", dialect)
 	}

@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"unicode"
 
 	"github.com/charmbracelet/lipgloss"
 )
@@ -59,4 +58,14 @@ func diagnosticFrame(d *Diagnostic) string {
 		}
 	}
 	return b.String()
+}
+
+// visualColumn converts a one-based byte column to terminal display width.
+func visualColumn(line string, column int) int {
+ end := min(len(line), max(0, column-1))
+ width := 0
+ for _, r := range line[:end] {
+  if r == '\t' { width += 8 - width%8 } else { width += lipgloss.Width(string(r)) }
+ }
+ return width
 }

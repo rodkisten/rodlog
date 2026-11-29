@@ -26,10 +26,21 @@ func shellDiagnosticSections(w io.Writer, choices []CommandChoice, output string
 	if len(choices) > 0 {
 		lines = append(lines, divider, muted.Render("Available subcommands"))
 		for _, choice := range choices {
-			lines = append(lines, name.Render(clean(choice.Name)))
-			if choice.Description != "" {
-				lines = append(lines, muted.Width(width).Render("  "+clean(choice.Description)))
+			label := clean(choice.Name)
+			description := clean(choice.Description)
+			if description == "" {
+				lines = append(lines, name.Render(label))
+				continue
 			}
+			column := min(14, width/3)
+			if lipgloss.Width(label) >= column || width < 24 {
+				lines = append(lines, name.Render(label), muted.Width(width-2).PaddingLeft(2).Render(description))
+				continue
+			}
+			lines = append(lines, lipgloss.JoinHorizontal(lipgloss.Top,
+				name.Width(column).Render(label),
+				muted.Width(width-column).Render(description),
+			))
 		}
 	}
 	if output != "" {

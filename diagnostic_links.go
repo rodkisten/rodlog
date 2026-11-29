@@ -44,9 +44,33 @@ func fileHyperlinkLabel(file, label string, line, column int, opts Options) stri
  return "\x1b]8;;"+u.String()+"\x1b\\"+label+"\x1b]8;;\x1b\\"
 }
 
+func diagnosticBlockSeparator(d *Diagnostic, opts Options) string {
+ if d == nil {
+  return ""
+ }
+ glyph := "⎯"
+ if opts.ASCIISymbols {
+  glyph = "-"
+ }
+ color := semanticColor(opts.SemanticColors.Info, "36")
+ switch d.Level {
+ case Error:
+  color = semanticColor(opts.SemanticColors.Error, "31")
+ case Warning:
+  color = semanticColor(opts.SemanticColors.Warning, "33")
+ case Success:
+  color = semanticColor(opts.SemanticColors.Success, "32")
+ }
+ // Vitest-style rule. Keep it short enough for narrow mobile terminals.
+ return wrapANSI("2;"+color, strings.Repeat(glyph, 28)) + "\n"
+}
+
 func renderLinkedDiagnostic(d *Diagnostic, opts Options) []byte {
  icons:=resolveDiagnosticIcons(opts.DiagnosticIcons,!opts.ASCIISymbols)
  raw:=renderDiagnosticWithDetail(d,opts.SemanticColors,icons,opts.SyntaxTheme,opts.Detail)
+ if d != nil {
+  raw = append([]byte(diagnosticBlockSeparator(d, opts)), raw...)
+ }
  if !opts.Links || d==nil { return raw }
  code:=d.Code
  if d.Tool==TypeScript && len(code)>2 && strings.HasPrefix(code,"TS") && strings.Trim(code[2:],"0123456789")=="" {

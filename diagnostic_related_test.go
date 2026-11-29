@@ -246,3 +246,33 @@ func TestMultilineRelatedSignatureIsPreviewedOutsideVerbose(t *testing.T) {
 		t.Fatalf("verbose signature lost full declaration: %q", verbose)
 	}
 }
+
+
+func TestLinkedDiagnosticUsesVitestStyleErrorBlock(t *testing.T) {
+	d := &Diagnostic{
+		Tool:TypeScript, Level:Error, Code:"TS2322",
+		File:"src/a.ts", Line:3, Column:7,
+		Message:"Type 'number' is not assignable to type 'string'.",
+	}
+	raw := string(renderLinkedDiagnostic(d, Options{
+		Color:true,
+		SemanticColors:SemanticColors{Error:"38;2;247;118;142"},
+	}))
+	plain := ansiPattern.ReplaceAllString(raw, "")
+	if !strings.HasPrefix(plain, strings.Repeat("⎯", 28)+"\n") {
+		t.Fatalf("diagnostic block separator missing: %q", plain)
+	}
+	if !strings.Contains(raw, "\x1b[1;7;38;2;247;118;142m") {
+		t.Fatalf("ERROR severity badge is not highlighted: %q", raw)
+	}
+}
+
+func TestLinkedDiagnosticASCIISeparator(t *testing.T) {
+	d := &Diagnostic{Tool:TypeScript, Level:Error, Code:"TS2322", Message:"bad"}
+	plain := ansiPattern.ReplaceAllString(string(renderLinkedDiagnostic(d, Options{
+		Color:true, ASCIISymbols:true,
+	})), "")
+	if !strings.HasPrefix(plain, strings.Repeat("-", 28)+"\n") {
+		t.Fatalf("ASCII diagnostic separator missing: %q", plain)
+	}
+}

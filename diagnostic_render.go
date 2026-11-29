@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
 )
 
 const (
@@ -665,7 +664,7 @@ func formatDiagnosticLocation(d *Diagnostic) string {
 }
 
 func wrapANSI(sgrCode, text string) string {
-	if sgrCode == "" || lipgloss.ColorProfile() == 0 {
+	if sgrCode == "" || text == "" {
 		return text
 	}
 	return "\x1b[" + sgrCode + "m" + text + "\x1b[0m"

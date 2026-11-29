@@ -96,6 +96,9 @@ func TestDiagnosticFrameContextPreservesSyntaxHighlightingAndDimsOnlyContext(t *
 	if strings.Contains(targetLine, "\x1b[2m") {
 		t.Fatalf("target line must remain primary, not faint: %q", targetLine)
 	}
+	if !strings.Contains(targetLine, "\x1b[1m") {
+		t.Fatalf("target line must be emphasized while preserving syntax: %q", targetLine)
+	}
 	if !strings.Contains(got, "\x1b[38;2;") {
 		t.Fatalf("syntax colors disappeared from context frame: %q", got)
 	}
@@ -155,5 +158,38 @@ func TestStructuredSourceWindowUsesOriginalSpanCoordinates(t *testing.T) {
 	}
 	if !strings.Contains(plain, "^^^^^^") {
 		t.Fatalf("span caret did not use original diagnostic coordinates:\n%s", plain)
+	}
+}
+
+
+func TestDiagnosticFrameContextIsDimmedWithoutLosingTokenColors(t *testing.T) {
+	before, after := 1, 1
+	d := &Diagnostic{
+		Tool:TypeScript, File:"src/virtual.ts", Line:42, Column:7,
+		ContextBefore:&before, ContextAfter:&after,
+		SourceLines:[]string{
+			"const before: string = \"hello\";",
+			"const target: number = \"wrong\";",
+			"const after: boolean = true;",
+		},
+	}
+	got := diagnosticFrame(d, SyntaxTheme{Style:"monokai", Profile:"truecolor"})
+	var contextLines []string
+	for _, line := range strings.Split(got, "\n") {
+		plain := ansiPattern.ReplaceAllString(line, "")
+		if strings.Contains(plain, "const before") || strings.Contains(plain, "const after") {
+			contextLines = append(contextLines, line)
+		}
+	}
+	if len(contextLines) != 2 {
+		t.Fatalf("expected two context lines: %q", got)
+	}
+	for _, line := range contextLines {
+		if !strings.Contains(line, "\x1b[2m") {
+			t.Fatalf("context line is not dim: %q", line)
+		}
+		if !strings.Contains(line, "\x1b[38;2;") {
+			t.Fatalf("context line lost syntax token colors: %q", line)
+		}
 	}
 }

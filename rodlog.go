@@ -492,10 +492,7 @@ func (sp *streamProcessor) trackDiagnosticGroup(diag *Diagnostic) (skip bool, er
 	}
 	sp.grouped[group][diag.Level]++
 
-	if sp.lastGroup != "" {
- if _, err := fmt.Fprintln(sp.dst, "\x1b[2;90m"+strings.Repeat("┄", 28)+"\x1b[0m"); err != nil { return false, err }
- }
- if group != sp.lastGroup {
+	if group != sp.lastGroup {
 		if _, writeErr := fmt.Fprintf(sp.dst, "\n\x1b[1;36m▸ %s\x1b[0m\n", fileHyperlink(group, 0, 0, sp.opts)); writeErr != nil {
 			return false, writeErr
 		}

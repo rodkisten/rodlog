@@ -79,6 +79,7 @@ func renderSourceWindow(d *Diagnostic, lines []string, theme SyntaxTheme, startL
 		lineText := highlightSourceLine(source, d.File, theme)
 		if isTarget {
 			marker = styleActiveMarker.Render(">")
+			lineText = boldPreservingANSI(lineText)
 		} else {
 			lineText = dimPreservingANSI(lineText)
 		}
@@ -125,6 +126,18 @@ func renderDiagnosticSourceLines(d *Diagnostic, sourceLines []string, theme Synt
 	}
 
 	return renderSourceWindow(d, sourceLines, theme, startLine)
+}
+
+func boldPreservingANSI(text string) string {
+	if text == "" {
+		return ""
+	}
+	const reset = "\x1b[0m"
+	const bold = "\x1b[1m"
+	if !strings.Contains(text, "\x1b[") {
+		return bold + text + reset
+	}
+	return bold + strings.ReplaceAll(text, reset, reset+bold) + reset
 }
 
 func dimPreservingANSI(text string) string {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 )
@@ -130,4 +131,55 @@ func stripANSIForTest(input string) string {
 		out.WriteByte(b)
 	}
 	return out.String()
+}
+
+
+func TestLegacyDockerSeparatorColorConfigDoesNotTintResponsiveDivider(t *testing.T) {
+	dir := t.TempDir()
+	cfg := dir + "/rodlog.toml"
+	if err := os.WriteFile(cfg, []byte(`
+theme = "tokyo-night"
+
+[docker.colors]
+separator = "#7AA2F7"
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("COLUMNS", "50")
+	var out, errs bytes.Buffer
+	input := "#1 [build 1/2] RUN echo one\n#1 DONE 0.1s\n#2 [build 2/2] RUN echo two\n"
+	status := run([]string{
+		"--config", cfg,
+		"--mode=transform",
+		"--tool=docker",
+		"--color=always",
+	}, strings.NewReader(input), &out, &errs)
+	if status != 0 {
+		t.Fatalf("status=%d err=%q", status, errs.String())
+	}
+	raw := out.String()
+	if strings.Contains(raw, "\x1b[2;38;2;122;162;247m"+strings.Repeat("┄", 40)) {
+		t.Fatalf("legacy blue Docker separator leaked into responsive divider: %q", raw)
+	}
+	if !strings.Contains(raw, "\x1b[2;38;2;86;95;137m"+strings.Repeat("┄", 40)) {
+		t.Fatalf("responsive divider did not use Tokyo Night muted color: %q", raw)
+	}
+}
+
+func TestExplicitDockerDividerColorStillOverridesMuted(t *testing.T) {
+	t.Setenv("COLUMNS", "50")
+	var out, errs bytes.Buffer
+	input := "#1 [build 1/2] RUN echo one\n#1 DONE 0.1s\n#2 [build 2/2] RUN echo two\n"
+	status := run([]string{
+		"--mode=transform",
+		"--tool=docker",
+		"--color=always",
+		"--docker-divider-color=#AABBCC",
+	}, strings.NewReader(input), &out, &errs)
+	if status != 0 {
+		t.Fatalf("status=%d err=%q", status, errs.String())
+	}
+	if !strings.Contains(out.String(), "\x1b[2;38;2;170;187;204m"+strings.Repeat("┄", 40)) {
+		t.Fatalf("explicit divider color override missing: %q", out.String())
+	}
 }

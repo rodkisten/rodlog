@@ -186,9 +186,9 @@ func (s *dockerBuildSteps) tryFormatHeader(text string) (string, bool) {
 	var out strings.Builder
 	if needsSeparator {
 		if s.separator != "" {
-			out.WriteString(renderSGR(s.separator, "2", s.colors.Separator))
+			out.WriteString(renderSGR(s.separator, "2", responsiveDividerColor(s.opts)))
 		} else {
-			out.WriteString(renderResponsiveDivider(s.opts, s.colors.Separator))
+			out.WriteString(renderResponsiveDivider(s.opts, ""))
 		}
 		out.WriteByte('\n')
 	}

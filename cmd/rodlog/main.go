@@ -103,7 +103,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	dockerDone := flags.String("docker-done", env("RODLOG_DOCKER_DONE", config.Docker.Colors.Done), "Docker DONE status color")
 	dockerCached := flags.String("docker-cached", env("RODLOG_DOCKER_CACHED", config.Docker.Colors.Cached), "Docker CACHED status color")
 	dockerError := flags.String("docker-error", env("RODLOG_DOCKER_ERROR", config.Docker.Colors.Error), "Docker ERROR status color")
-	dockerDivider := flags.String("docker-divider-color", env("RODLOG_DOCKER_DIVIDER_COLOR", config.Docker.Colors.Separator), "Docker divider color")
+	dockerDivider := flags.String("docker-divider-color", env("RODLOG_DOCKER_DIVIDER_COLOR", ""), "responsive divider color override (#RRGGBB or ANSI SGR)")
 
 	// Global semantic palette flags
 	semanticError := flags.String("semantic-error", env("RODLOG_SEMANTIC_ERROR", config.Semantic.Error), "semantic error color")
@@ -178,11 +178,21 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		Done:            fallback(*dockerDone, themeBundle.Docker.Done),
 		Cached:          fallback(*dockerCached, themeBundle.Docker.Cached),
 		Error:           fallback(*dockerError, themeBundle.Docker.Error),
-		Separator:       fallback(*dockerDivider, themeBundle.Docker.Separator),
+		Separator:       themeBundle.Docker.Separator,
 	})
 	if colorErr != nil {
 		fmt.Fprintln(stderr, colorErr)
 		return 2
+	}
+
+	dockerDividerColor := ""
+	if strings.TrimSpace(*dockerDivider) != "" {
+		normalized, err := rodlog.ColorSGR(*dockerDivider, false)
+		if err != nil {
+			fmt.Fprintln(stderr, "docker-divider-color:", err)
+			return 2
+		}
+		dockerDividerColor = normalized
 	}
 
 	semanticColors, semanticErr := rodlog.ParseSemanticColors(rodlog.SemanticColors{
@@ -260,8 +270,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		Mode:            rodlog.Mode(*mode),
 		Tool:            rodlog.Tool(*tool),
 		Color:           enableColor,
-		DockerSeparator: *dockerSeparator,
-		DockerColors:    dockerColors,
+		DockerSeparator:    *dockerSeparator,
+		DockerDividerColor: dockerDividerColor,
+		DockerColors:       dockerColors,
 		SemanticColors:  semanticColors,
 		DiagnosticIcons: icons,
 		SyntaxTheme:     syntaxTheme,

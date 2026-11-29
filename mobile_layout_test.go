@@ -70,3 +70,19 @@ func TestResponsiveDividerASCIIUsesDots(t *testing.T) {
 		t.Fatalf("ASCII divider=%q want 40 dots", plain)
 	}
 }
+
+
+func TestResponsiveDividerIgnoresLegacyDockerPaletteColor(t *testing.T) {
+	opts := Options{
+		ViewportWidth: 50,
+		SemanticColors: SemanticColors{Muted:"38;2;86;95;137"},
+		DockerColors: DockerColors{Separator:"38;2;122;162;247"},
+	}
+	raw := renderResponsiveDivider(opts, opts.DockerColors.Separator)
+	if strings.Contains(raw, "38;2;122;162;247") {
+		t.Fatalf("legacy Docker separator color leaked into responsive divider: %q", raw)
+	}
+	if !strings.Contains(raw, "38;2;86;95;137") {
+		t.Fatalf("muted semantic color missing: %q", raw)
+	}
+}

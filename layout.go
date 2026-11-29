@@ -26,13 +26,19 @@ func responsiveDividerWidth(opts Options) int {
 	return width
 }
 
-func renderResponsiveDivider(opts Options, color string) string {
+func responsiveDividerColor(opts Options) string {
+	if color := strings.TrimSpace(opts.DockerDividerColor); color != "" {
+		return color
+	}
+	return semanticColor(opts.SemanticColors.Muted, "90")
+}
+
+func renderResponsiveDivider(opts Options, _ string) string {
 	glyph := "┄"
 	if opts.ASCIISymbols {
 		glyph = "."
 	}
-	if strings.TrimSpace(color) == "" {
-		color = semanticColor(opts.SemanticColors.Muted, "90")
-	}
-	return wrapANSI("2;"+color, strings.Repeat(glyph, responsiveDividerWidth(opts)))
+	// The default separator is intentionally neutral. Diagnostic severity and
+	// Docker state already carry semantic color, so the divider should recede.
+	return wrapANSI("2;"+responsiveDividerColor(opts), strings.Repeat(glyph, responsiveDividerWidth(opts)))
 }

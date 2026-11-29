@@ -67,8 +67,9 @@ type Options struct {
 	Tool            Tool
 	Color           bool
 	MaxLine         int
-	DockerSeparator string
-	DockerColors    DockerColors
+	DockerSeparator    string
+	DockerDividerColor string
+	DockerColors       DockerColors
 	SemanticColors  SemanticColors
 	DiagnosticIcons DiagnosticIcons
 	SyntaxTheme     SyntaxTheme

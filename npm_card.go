@@ -34,6 +34,39 @@ var (
 			Padding(0, 1)
 )
 
+// Constants avoid "magic strings" scattered across parsing logic.
+// In Go, untyped string constants are evaluated at compile time with zero runtime overhead.
+const (
+	npmErrPrefixOld   = "npm ERR!"
+	npmErrPrefixNew   = "npm error"
+	npmMissingScript  = "Missing script:"
+	npmLogLocationMsg = "A complete log of this run can be found in:"
+	npmCommandPrefix  = "npm run"
+)
+
+// Package-level styles prevent re-allocating lipgloss.Style structs on every render call.
+// lipgloss styles are immutable value types, making them safe to share across goroutines.
+var (
+	npmCardTitleStyle = lipgloss.NewStyle().
+				Bold(true).
+				Foreground(lipgloss.Color("9")) // ANSI bright red
+
+	npmCardMessageStyle = lipgloss.NewStyle().
+				Bold(true)
+
+	npmCardSuggestionStyle = lipgloss.NewStyle().
+				Foreground(lipgloss.Color("10")) // ANSI bright green
+
+	npmCardLogPathStyle = lipgloss.NewStyle().
+				Foreground(lipgloss.Color("14")) // ANSI bright cyan
+
+	npmCardBoxStyle = lipgloss.NewStyle().
+			Border(lipgloss.RoundedBorder()).
+			BorderForeground(lipgloss.Color("8")). // ANSI bright black (gray)
+			Padding(0, 1)
+)
+
+// NPMDiagnostic holds structured fields extracted from raw npm CLI stderr lines.
 type NPMDiagnostic struct {
 	Message    string
 	Suggestion string
@@ -41,6 +74,8 @@ type NPMDiagnostic struct {
 	Details    []string
 }
 
+// ParseNPMDiagnostic acts as a pure function (Functional Core): it takes raw terminal lines
+// and transforms them into a structured value without performing I/O or styling.
 func ParseNPMDiagnostic(lines []string) NPMDiagnostic {
 	var d NPMDiagnostic
 
@@ -70,6 +105,7 @@ func ParseNPMDiagnostic(lines []string) NPMDiagnostic {
 	return d
 }
 
+// RenderNPMCard formats an NPMDiagnostic into a bordered terminal card.
 func RenderNPMCard(lines []string, opts Options) string {
 	if len(lines) == 0 {
 		return ""

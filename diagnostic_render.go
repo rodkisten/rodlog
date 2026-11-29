@@ -76,6 +76,7 @@ func explainTypeScript(d *Diagnostic) string {
 	case "TS18047":
 		return "Value is possibly 'null'. Guard against null before accessing properties."
 	}
+
 	return ""
 }
 

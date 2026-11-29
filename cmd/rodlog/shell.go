@@ -11,6 +11,9 @@ import (
 
 // runShell exposes opt-in diagnostics without changing the default log pipeline.
 func runShell(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	if len(args) >= 3 && args[0] == "run" {
+		return runShellCommand(args[1], args[2:], stdin, stdout, stderr)
+	}
 	if len(args) == 2 && args[0] == "init" {
 		switch args[1] {
 		case "bash":
@@ -43,7 +46,7 @@ func runShell(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 		return 0
 	}
-	fmt.Fprintln(stderr, "usage: rodlog shell init bash|zsh; rodlog shell analyze bash|zsh|sh STATUS")
+	fmt.Fprintln(stderr, "usage: rodlog shell init bash|zsh; rodlog shell analyze bash|zsh|sh STATUS; rodlog shell run bash|zsh|sh SCRIPT [ARGS...]")
 	return 2
 }
 

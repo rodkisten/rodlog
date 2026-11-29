@@ -86,33 +86,26 @@ func colorizeRenderedCard(rendered string, tool Tool, opts Options) string {
 // of a card row while preserving leading/trailing padding spaces.
 func colorizeCardContent(rawInner, strippedInner, plain string, tool Tool, opts Options) string {
 	switch {
-	// Critical failures & error headers
 	case hasAnyPrefix(plain, "✖", "✗", "ERROR", "FATAL", "PANIC") ||
 		strings.Contains(plain, "ERROR") ||
 		hasAnyPrefix(plain, "Expected:", "Received:"):
 		return ansiBoldRed + strippedInner + ansiReset
 
-	// Warnings & deprecations
 	case hasAnyPrefix(plain, "⚠", "WARN", "WARNING", "DEPRECATED"):
 		return ansiBoldYellow + strippedInner + ansiReset
 
-	// Metadata keys: error codes, status codes, file locations
 	case hasAnyPrefix(plain, "Code:", "Status:", "Exit:", "File:", "Location:", "At:", "Rule:"):
 		return ansiYellow + strippedInner + ansiReset
 
-	// Endpoints, APIs, commands, and URLs
 	case hasAnyPrefix(plain, "API:", "Endpoint:", "Method:", "URL:", "Docs:", "See:"):
 		return ansiCyan + strippedInner + ansiReset
 
-	// Diagnostic log file paths
 	case hasAnyPrefix(plain, "Debug log:", "Log:", "Trace:"):
 		return ansiBlue + strippedInner + ansiReset
 
-	// Actionable suggestions, hints, and shell commands
 	case hasAnyPrefix(plain, "Possible fixes:", "Fix:", "Hint:", "Tip:", "Suggestion:", "›", "→", "$ "):
 		return ansiGreen + strippedInner + ansiReset
 
-	// Tool / stack badges or contextual labels
 	case hasAnyPrefix(plain, "Cause:", "Reason:", "Context:"):
 		return ansiMagenta + strippedInner + ansiReset
 
@@ -133,11 +126,11 @@ func colorizeCardContent(rawInner, strippedInner, plain string, tool Tool, opts 
 // across Rounded, Normal, Thick, Double, and ASCII Lip Gloss border presets.
 func isHorizontalBorderGlyph(r rune) bool {
 	switch r {
-	case '╭', '╰', // RoundedBorder
-		'┌', '└', '├', // NormalBorder
-		'┏', '┗', '┣', // ThickBorder
-		'╔', '╚', '╠', '╞', // DoubleBorder
-		'+': // ASCII border
+	case '╭', '╰',
+		'┌', '└', '├',
+		'┏', '┗', '┣',
+		'╔', '╚', '╠', '╞',
+		'+':
 		return true
 	default:
 		return false
@@ -155,7 +148,6 @@ func isVerticalBorderGlyph(r rune) bool {
 }
 
 // hasAnyPrefix is a small variadic helper that keeps multi-prefix switch cases readable.
-// In Go, `...string` packs arguments into a slice without requiring callers to write `[]string{...}`.
 func hasAnyPrefix(s string, prefixes ...string) bool {
 	for _, p := range prefixes {
 		if strings.HasPrefix(s, p) {

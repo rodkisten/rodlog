@@ -7,13 +7,11 @@ import (
 	"fmt"
 	"io"
 	"regexp"
-	"slices"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
 )
 
-// Mode controls how much transformation rodlog applies to the output stream.
 type Mode string
 
 const (
@@ -22,7 +20,6 @@ const (
 	Transform Mode = "transform"
 )
 
-// Tool identifies the CLI or build system that produced a log stream.
 type Tool string
 
 const (
@@ -34,11 +31,21 @@ const (
 	Docker     Tool = "docker"
 	Vitest     Tool = "vitest"
 	NodeTest   Tool = "node-test"
+	Rust       Tool = "rust"
+	PNPM       Tool = "pnpm"
+	GoCompiler Tool = "go"
 	Generic    Tool = "generic"
 )
 
-// Level represents the semantic severity of a single log event.
 type Level string
+
+type DiagnosticDetail string
+
+const (
+	DetailCompact DiagnosticDetail = "compact"
+	DetailNormal  DiagnosticDetail = "normal"
+	DetailVerbose DiagnosticDetail = "verbose"
+)
 
 const (
 	Info    Level = "info"
@@ -47,7 +54,6 @@ const (
 	Success Level = "success"
 )
 
-// Event represents a single classified line (and optional parsed Diagnostic) in the stream.
 type Event struct {
 	Diagnostic *Diagnostic
 	Sequence   uint64
@@ -56,27 +62,29 @@ type Event struct {
 	Text       string
 }
 
-// Options configures streaming behavior, color themes, icons, and diagnostic presets.
 type Options struct {
-	Mode    Mode
-	Tool    Tool
-	Color   bool
-	MaxLine int
-	// DockerSeparator replaces the default 36-character BuildKit divider.
-	DockerSeparator string
-	DockerColors    DockerColors
-	SemanticColors  SemanticColors
-	DiagnosticIcons DiagnosticIcons
-	SyntaxTheme     SyntaxTheme
-	Preset          *SemanticPreset
+	Mode               Mode
+	Tool               Tool
+	Color              bool
+	MaxLine            int
+	DockerSeparator    string
+	DockerDividerColor string
+	DockerColors       DockerColors
+	SemanticColors     SemanticColors
+	DiagnosticIcons    DiagnosticIcons
+	SyntaxTheme        SyntaxTheme
+	ASCIISymbols       bool
+	Detail             DiagnosticDetail
+	ViewportWidth      int
+	Links              bool
+	LinkEditor         string
+	Preset             *SemanticPreset
 }
 
-// Renderer allows callers to plug in a custom event presentation strategy.
 type Renderer interface {
 	Render(Event) ([]byte, error)
 }
 
-// Engine coordinates incremental reading, classification, and rendering.
 type Engine struct {
 	Options  Options
 	Renderer Renderer
@@ -89,11 +97,8 @@ const (
 	maxCardBytes           = 64 * 1024
 )
 
-// ansiPattern matches standard CSI escape sequences (used for fast pre-checks).
 var ansiPattern = regexp.MustCompile("\x1b\\[[0-9;]*[A-Za-z]")
 
-// toolDetectionOrder defines deterministic priority when multiple tool signatures could match.
-// More specific formats (TypeScript, Vitest, NodeTest) are checked before general runners (NPM).
 var toolDetectionOrder = []Tool{
 	TypeScript,
 	Vitest,
@@ -104,7 +109,6 @@ var toolDetectionOrder = []Tool{
 	Docker,
 }
 
-// toolPatterns holds lowercase substring signatures for conservative tool detection.
 var toolPatterns = map[Tool][]string{
 	NPM:        {"npm err!", "npm warn", "npm error", "npm run", "npm notice"},
 	TypeScript: {"error ts", "warning ts", "tsc ", ".tsx(", ".ts(", ".mts(", ".cts(", "found 1 error in", " errors in "},
@@ -115,10 +119,16 @@ var toolPatterns = map[Tool][]string{
 	NodeTest:   {"node --test", "✖ tests ", "ℹ tests ", "✖ failing tests:", "not ok "},
 }
 
-// Detect inspects a log line and identifies the emitting tool conservatively.
-// Returns Generic when no strong signature is present.
 func Detect(s string) Tool {
-	// BuildKit progress IDs are emitted without the word "docker".
+	if parseRustDiagnostic(s) != nil {
+		return Rust
+	}
+	if isPNPMOutput(s) {
+		return PNPM
+	}
+	if goDiagnostic.MatchString(strings.TrimSpace(ansi.Strip(s))) {
+		return GoCompiler
+	}
 	if m := buildKitHeader.FindStringSubmatch(s); m != nil {
 		if buildKitInstruction.MatchString(m[3]) || strings.HasPrefix(m[2], "internal") {
 			return Docker
@@ -143,11 +153,8 @@ func Detect(s string) Tool {
 	return Generic
 }
 
-// Classify assigns a semantic Level to a single line after stripping ANSI codes.
 func Classify(s string) Level {
 	lower := strings.ToLower(ansi.Strip(s))
-
-	// Avoid misclassifying zero-error summaries like "0 errors" or "no errors found".
 	hasZeroErrors := strings.Contains(lower, "0 errors") || strings.Contains(lower, "no errors")
 
 	switch {
@@ -178,8 +185,10 @@ func Classify(s string) Level {
 	}
 }
 
-// New constructs an Engine with safe defaults for zero-value Options fields.
 func New(opts Options) *Engine {
+	if opts.Detail == "" {
+		opts.Detail = DetailNormal
+	}
 	if opts.Mode == "" {
 		opts.Mode = Enhance
 	}
@@ -192,11 +201,6 @@ func New(opts Options) *Engine {
 	return &Engine{Options: opts}
 }
 
-// Process consumes command output incrementally, preserving its original order.
-// Raw mode copies bytes exactly. In other modes, each line is classified and
-// optionally parsed into a structured diagnostic before being rendered.
-// A renderer failure falls back to the original bytes, never hiding errors.
-// Colored Transform mode deduplicates diagnostics and summarizes them at EOF.
 func (e *Engine) Process(ctx context.Context, src io.Reader, dst io.Writer) error {
 	if e.Options.Mode == Raw {
 		_, err := io.Copy(dst, src)
@@ -214,7 +218,6 @@ func (e *Engine) Process(ctx context.Context, src io.Reader, dst io.Writer) erro
 
 		line, readErr := reader.ReadSlice('\n')
 		if readErr == bufio.ErrBufferFull {
-			// Long lines are emitted in bounded fragments, never silently truncated.
 			readErr = nil
 		}
 
@@ -236,8 +239,6 @@ func (e *Engine) Process(ctx context.Context, src io.Reader, dst io.Writer) erro
 	}
 }
 
-// streamProcessor encapsulates mutable per-stream state during Engine.Process,
-// keeping the main read loop concise and readable.
 type streamProcessor struct {
 	opts     Options
 	renderer Renderer
@@ -246,16 +247,13 @@ type streamProcessor struct {
 	seq         uint64
 	currentTool Tool
 
-	// Deduplication and EOF summary counters for Transform mode.
 	counts    map[Level]int
 	seen      map[string]bool
 	grouped   map[string]map[Level]int
 	lastGroup string
 
-	// Stateful Docker BuildKit / Compose formatter.
 	buildSteps *dockerBuildSteps
 
-	// Multi-line block accumulators for NPM and cloud/CLI diagnostic cards.
 	npmLines []string
 	npmBytes int
 
@@ -266,6 +264,7 @@ type streamProcessor struct {
 
 func newStreamProcessor(opts Options, renderer Renderer, dst io.Writer) *streamProcessor {
 	steps := newDockerBuildSteps()
+	steps.opts = opts
 	if colors, err := ParseDockerColors(opts.DockerColors); err == nil {
 		steps.colors = colors
 	}
@@ -293,7 +292,17 @@ func (sp *streamProcessor) flushAll() error {
 	if err := sp.flushNPM(); err != nil {
 		return err
 	}
-	return sp.flushDiagnostic()
+	if err := sp.flushDiagnostic(); err != nil {
+		return err
+	}
+	if sp.buildSteps != nil {
+		if pending := sp.buildSteps.flushPending(); pending != "" {
+			if _, err := io.WriteString(sp.dst, pending); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func (sp *streamProcessor) flushNPM() error {
@@ -333,7 +342,6 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 	sp.seq++
 	text := string(rawLine)
 
-	// 1. Accumulate contiguous NPM error lines into a bordered card in Transform mode.
 	if sp.tryBufferNPMLine(text) {
 		return nil
 	}
@@ -341,7 +349,6 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 		return fmt.Errorf("write npm card: %w", err)
 	}
 
-	// 2. Accumulate multi-line GCloud / Wrangler diagnostic blocks into cards when enabled.
 	buffered, err := sp.tryBufferDiagnosticCardLine(text)
 	if err != nil {
 		return err
@@ -353,7 +360,6 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 		return fmt.Errorf("write diagnostic card: %w", err)
 	}
 
-	// 3. Update active tool context (sticky across consecutive lines unless overridden).
 	if sp.opts.Tool != Auto {
 		sp.currentTool = sp.opts.Tool
 	} else if detected := Detect(text); detected != Generic {
@@ -367,7 +373,6 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 		Text:     text,
 	}
 
-	// 4. Stateful Docker BuildKit & Compose formatting.
 	if sp.shouldFormatDockerStep(text) {
 		if formatted, ok := sp.buildSteps.format(text); ok {
 			if _, writeErr := io.WriteString(sp.dst, formatted); writeErr != nil {
@@ -377,7 +382,6 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 		}
 	}
 
-	// 5. Structured diagnostic parsing, deduplication, and file-grouped headers.
 	event.Diagnostic = ParseDiagnostic(sp.currentTool, text)
 	if event.Diagnostic != nil {
 		event.Level = event.Diagnostic.Level
@@ -392,7 +396,6 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 		}
 	}
 
-	// 6. Render single event with automatic fallback to original bytes on renderer error.
 	var out []byte
 	var renderErr error
 	if sp.renderer != nil {
@@ -462,7 +465,6 @@ func (sp *streamProcessor) tryBufferDiagnosticCardLine(text string) (bool, error
 		return true, nil
 	}
 
-	// Note: check both real tab '\t' and leading space for indented continuation lines.
 	isIndented := strings.HasPrefix(text, " ") || strings.HasPrefix(text, "\t")
 	isWranglerHint := candidate == Wrangler && (strings.Contains(strings.ToLower(clean), "authenticated") || strings.Contains(clean, "wrangler login"))
 	continuation := len(sp.diagLines) > 0 && sp.diagTool == candidate && (isIndented || isWranglerHint)
@@ -501,13 +503,17 @@ func (sp *streamProcessor) trackDiagnosticGroup(diag *Diagnostic) (skip bool, er
 	if group == "" {
 		group = string(diag.Tool)
 	}
+	displayGroup := diag.DisplayFile
+	if displayGroup == "" {
+		displayGroup = group
+	}
 	if sp.grouped[group] == nil {
 		sp.grouped[group] = make(map[Level]int)
 	}
 	sp.grouped[group][diag.Level]++
 
 	if group != sp.lastGroup {
-		if _, writeErr := fmt.Fprintf(sp.dst, "\n\x1b[1;36m▸ %s\x1b[0m\n", group); writeErr != nil {
+		if _, writeErr := fmt.Fprintf(sp.dst, "\n\x1b[1;36m▸ %s\x1b[0m\n", fileHyperlink(group, 0, 0, sp.opts)); writeErr != nil {
 			return false, writeErr
 		}
 		sp.lastGroup = group
@@ -520,92 +526,102 @@ func (sp *streamProcessor) writeSummary() error {
 		return nil
 	}
 
-	groups := make([]string, 0, len(sp.grouped))
-	for name := range sp.grouped {
-		groups = append(groups, name)
+	icons := resolveDiagnosticIcons(sp.opts.DiagnosticIcons, !sp.opts.ASCIISymbols)
+	divider := "┄"
+	if sp.opts.ASCIISymbols {
+		divider = "-"
 	}
-	slices.Sort(groups)
-
-	for _, name := range groups {
-		_, err := fmt.Fprintf(sp.dst, "  \x1b[2m%s\x1b[0m  \x1b[31m%d errors\x1b[0m · \x1b[33m%d warnings\x1b[0m\n",
-			name, sp.grouped[name][Error], sp.grouped[name][Warning])
-		if err != nil {
-			return err
-		}
+	total := sp.counts[Error] + sp.counts[Warning]
+	if _, err := fmt.Fprintf(sp.dst, "\n\x1b[2;90m%s\x1b[0m\n", strings.Repeat(divider, 28)); err != nil {
+		return err
 	}
-
-	_, err := fmt.Fprintf(sp.dst, "\n\x1b[1mDiagnostics: \x1b[31m%d errors\x1b[0m, \x1b[33m%d warnings\x1b[0m\n",
-		sp.counts[Error], sp.counts[Warning])
+	if _, err := fmt.Fprintf(sp.dst, "  \x1b[1m%s Diagnostics\x1b[0m  %s · %s\n",
+		icons.Summary, diagnosticCount(total, "diagnostic"), diagnosticCount(len(sp.grouped), "affected group")); err != nil {
+		return err
+	}
+	_, err := fmt.Fprintf(sp.dst, "  \x1b[31m%s %s\x1b[0m   \x1b[33m%s %s\x1b[0m\n",
+		icons.Error, diagnosticCount(sp.counts[Error], "error"), icons.Warning, diagnosticCount(sp.counts[Warning], "warning"))
 	return err
 }
 
-// Render applies presentation to a single event. Existing ANSI sequences win
-// over our palette; unrecognized output is preserved rather than rewritten.
-// Transform may replace recognized diagnostics with structured error cards.
 func Render(ev Event, opts Options) []byte {
 	if opts.Mode == Raw || !opts.Color {
 		return []byte(ev.Text)
+	}
+
+	finalize := func(value string) []byte {
+		return []byte(decorateRenderedDurations(value, opts))
 	}
 
 	text := ev.Text
 	hasExistingANSI := ansiPattern.MatchString(text)
 
 	if ev.Diagnostic != nil && opts.Mode == Transform && !hasExistingANSI {
-		return renderDiagnosticWithTheme(ev.Diagnostic, opts.SemanticColors, opts.DiagnosticIcons)
+		return finalize(string(renderLinkedDiagnostic(ev.Diagnostic, opts)))
 	}
 	if hasExistingANSI {
-		return []byte(text)
+		return finalize(text)
 	}
 
-	// Structured payloads use Chroma; diagnostic lines retain semantic token highlighting.
 	if opts.Mode == Transform {
 		if table, ok := JSONTable(strings.TrimSpace(text), opts.Color); ok {
-			return []byte(table)
+			return finalize(table)
 		}
 	}
 
-	// Docker output gets contextual styling before generic severity coloring.
-	// Do not rewrite an already-colored stream or fabricate a diagnostic.
 	if ev.Tool == Docker {
 		if colored, ok := highlightDocker(text); ok {
-			return []byte(colored)
+			return finalize(colored)
+		}
+	}
+	if ev.Tool == PNPM {
+		if colored, ok := highlightPNPM(text, opts); ok {
+			return finalize(colored)
 		}
 	}
 
 	trimmedRight := strings.TrimRight(text, "\r\n")
 	lineEnding := text[len(trimmedRight):]
 
-	if language := syntaxLanguage(text); language != "" {
-		if colored, err := SyntaxHighlightWithTheme(trimmedRight, language, opts.SyntaxTheme); err == nil {
-			return []byte(colored + lineEnding)
+	if prefix, command, ok := splitDisplayedCommand(trimmedRight); ok {
+		highlighted := highlightShellCommandAST(command, opts)
+		return finalize(prefix + renderCommandSurface(highlighted, opts) + lineEnding)
+	}
+
+	lang := opts.SyntaxTheme.Lexer
+	if lang == "" {
+		lang = syntaxLanguage(text)
+	}
+	if lang != "" {
+		if colored, err := SyntaxHighlightWithTheme(trimmedRight, lang, opts.SyntaxTheme); err == nil {
+			return finalize(colored + lineEnding)
 		}
 	}
 
 	if opts.Preset != nil && isPresetSupportedTool(ev.Tool) {
 		if IsStepLine(text, ev.Tool, *opts.Preset) {
-			return []byte("\x1b[2;3m" + trimmedRight + "\x1b[0m" + lineEnding)
+			return finalize("\x1b[2;3m" + trimmedRight + "\x1b[0m" + lineEnding)
 		}
 		if colored := HighlightWithPreset(text, ev.Tool, *opts.Preset, opts.SemanticColors); colored != text {
-			return []byte(colored)
+			return finalize(colored)
 		}
 	}
 
-	// Tool-aware spans take precedence over whole-line severity styling.
 	if highlighted := highlightLineWithColors(text, opts.SemanticColors); highlighted != text {
-		return []byte(highlighted)
+		return finalize(highlighted)
 	}
 
 	color := resolveLevelColor(ev.Level, opts.SemanticColors)
 	if color == "" {
-		return []byte(text)
+		return finalize(text)
 	}
 
-	return []byte("\x1b[" + color + "m" + trimmedRight + "\x1b[0m" + lineEnding)
+	return finalize("\x1b[" + color + "m" + trimmedRight + "\x1b[0m" + lineEnding)
 }
 
 func isPresetSupportedTool(tool Tool) bool {
 	switch tool {
-	case GCloud, Wrangler, Docker, TypeScript:
+	case GCloud, Wrangler, Docker, TypeScript, PNPM:
 		return true
 	default:
 		return false

@@ -5,18 +5,31 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/mattn/go-runewidth"
 )
 
 var (
-	styleGutter       = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))  // Cinza para números/pipes
-	styleActiveMarker = lipgloss.NewStyle().Foreground(lipgloss.Color("1")).Bold(true) // Vermelho para '>'
-	stylePointer      = lipgloss.NewStyle().Foreground(lipgloss.Color("1")).Bold(true) // Vermelho para '^'
+	styleGutter       = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
+	styleActiveMarker = lipgloss.NewStyle().Foreground(lipgloss.Color("1")).Bold(true)
+	stylePointer      = lipgloss.NewStyle().Foreground(lipgloss.Color("1")).Bold(true)
 	styleActiveLine   = lipgloss.NewStyle().Bold(true)
 )
 
-func diagnosticFrame(d *Diagnostic) string {
+// diagnosticFrame reads only local relative source paths, never absolute paths
+// or parent traversal. It is terminal-only and never changes structured events.
+func diagnosticFrame(d *Diagnostic, themes ...SyntaxTheme) string {
+	theme := SyntaxTheme{}
+	if len(themes) > 0 {
+		theme = themes[0]
+	}
+
+	if len(d.SourceLines) > 0 {
+		return renderDiagnosticSourceLines(d, d.SourceLines, theme)
+	}
+
 	if filepath.IsAbs(d.File) || filepath.Clean(d.File) != d.File || d.File == ".." || strings.HasPrefix(d.File, ".."+string(filepath.Separator)) {
 		return ""
 	}
@@ -33,39 +46,133 @@ func diagnosticFrame(d *Diagnostic) string {
 		return ""
 	}
 
-	first := max(1, d.Line-2)
-	last := min(len(lines), d.Line+2)
+	return renderSourceContext(d, lines, theme)
+}
+
+func renderSourceContext(d *Diagnostic, lines []string, theme SyntaxTheme) string {
+	if d.Line < 1 || d.Line > len(lines) {
+		return ""
+	}
+	before, after := 2, 2
+	if d.ContextBefore != nil {
+		before = min(20, max(0, *d.ContextBefore))
+	}
+	if d.ContextAfter != nil {
+		after = min(20, max(0, *d.ContextAfter))
+	}
+	first := max(1, d.Line-before)
+	last := min(len(lines), d.Line+after)
+	return renderSourceWindow(d, lines[first-1:last], theme, first)
+}
+
+func renderSourceWindow(d *Diagnostic, lines []string, theme SyntaxTheme, startLine int) string {
+	if len(lines) == 0 || startLine < 1 {
+		return ""
+	}
 
 	var b strings.Builder
-	for i := first; i <= last; i++ {
-		isTarget := i == d.Line
+	for index, source := range lines {
+		lineNumber := startLine + index
+		isTarget := lineNumber == d.Line
 
 		marker := " "
-		lineText := lines[i-1]
+		lineText := highlightSourceLine(source, d.File, theme)
 		if isTarget {
 			marker = styleActiveMarker.Render(">")
-			lineText = styleActiveLine.Render(lineText)
+			lineText = boldPreservingANSI(lineText)
+		} else {
+			lineText = dimPreservingANSI(lineText)
 		}
 
-		gutter := styleGutter.Render(fmt.Sprintf("%4d |", i))
+		gutter := styleGutter.Render(fmt.Sprintf("%4d |", lineNumber))
 		fmt.Fprintf(&b, "  %s %s %s\n", marker, gutter, lineText)
 
 		if isTarget && d.Column > 0 && d.Column < 512 {
-			padding := strings.Repeat(" ", visualColumn(lines[i-1], d.Column))
-			emptyGutter := styleGutter.Render("       |")
-			pointer := stylePointer.Render("^")
+			padding := strings.Repeat(" ", visualColumn(source, d.Column))
+			emptyGutter := styleGutter.Render("         |")
+			end := d.Column + 1
+			for _, span := range d.Spans {
+				if span.Line == lineNumber && span.Column == d.Column && span.EndColumn > end {
+					end = min(span.EndColumn, 513)
+				}
+			}
+			pointer := stylePointer.Render(strings.Repeat("^", max(1, visualColumn(source, end)-visualColumn(source, d.Column))))
 			fmt.Fprintf(&b, "%s %s%s\n", emptyGutter, padding, pointer)
 		}
 	}
 	return b.String()
 }
 
-// visualColumn converts a one-based byte column to terminal display width.
+func renderDiagnosticSourceLines(d *Diagnostic, sourceLines []string, theme SyntaxTheme) string {
+	if len(sourceLines) == 0 || d.Line < 1 {
+		return ""
+	}
+
+	// Structured diagnostics can carry either a full file or only the
+	// requested source window. Keep diagnostic coordinates in their original
+	// file space instead of rewriting ANSI-decorated gutters after rendering.
+	if d.Line <= len(sourceLines) {
+		return renderSourceContext(d, sourceLines, theme)
+	}
+
+	before := 2
+	if d.ContextBefore != nil {
+		before = min(20, max(0, *d.ContextBefore))
+	}
+	startLine := max(1, d.Line-before)
+	endLine := startLine + len(sourceLines) - 1
+	if d.Line < startLine || d.Line > endLine {
+		return ""
+	}
+
+	return renderSourceWindow(d, sourceLines, theme, startLine)
+}
+
+func boldPreservingANSI(text string) string {
+	if text == "" {
+		return ""
+	}
+	const reset = "\x1b[0m"
+	const bold = "\x1b[1m"
+	if !strings.Contains(text, "\x1b[") {
+		return bold + text + reset
+	}
+	return bold + strings.ReplaceAll(text, reset, reset+bold) + reset
+}
+
+func dimPreservingANSI(text string) string {
+	if text == "" {
+		return ""
+	}
+
+	// Chroma emits resets between highlighted spans. A simple outer [2m
+	// would lose faint after the first reset, so re-apply faint after each
+	// reset while leaving the original color/style sequences untouched.
+	const reset = "\x1b[0m"
+	const dim = "\x1b[2m"
+	if !strings.Contains(text, "\x1b[") {
+		return dim + text + reset
+	}
+	return dim + strings.ReplaceAll(text, reset, reset+dim) + reset
+}
+
+// visualColumn converts a one-based rune column to terminal cells.
+// Tabs use 8-column stops; combining marks occupy no extra cells.
 func visualColumn(line string, column int) int {
- end := min(len(line), max(0, column-1))
- width := 0
- for _, r := range line[:end] {
-  if r == '\t' { width += 8 - width%8 } else { width += lipgloss.Width(string(r)) }
- }
- return width
+	width := 0
+	position := 1
+	for _, r := range line {
+		if position >= column {
+			break
+		}
+		if r == '\t' {
+			width += 8 - width%8
+		} else if unicode.Is(unicode.Mn, r) || unicode.Is(unicode.Me, r) {
+			// Combining mark.
+		} else {
+			width += runewidth.RuneWidth(r)
+		}
+		position++
+	}
+	return width
 }

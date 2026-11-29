@@ -84,9 +84,9 @@ func renderSourceWindow(d *Diagnostic, lines []string, theme SyntaxTheme, startL
 		lineText := highlightSourceLine(source, d.File, theme)
 		if isTarget {
 			marker = styleActiveMarker.Render(">")
-			lineText = boldPreservingANSI(lineText)
+			// Keep the active line in its original syntax colors.
 		} else {
-			lineText = dimPreservingANSI(lineText)
+			lineText = styleGutter.Render(source)
 		}
 
 		gutter := styleGutter.Render(fmt.Sprintf("%4d |", lineNumber))

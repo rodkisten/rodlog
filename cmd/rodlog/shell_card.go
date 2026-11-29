@@ -49,7 +49,7 @@ func renderShellDiagnostic(d diagnostics.Diagnostic, w io.Writer, source ...stri
 	if d.Code == "SH_COMMAND_NOT_FOUND" {
 		name := missingCommand(d.Message)
 		if candidate := nearestCommand(name, executableNames()); candidate != "" {
-			lines = append(lines, help.Render("→ Did you mean: "+candidate+"?"))
+			d.Suggestion = "Did you mean "+candidate+"?"
 		}
 	}
 	if len(source) > 0 && source[0] != "" {
@@ -57,7 +57,17 @@ func renderShellDiagnostic(d diagnostics.Diagnostic, w io.Writer, source ...stri
 		lines = append(lines, renderShellSource(d, source[0]))
 	}
 	if d.Suggestion != "" {
-		lines = append(lines, help.Render("→ "+clean(d.Suggestion)))
+		suggestion := clean(d.Suggestion)
+		if strings.HasPrefix(suggestion, "Did you mean ") {
+			candidate, note, _ := strings.Cut(strings.TrimPrefix(suggestion, "Did you mean "), "?")
+			lines = append(lines, help.Bold(true).Render("✦ DID YOU MEAN?"))
+			lines = append(lines, help.Bold(true).Background(lipgloss.Color("#203027")).Padding(0, 1).Render(candidate))
+			if strings.TrimSpace(note) != "" {
+				lines = append(lines, muted.Width(max(8, shellCardWidth()-4)).Render(strings.TrimSpace(note)))
+			}
+		} else {
+			lines = append(lines, help.Width(max(8, shellCardWidth()-4)).Render("→ "+suggestion))
+		}
 	}
 	lines = append(lines, muted.Render(fmt.Sprintf("%s · exit %d · %s", d.Shell, d.ExitCode, d.Code)))
 	return r.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("#454A59")).Padding(0, 1).Width(shellCardWidth()).Render(strings.Join(lines, "\n"))

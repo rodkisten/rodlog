@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"strings"
 	"syscall"
@@ -43,9 +44,17 @@ func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stder
 	cmd.Stdin = stdin
 	cmd.Stdout = stdout
 	var tail stderrTail
-	cmd.Stderr = io.MultiWriter(stderr, &tail)
+	fullOutput := os.Getenv("RODLOG_SHELL_FULL_OUTPUT") == "1"
+	if fullOutput {
+		cmd.Stderr = io.MultiWriter(stderr, &tail)
+	} else {
+		cmd.Stderr = &tail
+	}
 	err := cmd.Run()
 	if err == nil {
+		if !fullOutput {
+			_, _ = stderr.Write(tail.data)
+		}
 		return 0
 	}
 	status := 126
@@ -91,6 +100,9 @@ func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stder
 			}
 		}
 		fmt.Fprintln(stderr, renderShellDiagnostic(item, stderr, inlineShellSource(args)))
+	}
+	if !fullOutput && len(tail.data) > 0 {
+		fmt.Fprintln(stderr, compactShellOutput(string(tail.data)))
 	}
 	return status
 }

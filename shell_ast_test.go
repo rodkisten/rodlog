@@ -1,6 +1,9 @@
 package rodlog
 
-import (\n\t"strings"\n\t"testing"\n)
+import (
+	"strings"
+	"testing"
+)
 
 func TestAnalyzeShell(t *testing.T) {
 	result, err := AnalyzeShell("gcloud run services list\nnpx wrangler deploy\necho $HOME\n", "bash")
@@ -27,19 +30,18 @@ func TestAnalyzeShellRejectsUnsupportedSyntax(t *testing.T) {
 	}
 }
 
-
 func TestHighlightShellCommandASTPreservesQuotedOperators(t *testing.T) {
 	opts := Options{
 		Color: true,
 		SemanticColors: SemanticColors{
-			Info: "36",
+			Info:    "36",
 			Success: "32",
-			Code: "35",
+			Code:    "35",
 		},
 	}
-	got := highlightShellCommandAST(`pnpm run build && echo "a && b"`, opts)
+	got := highlightShellCommandAST("pnpm run build && echo \"a && b\"", opts)
 	plain := ansiPattern.ReplaceAllString(got, "")
-	if plain != `pnpm run build && echo "a && b"` {
+	if plain != "pnpm run build && echo \"a && b\"" {
 		t.Fatalf("shell highlighter changed command bytes: %q", plain)
 	}
 	if strings.Count(got, "\x1b[1;35m&&\x1b[0m") != 1 {

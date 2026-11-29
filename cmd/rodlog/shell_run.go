@@ -69,6 +69,9 @@ func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stder
 			break
 		}
 	}
+	if suggestion := completionCorrection(args, string(tail.data)); suggestion != "" {
+		d.Suggestion = suggestion
+	}
 	fmt.Fprintln(stderr, renderShellDiagnostic(d, stderr))
 	return status
 }

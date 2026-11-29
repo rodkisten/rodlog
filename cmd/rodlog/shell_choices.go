@@ -8,7 +8,6 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/rodkisten/rodlog/diagnostics"
 	"mvdan.cc/sh/v3/syntax"
 )
 
@@ -20,9 +19,8 @@ type CommandChoice struct {
 }
 
 func subcommandChoices(args []string, message string) []CommandChoice {
-	missing := diagnostics.UnknownSubcommand(message)
 	source := shellCommandArgument(args)
-	if missing == "" || len(source) > 16384 {
+	if source == "" || len(source) > 16384 {
 		return nil
 	}
 	file, err := syntax.NewParser().Parse(strings.NewReader(source), "")
@@ -30,7 +28,7 @@ func subcommandChoices(args []string, message string) []CommandChoice {
 		return nil
 	}
 	call, ok := file.Stmts[0].Cmd.(*syntax.CallExpr)
-	if !ok || len(call.Args) < 2 || call.Args[1].Lit() != missing {
+	if !ok || len(call.Args) < 2 || call.Args[0].Lit() == "" {
 		return nil
 	}
 	tool := filepath.Base(call.Args[0].Lit())

@@ -8,12 +8,13 @@ import (
 )
 
 func TestShellRunPreservesStreamsAndStatus(t *testing.T) {
+	t.Setenv("RODLOG_SHELL_FULL_OUTPUT", "0")
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("sh unavailable")
 	}
 	var out, errOut bytes.Buffer
 	code := runShellCommand("sh", []string{"-c", "printf hello; printf 'permission denied\\n' >&2; exit 7"}, strings.NewReader(""), &out, &errOut)
-	if code != 7 || out.String() != "hello" || !strings.HasPrefix(errOut.String(), "permission denied\n") || !strings.Contains(errOut.String(), "SH_PERMISSION_DENIED") {
+	if code != 7 || out.String() != "hello" || !strings.Contains(errOut.String(), "permission denied") || !strings.Contains(errOut.String(), "OUTPUT · stderr") || !strings.Contains(errOut.String(), "SH_PERMISSION_DENIED") {
 		t.Fatalf("code=%d stdout=%q stderr=%q", code, out.String(), errOut.String())
 	}
 }

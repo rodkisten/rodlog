@@ -18,6 +18,7 @@ func runCompletionIndex(args []string, stdout, stderr io.Writer) int {
 	flags.IntVar(&cfg.Workers, "workers", cfg.Workers, "parallel file readers")
 	flags.IntVar(&cfg.MaxFiles, "max-files", cfg.MaxFiles, "maximum files")
 	flags.Int64Var(&cfg.MaxFileBytes, "max-file-bytes", cfg.MaxFileBytes, "maximum bytes per file")
+	output := flags.String("output", "", "atomically save index to this path")
 	timeout := flags.Duration("timeout", 3*time.Second, "indexing deadline")
 	if err := flags.Parse(args); err != nil {
 		return 2
@@ -28,6 +29,13 @@ func runCompletionIndex(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
+	}
+	if *output != "" {
+		if err := saveCompletionIndex(*output, index); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		return 0
 	}
 	if err := json.NewEncoder(stdout).Encode(index); err != nil {
 		fmt.Fprintln(stderr, err)

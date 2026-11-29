@@ -47,3 +47,21 @@ func TestRenderDisplayedCommandGetsASTHighlightAndSurface(t *testing.T) {
 		t.Fatalf("displayed command did not receive graphite surface: %q", got)
 	}
 }
+
+
+func TestDecorateRenderedDurationsNeverTouchesANSIParameters(t *testing.T) {
+	input := "\x1b[38;2;86;95;137m0.2s\x1b[0m"
+	got := decorateRenderedDurations(input, Options{})
+
+	if !strings.Contains(got, "\x1b[38;2;86;95;137m") ||
+		!strings.Contains(got, "\x1b[0m") {
+		t.Fatalf("ANSI sequence was mutated: %q", got)
+	}
+	if strings.Contains(got, "◷ 137m") || strings.Contains(got, "◷ 0m") {
+		t.Fatalf("ANSI parameters were mistaken for durations: %q", got)
+	}
+	plain := ansiPattern.ReplaceAllString(got, "")
+	if plain != "◷ 0.2s" {
+		t.Fatalf("visible duration was not decorated: %q", plain)
+	}
+}

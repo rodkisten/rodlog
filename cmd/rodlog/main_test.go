@@ -85,7 +85,7 @@ func TestColorAlwaysUsesTokyoNightOnNonTTY(t *testing.T) {
 	for _, want := range []string{
 		"187;154;247m",          // Tokyo Night semantic code/step, bold or plain.
 		"122;162;247m",          // Tokyo Night semantic info.
-		"\x1b[2m0.2s\x1b[0m", // Meaningful pnpm duration stays faint.
+		"\x1b[2m◷ 0.2s\x1b[0m", // Meaningful pnpm duration stays faint.
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("forced color missing %q from non-TTY output: %q", want, got)

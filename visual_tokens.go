@@ -89,6 +89,11 @@ func decorateRenderedDurations(rendered string, opts Options) string {
 		if strings.HasSuffix(prefix, "◷ ") || strings.HasSuffix(prefix, "time ") {
 			continue
 		}
+		// SGR parameters can look exactly like durations, for example 90m,
+		// 255m or 0m. Never decorate a token that starts inside a CSI sequence.
+		if start > 0 && (rendered[start-1] == '[' || rendered[start-1] == ';') {
+			continue
+		}
 		out.WriteString(rendered[cursor:start])
 		out.WriteString("\x1b[2m")
 		out.WriteString(icon)

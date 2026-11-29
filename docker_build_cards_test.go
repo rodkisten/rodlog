@@ -806,6 +806,62 @@ func TestDockerRunCommandUsesASTSemanticSyntaxHighlighting(t *testing.T) {
 	}
 }
 
+func TestDockerRunCommandTreeFollowsShellASTBoundaries(t *testing.T) {
+	input := "#17 [build 1/1] RUN pnpm --filter @rodsandbox/runtime-agent build && pnpm --filter @rodsandbox/runtime-agent deploy --prod /bundle\n"
+	var out bytes.Buffer
+	opts := Options{
+		Mode:Transform,
+		Tool:Auto,
+		Color:true,
+		ViewportWidth:58,
+		SemanticColors:SemanticColors{
+			Info:"38;2;122;162;247",
+			Success:"38;2;158;206;106",
+			Code:"38;2;187;154;247",
+		},
+	}
+	if err := New(opts).Process(context.Background(), strings.NewReader(input), &out); err != nil {
+		t.Fatal(err)
+	}
+
+	plain := ansiPattern.ReplaceAllString(out.String(), "")
+	for _, want := range []string{
+		"├─ ▶  RUN ",
+		"│  ├─ $ pnpm --filter",
+		"│  ╰─ && pnpm --filter",
+		"--prod /bundle",
+	} {
+		if !strings.Contains(plain, want) {
+			t.Fatalf("AST command tree missing %q:\n%s", want, plain)
+		}
+	}
+	for _, forbidden := range []string{"├─ ↳", "╰─ ↳", "\n   ├─ ↳ --prod", "\n   ╰─ ↳ --prod"} {
+		if strings.Contains(plain, forbidden) {
+			t.Fatalf("responsive wrapping invented a fake command node %q:\n%s", forbidden, plain)
+		}
+	}
+}
+
+func TestShellExecutionPlanKeepsFlagsWithOwningCommand(t *testing.T) {
+	source := "pnpm --filter @rodsandbox/runtime-agent build && pnpm --filter @rodsandbox/runtime-agent deploy --prod /bundle"
+	plan, err := shellExecutionPlan(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan) != 2 {
+		t.Fatalf("plan=%+v want exactly two command nodes", plan)
+	}
+	if plan[0].Connector != "" || plan[0].Source != "pnpm --filter @rodsandbox/runtime-agent build" {
+		t.Fatalf("unexpected first node: %+v", plan[0])
+	}
+	if plan[1].Connector != "&&" {
+		t.Fatalf("second connector=%q want &&", plan[1].Connector)
+	}
+	if plan[1].Source != "pnpm --filter @rodsandbox/runtime-agent deploy --prod /bundle" {
+		t.Fatalf("flags escaped their owning command: %+v", plan[1])
+	}
+}
+
 func TestDockerNestedLifecycleCommandUsesASTSyntaxHighlighting(t *testing.T) {
 	input := strings.Join([]string{
 		"#17 [build 1/1] RUN pnpm build",

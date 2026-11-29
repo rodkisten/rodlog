@@ -27,6 +27,73 @@ type shellSemanticSpan struct {
 // highlightShellCommandAST applies semantic shell colors from the parsed AST.
 // It never evaluates expansions or executes shell code. Chroma remains a
 // graceful fallback for incomplete shell fragments that cannot be parsed.
+type shellExecutionNode struct {
+	Connector string
+	Source    string
+}
+
+// shellExecutionPlan turns a shell expression into the logical commands the
+// user actually wrote. Binary operators such as &&, || and | become edges
+// between sibling command nodes; flags and arguments remain inside their
+// owning command. This prevents responsive wrapping from inventing fake AST
+// children such as "--prod /bundle".
+func shellExecutionPlan(source string) ([]shellExecutionNode, error) {
+	source = strings.TrimSpace(source)
+	if source == "" {
+		return nil, nil
+	}
+
+	parser := syntax.NewParser(
+		syntax.Variant(syntax.LangBash),
+		syntax.KeepComments(true),
+	)
+	file, err := parser.Parse(strings.NewReader(source), "rodlog-command-layout")
+	if err != nil {
+		return nil, err
+	}
+
+	nodes := make([]shellExecutionNode, 0, len(file.Stmts)+1)
+
+	var appendStmt func(stmt *syntax.Stmt, connector string)
+	appendStmt = func(stmt *syntax.Stmt, connector string) {
+		if stmt == nil || stmt.Cmd == nil {
+			return
+		}
+
+		if binary, ok := stmt.Cmd.(*syntax.BinaryCmd); ok {
+			appendStmt(binary.X, connector)
+			appendStmt(binary.Y, binary.Op.String())
+			return
+		}
+
+		start := int(stmt.Pos().Offset())
+		end := int(stmt.End().Offset())
+		if start < 0 || end <= start || end > len(source) {
+			return
+		}
+
+		fragment := strings.TrimSpace(source[start:end])
+		if fragment == "" {
+			return
+		}
+
+		nodes = append(nodes, shellExecutionNode{
+			Connector: strings.TrimSpace(connector),
+			Source:    fragment,
+		})
+	}
+
+	for index, stmt := range file.Stmts {
+		connector := ""
+		if index > 0 {
+			connector = ";"
+		}
+		appendStmt(stmt, connector)
+	}
+
+	return nodes, nil
+}
+
 func highlightShellCommandAST(source string, opts Options) string {
 	source = strings.TrimSpace(source)
 	if source == "" {

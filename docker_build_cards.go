@@ -429,9 +429,6 @@ func renderDockerInstruction(command string, opts Options) string {
 	if len(command) >= 3 && strings.EqualFold(command[:3], "RUN") &&
 		(len(command) == 3 || command[3] == ' ' || command[3] == '\t') {
 		source := strings.TrimSpace(command[3:])
-		highlighted := highlightShellCommandAST(source, opts)
-		lines := wrapShellANSIWords(highlighted, 48)
-
 		info := semanticColor(opts.SemanticColors.Info, "36")
 		label := " RUN "
 		if opts.ASCIISymbols {
@@ -439,48 +436,79 @@ func renderDockerInstruction(command string, opts Options) string {
 		}
 		badge := wrapANSI("1;7;"+info, label)
 
-		var out strings.Builder
 		branch := "├─"
 		play := "▶"
-		commandPrompt := "$"
+		rail := "│"
+		childBranch := "├─"
+		lastBranch := "╰─"
+		prompt := "$"
 		if opts.ASCIISymbols {
 			branch = "+-"
 			play = ">"
-			commandPrompt = "$"
+			rail = "|"
+			childBranch = "+-"
+			lastBranch = "\\-"
 		}
 
+		var out strings.Builder
 		out.WriteString(wrapANSI("2", branch))
 		out.WriteByte(' ')
-		out.WriteString(wrapANSI(semanticColor(opts.SemanticColors.Info, "36"), play))
+		out.WriteString(wrapANSI(info, play))
 		out.WriteByte(' ')
 		out.WriteString(badge)
 		out.WriteByte('\n')
 
-		for i, line := range lines {
-			if i == 0 {
-				out.WriteString("   ")
-				out.WriteString(wrapANSI("2", commandPrompt))
-				out.WriteByte(' ')
-			} else {
-				out.WriteString("   ")
-				if i == len(lines)-1 {
-					if opts.ASCIISymbols {
-						out.WriteString("\\- ")
-					} else {
-						out.WriteString("╰─ ")
-					}
-				} else {
-					if opts.ASCIISymbols {
-						out.WriteString("+- ")
-					} else {
-						out.WriteString("├─ ")
-					}
-				}
-				out.WriteString(wrapANSI("2", "↳"))
-				out.WriteByte(' ')
+		plan, err := shellExecutionPlan(source)
+		if err != nil || len(plan) == 0 {
+			plan = []shellExecutionNode{{Source: source}}
+		}
+
+		width := 48
+		if opts.ViewportWidth > 0 {
+			width = opts.ViewportWidth - 12
+			if width < 24 {
+				width = 24
 			}
-			out.WriteString(renderCommandSurface(line, opts))
+			if width > 68 {
+				width = 68
+			}
+		}
+
+		for index, node := range plan {
+			nodeBranch := childBranch
+			if index == len(plan)-1 {
+				nodeBranch = lastBranch
+			}
+
+			highlighted := highlightShellCommandAST(node.Source, opts)
+			lines := wrapShellANSIWords(highlighted, width)
+			if len(lines) == 0 {
+				continue
+			}
+
+			marker := prompt
+			if node.Connector != "" {
+				marker = node.Connector
+			}
+			styledMarker := wrapANSI("2", marker)
+			if node.Connector != "" {
+				styledMarker = styleShellSemantic(node.Connector, shellSemanticOperator, opts)
+			}
+
+			prefix := rail + "  " + nodeBranch + " "
+			out.WriteString(wrapANSI("2", prefix))
+			out.WriteString(renderCommandSurface(styledMarker+" "+lines[0], opts))
 			out.WriteByte('\n')
+
+			// Wrapped arguments belong to the same AST node. They intentionally
+			// receive no branch/arrow of their own: indentation communicates a
+			// visual continuation without pretending a flag is another command.
+			continuationPrefix := rail + "     " + strings.Repeat(" ", len([]rune(marker))+1)
+			for _, line := range lines[1:] {
+				out.WriteString(wrapANSI("2", continuationPrefix))
+				out.WriteString(renderCommandSurface(line, opts))
+				out.WriteByte('\n')
+			}
 		}
 		return out.String()
 	}

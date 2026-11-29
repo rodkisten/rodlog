@@ -93,7 +93,7 @@ func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stder
 	if len(found) > 1 {
 		fmt.Fprintf(stderr, "\n%d distinct errors detected (process exit %d)\n", len(found), status)
 	}
-	for _, item := range found {
+	for index, item := range found {
 		if item.Code == "SH_UNKNOWN_SUBCOMMAND" {
 			if suggestion := subcommandCorrection(args, item.Message); suggestion != "" {
 				item.Suggestion = suggestion
@@ -104,13 +104,15 @@ func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stder
 				item.Suggestion = suggestion
 			}
 		}
-		fmt.Fprintln(stderr, renderShellDiagnostic(item, stderr, inlineShellSource(args)))
+		var choices []CommandChoice
 		if item.Code == "SH_UNKNOWN_SUBCOMMAND" {
-			renderSubcommandChoices(stderr, args, item.Message)
+			choices = subcommandChoices(args, item.Message)
 		}
-	}
-	if !fullOutput && len(tail.data) > 0 {
-		fmt.Fprintln(stderr, compactShellOutput(string(tail.data)))
+		output := ""
+		if index == len(found)-1 && !fullOutput && len(tail.data) > 0 {
+			output = compactShellOutput(string(tail.data))
+		}
+		fmt.Fprintln(stderr, renderShellDiagnostic(item, stderr, inlineShellSource(args), shellDiagnosticSections(stderr, choices, output)))
 	}
 	return status
 }

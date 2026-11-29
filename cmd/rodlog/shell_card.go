@@ -69,6 +69,9 @@ func renderShellDiagnostic(d diagnostics.Diagnostic, w io.Writer, source ...stri
 			lines = append(lines, help.Width(max(8, shellCardWidth()-4)).Render("→ "+suggestion))
 		}
 	}
+	if len(source) > 1 && source[1] != "" {
+		lines = append(lines, source[1])
+	}
 	lines = append(lines, muted.Render(fmt.Sprintf("%s · exit %d · %s", d.Shell, d.ExitCode, d.Code)))
 	return r.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("#454A59")).Padding(0, 1).Width(shellCardWidth()).Render(strings.Join(lines, "\n"))
 }

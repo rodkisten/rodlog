@@ -11,6 +11,8 @@ func TestStructuredDiagnosticSpans(t *testing.T) {
 		Notes: []string{"type annotation"}, Help: []string{"use a string literal"}}
 	got := ansiPattern.ReplaceAllString(string(renderDiagnostic(d)), "")
 	for _, want := range []string{"src/a.ts:4:7", "const abc = 1", "^^^", "expected string", "• note:", "→ help:"} {
-		if !strings.Contains(got, want) { t.Errorf("missing %q in %q", want, got) }
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in %q", want, got)
+		}
 	}
 }

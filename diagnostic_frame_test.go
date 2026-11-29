@@ -31,7 +31,9 @@ func TestDiagnosticFrameAndSummary(t *testing.T) {
 		t.Fatal(err)
 	}
 	plain := ansiPattern.ReplaceAllString(out.String(), "")
-	if !strings.Contains(out.String(), "\x1b[38;") { t.Fatal("expected source syntax highlighting") }
+	if !strings.Contains(out.String(), "\x1b[38;") {
+		t.Fatal("expected source syntax highlighting")
+	}
 	for _, want := range []string{"const b = 2", "^", "1 error", "1 warning"} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("missing %q in %q", want, out.String())
@@ -48,30 +50,37 @@ func TestDiagnosticFrameRejectsTraversal(t *testing.T) {
 	}
 }
 
-
 func TestDiagnosticFrameContextPreservesSyntaxHighlightingAndDimsOnlyContext(t *testing.T) {
 	dir := t.TempDir()
 	old, err := os.Getwd()
-	if err != nil { t.Fatal(err) }
-	if err := os.Chdir(dir); err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
 	defer os.Chdir(old)
 
-	if err := os.MkdirAll("src", 0755); err != nil { t.Fatal(err) }
+	if err := os.MkdirAll("src", 0755); err != nil {
+		t.Fatal(err)
+	}
 	source := strings.Join([]string{
 		"const before: string = \"before\";",
 		"const target: number = \"wrong\";",
 		"const after: boolean = true;",
 	}, "\n") + "\n"
-	if err := os.WriteFile(filepath.Join("src", "context.ts"), []byte(source), 0600); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(filepath.Join("src", "context.ts"), []byte(source), 0600); err != nil {
+		t.Fatal(err)
+	}
 
 	d := &Diagnostic{
-		Tool: TypeScript,
-		File: "src/context.ts",
-		Line: 2,
+		Tool:   TypeScript,
+		File:   "src/context.ts",
+		Line:   2,
 		Column: 24,
-		Spans: []DiagnosticSpan{{File:"src/context.ts", Line:2, Column:24, EndColumn:31, Primary:true}},
+		Spans:  []DiagnosticSpan{{File: "src/context.ts", Line: 2, Column: 24, EndColumn: 31, Primary: true}},
 	}
-	got := diagnosticFrame(d, SyntaxTheme{Style:"monokai", Profile:"truecolor"})
+	got := diagnosticFrame(d, SyntaxTheme{Style: "monokai", Profile: "truecolor"})
 	plain := ansiPattern.ReplaceAllString(got, "")
 
 	for _, want := range []string{"const before", "const target", "const after", "^^^^^^^"} {
@@ -107,20 +116,20 @@ func TestDiagnosticFrameContextPreservesSyntaxHighlightingAndDimsOnlyContext(t *
 func TestDiagnosticFrameUsesStructuredSourceLines(t *testing.T) {
 	before, after := 1, 1
 	d := &Diagnostic{
-		Tool: TypeScript,
-		File: "src/virtual.ts",
-		Line: 42,
-		Column: 7,
+		Tool:          TypeScript,
+		File:          "src/virtual.ts",
+		Line:          42,
+		Column:        7,
 		ContextBefore: &before,
-		ContextAfter: &after,
+		ContextAfter:  &after,
 		SourceLines: []string{
 			"const before = 1;",
 			"const target = nope;",
 			"const after = 3;",
 		},
-		Spans: []DiagnosticSpan{{File:"src/virtual.ts", Line:42, Column:7, EndColumn:13, Primary:true}},
+		Spans: []DiagnosticSpan{{File: "src/virtual.ts", Line: 42, Column: 7, EndColumn: 13, Primary: true}},
 	}
-	got := diagnosticFrame(d, SyntaxTheme{Style:"monokai", Profile:"truecolor"})
+	got := diagnosticFrame(d, SyntaxTheme{Style: "monokai", Profile: "truecolor"})
 	plain := ansiPattern.ReplaceAllString(got, "")
 	for _, want := range []string{"41 |", "42 |", "43 |", "const target"} {
 		if !strings.Contains(plain, want) {
@@ -132,26 +141,25 @@ func TestDiagnosticFrameUsesStructuredSourceLines(t *testing.T) {
 	}
 }
 
-
 func TestStructuredSourceWindowUsesOriginalSpanCoordinates(t *testing.T) {
 	before, after := 1, 1
 	d := &Diagnostic{
-		Tool: TypeScript,
-		File: "src/window.ts",
-		Line: 42,
-		Column: 7,
+		Tool:          TypeScript,
+		File:          "src/window.ts",
+		Line:          42,
+		Column:        7,
 		ContextBefore: &before,
-		ContextAfter: &after,
+		ContextAfter:  &after,
 		SourceLines: []string{
 			"const before = 1;",
 			"const target = nope;",
 			"const after = 3;",
 		},
 		Spans: []DiagnosticSpan{{
-			File:"src/window.ts", Line:42, Column:7, EndColumn:13, Primary:true,
+			File: "src/window.ts", Line: 42, Column: 7, EndColumn: 13, Primary: true,
 		}},
 	}
-	got := diagnosticFrame(d, SyntaxTheme{Style:"monokai", Profile:"truecolor"})
+	got := diagnosticFrame(d, SyntaxTheme{Style: "monokai", Profile: "truecolor"})
 	plain := ansiPattern.ReplaceAllString(got, "")
 	if !strings.Contains(plain, "42 | const target = nope;") {
 		t.Fatalf("target line lost original file coordinates:\n%s", plain)
@@ -161,19 +169,18 @@ func TestStructuredSourceWindowUsesOriginalSpanCoordinates(t *testing.T) {
 	}
 }
 
-
 func TestDiagnosticFrameContextIsDimmedWithoutLosingTokenColors(t *testing.T) {
 	before, after := 1, 1
 	d := &Diagnostic{
-		Tool:TypeScript, File:"src/virtual.ts", Line:42, Column:7,
-		ContextBefore:&before, ContextAfter:&after,
-		SourceLines:[]string{
+		Tool: TypeScript, File: "src/virtual.ts", Line: 42, Column: 7,
+		ContextBefore: &before, ContextAfter: &after,
+		SourceLines: []string{
 			"const before: string = \"hello\";",
 			"const target: number = \"wrong\";",
 			"const after: boolean = true;",
 		},
 	}
-	got := diagnosticFrame(d, SyntaxTheme{Style:"monokai", Profile:"truecolor"})
+	got := diagnosticFrame(d, SyntaxTheme{Style: "monokai", Profile: "truecolor"})
 	var contextLines []string
 	for _, line := range strings.Split(got, "\n") {
 		plain := ansiPattern.ReplaceAllString(line, "")

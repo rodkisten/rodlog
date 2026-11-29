@@ -219,7 +219,9 @@ func resolveDiagnosticIcons(input DiagnosticIcons, unicode bool) DiagnosticIcons
 		}
 	}
 	pick := func(value, fallback string) string {
-		if value != "" { return value }
+		if value != "" {
+			return value
+		}
 		return fallback
 	}
 	input.Error = pick(input.Error, defaults.Error)

@@ -49,7 +49,6 @@ func TestHighlightShellCommandASTPreservesQuotedOperators(t *testing.T) {
 	}
 }
 
-
 func TestShellExecutionPlanPreservesBinaryConnectorSemantics(t *testing.T) {
 	source := "echo a && echo b || printf c | cat; echo done"
 	plan, err := shellExecutionPlan(source)

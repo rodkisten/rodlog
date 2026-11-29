@@ -241,7 +241,6 @@ func TestDockerInterleavedNestedOutput(t *testing.T) {
 	}
 }
 
-
 func TestDockerNestedPNPMAndTypeScriptTools(t *testing.T) {
 	input := strings.Join([]string{
 		"#14 [build 7/9] RUN pnpm --filter @rodsandbox/runtime-agent... install --frozen-lockfile --ignore-scripts",
@@ -276,7 +275,10 @@ func TestDockerNestedPNPMAndTypeScriptTools(t *testing.T) {
 }
 
 func TestDetectDockerRunToolUsesShellAST(t *testing.T) {
-	for _, tc := range []struct{ command string; want Tool }{
+	for _, tc := range []struct {
+		command string
+		want    Tool
+	}{
 		{"RUN pnpm --filter app install --frozen-lockfile", PNPM},
 		{"RUN corepack pnpm install", PNPM},
 		{"RUN pnpm exec tsc --noEmit", TypeScript},
@@ -288,7 +290,6 @@ func TestDetectDockerRunToolUsesShellAST(t *testing.T) {
 		}
 	}
 }
-
 
 func TestDockerNestedSymbolsRespectASCII(t *testing.T) {
 	input := strings.Join([]string{
@@ -322,7 +323,7 @@ func TestDockerDefaultTimelineUsesNodesInsteadOfHorizontalSeparators(t *testing.
 		"#2 [build 2/2] RUN echo two",
 	}, "\n") + "\n"
 	var out bytes.Buffer
-	if err := New(Options{Mode:Transform, Tool:Auto, Color:true}).Process(context.Background(), strings.NewReader(input), &out); err != nil {
+	if err := New(Options{Mode: Transform, Tool: Auto, Color: true}).Process(context.Background(), strings.NewReader(input), &out); err != nil {
 		t.Fatal(err)
 	}
 	plain := ansiPattern.ReplaceAllString(out.String(), "")
@@ -339,7 +340,7 @@ func TestDockerDefaultTimelineUsesNodesInsteadOfHorizontalSeparators(t *testing.
 func TestDockerCustomSeparatorStillOverridesTimelineSpacing(t *testing.T) {
 	input := "#1 [build 1/2] RUN echo one\n#1 DONE 0.1s\n#2 [build 2/2] RUN echo two\n"
 	var out bytes.Buffer
-	if err := New(Options{Mode:Transform, Tool:Docker, Color:true, DockerSeparator:"===="}).Process(context.Background(), strings.NewReader(input), &out); err != nil {
+	if err := New(Options{Mode: Transform, Tool: Docker, Color: true, DockerSeparator: "===="}).Process(context.Background(), strings.NewReader(input), &out); err != nil {
 		t.Fatal(err)
 	}
 	plain := ansiPattern.ReplaceAllString(out.String(), "")
@@ -394,7 +395,6 @@ func TestDockerNestedLayoutIsCompactAndDepthBounded(t *testing.T) {
 	}
 }
 
-
 func TestDockerTimelineDoesNotRepeatBaseTool(t *testing.T) {
 	input := strings.Join([]string{
 		"#14 [build 1/1] RUN pnpm install",
@@ -427,13 +427,14 @@ func TestDockerTimelineUsesCanonicalTypeScriptRenderer(t *testing.T) {
 	raw := out.String()
 	plain := ansiPattern.ReplaceAllString(raw, "")
 	for _, want := range []string{"◆ tsc", "ERROR", "[TS2322]", "src/index.ts:12:7", "Expected:", "Received:"} {
-		if !strings.Contains(plain, want) { t.Fatalf("missing canonical TypeScript fragment %q:\n%s", want, plain) }
+		if !strings.Contains(plain, want) {
+			t.Fatalf("missing canonical TypeScript fragment %q:\n%s", want, plain)
+		}
 	}
 	if !strings.Contains(raw, "\x1b[7;") && !strings.Contains(raw, "\x1b[1;7;") {
 		t.Fatalf("canonical diagnostic severity badge was not rendered: %q", raw)
 	}
 }
-
 
 func TestDockerNestedStructuredTypeScriptDiagnosticUsesCanonicalRenderer(t *testing.T) {
 	input := strings.Join([]string{
@@ -453,7 +454,6 @@ func TestDockerNestedStructuredTypeScriptDiagnosticUsesCanonicalRenderer(t *test
 	}
 }
 
-
 func TestDockerNestedPNPMPreservesSemanticColors(t *testing.T) {
 	input := strings.Join([]string{
 		"#14 [build 1/1] RUN pnpm install",
@@ -463,14 +463,14 @@ func TestDockerNestedPNPMPreservesSemanticColors(t *testing.T) {
 	}, "\n") + "\n"
 	var out bytes.Buffer
 	opts := Options{
-		Mode: Transform,
-		Tool: Auto,
+		Mode:  Transform,
+		Tool:  Auto,
 		Color: true,
 		SemanticColors: SemanticColors{
-			Info: "38;2;10;20;30",
+			Info:    "38;2;10;20;30",
 			Success: "38;2;40;50;60",
-			Muted: "38;2;70;80;90",
-			Code: "38;2;100;110;120",
+			Muted:   "38;2;70;80;90",
+			Code:    "38;2;100;110;120",
 		},
 	}
 	if err := New(opts).Process(context.Background(), strings.NewReader(input), &out); err != nil {
@@ -503,7 +503,7 @@ func TestDockerNestedPNPMPreservesSemanticColors(t *testing.T) {
 
 func TestDockerNestedANSIWrapPreservesHyperlinksAndColors(t *testing.T) {
 	rendered := "\x1b[36mhello\x1b[0m \x1b]8;;https://example.com\x1b\\example-link\x1b]8;;\x1b\\"
-	got := renderDockerNestedStep(1, 1, "0.1", PNPM, PNPM, rendered, Options{Color:true})
+	got := renderDockerNestedStep(1, 1, "0.1", PNPM, PNPM, rendered, Options{Color: true})
 	if !strings.Contains(got, "\x1b[36mhello\x1b[0m") {
 		t.Fatalf("ANSI color was stripped: %q", got)
 	}
@@ -511,7 +511,6 @@ func TestDockerNestedANSIWrapPreservesHyperlinksAndColors(t *testing.T) {
 		t.Fatalf("OSC8 hyperlink was stripped: %q", got)
 	}
 }
-
 
 func TestDockerDetectsRodlogTypeScriptTransportAsNestedTool(t *testing.T) {
 	if got := detectDockerRunTool("RUN rodlog tsc --transport=jsonl -p tsconfig.json"); got != TypeScript {
@@ -531,7 +530,7 @@ func TestDockerTypeScriptTransportPreservesEnrichedRelatedData(t *testing.T) {
 	}, "\n") + "\n"
 
 	var out bytes.Buffer
-	if err := New(Options{Mode:Transform, Tool:Auto, Color:true, Detail:DetailNormal}).Process(context.Background(), strings.NewReader(input), &out); err != nil {
+	if err := New(Options{Mode: Transform, Tool: Auto, Color: true, Detail: DetailNormal}).Process(context.Background(), strings.NewReader(input), &out); err != nil {
 		t.Fatal(err)
 	}
 	plain := ansiPattern.ReplaceAllString(out.String(), "")
@@ -539,57 +538,56 @@ func TestDockerTypeScriptTransportPreservesEnrichedRelatedData(t *testing.T) {
 		"STEP 1", "tsc", "[TS2344]", "Generic constraint",
 		"type WithId<T extends { id: string }>", "type argument 1 must satisfy this constraint",
 	} {
-		if !strings.Contains(plain,want) {
-			t.Fatalf("transport lost %q:\n%s",want,plain)
+		if !strings.Contains(plain, want) {
+			t.Fatalf("transport lost %q:\n%s", want, plain)
 		}
 	}
 }
 
-
 func TestDockerNestedDiagnosticEmbedsCanonicalInterfaceUnmodified(t *testing.T) {
 	before, after := 1, 1
 	d := &Diagnostic{
-		Tool: TypeScript,
-		Level: Error,
-		Code: "TS2322",
-		File: "src/a.ts",
-		DisplayFile: "src/a.ts",
-		Line: 42,
-		Column: 15,
-		Message: "Type 'number' is not assignable to type 'string'.",
+		Tool:          TypeScript,
+		Level:         Error,
+		Code:          "TS2322",
+		File:          "src/a.ts",
+		DisplayFile:   "src/a.ts",
+		Line:          42,
+		Column:        15,
+		Message:       "Type 'number' is not assignable to type 'string'.",
 		ContextBefore: &before,
-		ContextAfter: &after,
+		ContextAfter:  &after,
 		SourceLines: []string{
 			"const before: string = \"ok\";",
 			"const target: string = 123;",
 			"const after: boolean = true;",
 		},
 		Spans: []DiagnosticSpan{{
-			File:"src/a.ts", Line:42, Column:24, EndColumn:27, Primary:true,
+			File: "src/a.ts", Line: 42, Column: 24, EndColumn: 27, Primary: true,
 		}},
 		Fixes: []DiagnosticFix{{
-			Description:"Change value to a string",
-			FixName:"fixture-safe-fix",
-			Changes:[]DiagnosticTextChange{{
-				File:"src/a.ts", DisplayFile:"src/a.ts",
-				Line:42, Column:24, OldText:"123", NewText:"\"123\"",
+			Description: "Change value to a string",
+			FixName:     "fixture-safe-fix",
+			Changes: []DiagnosticTextChange{{
+				File: "src/a.ts", DisplayFile: "src/a.ts",
+				Line: 42, Column: 24, OldText: "123", NewText: "\"123\"",
 			}},
 		}},
 		Related: []*Diagnostic{{
-			Tool:TypeScript, Level:Info,
-			File:"src/types.ts", DisplayFile:"src/types.ts",
-			Line:3, Column:1, Message:"Expected type declared here",
-			Signature:"type Label = string",
-			SignatureFocus:"string",
-			SignatureFocusLabel:"assignment expects this type",
+			Tool: TypeScript, Level: Info,
+			File: "src/types.ts", DisplayFile: "src/types.ts",
+			Line: 3, Column: 1, Message: "Expected type declared here",
+			Signature:           "type Label = string",
+			SignatureFocus:      "string",
+			SignatureFocusLabel: "assignment expects this type",
 		}},
 	}
 	opts := Options{
-		Mode:Transform,
-		Color:true,
-		Detail:DetailNormal,
-		SyntaxTheme:SyntaxTheme{Style:"monokai", Profile:"truecolor"},
-		SemanticColors:SemanticColors{Error:"38;2;247;118;142"},
+		Mode:           Transform,
+		Color:          true,
+		Detail:         DetailNormal,
+		SyntaxTheme:    SyntaxTheme{Style: "monokai", Profile: "truecolor"},
+		SemanticColors: SemanticColors{Error: "38;2;247;118;142"},
 	}
 	canonical := strings.TrimRight(string(renderLinkedDiagnostic(d, opts)), "\r\n")
 	nested := renderDockerNestedDiagnostic(2, 3, "0.800", TypeScript, PNPM, d, opts)
@@ -622,8 +620,8 @@ func TestDockerStructuredTransportKeepsSourceFrameFixesAndRelatedInterface(t *te
 
 	var out bytes.Buffer
 	opts := Options{
-		Mode:Transform, Tool:Auto, Color:true, Detail:DetailNormal,
-		SyntaxTheme:SyntaxTheme{Style:"monokai", Profile:"truecolor"},
+		Mode: Transform, Tool: Auto, Color: true, Detail: DetailNormal,
+		SyntaxTheme: SyntaxTheme{Style: "monokai", Profile: "truecolor"},
 	}
 	if err := New(opts).Process(context.Background(), strings.NewReader(input), &out); err != nil {
 		t.Fatal(err)
@@ -657,11 +655,11 @@ func TestDockerStructuredTransportKeepsSourceFrameFixesAndRelatedInterface(t *te
 
 func TestDockerNestedDiagnosticDoesNotPrefixCanonicalRowsWithTreePipes(t *testing.T) {
 	d := &Diagnostic{
-		Tool:TypeScript, Level:Error, Code:"TS2322",
-		File:"src/a.ts", Line:1, Column:7,
-		Message:"Type 'number' is not assignable to type 'string'.",
+		Tool: TypeScript, Level: Error, Code: "TS2322",
+		File: "src/a.ts", Line: 1, Column: 7,
+		Message: "Type 'number' is not assignable to type 'string'.",
 	}
-	opts := Options{Mode:Transform, Color:true}
+	opts := Options{Mode: Transform, Color: true}
 	nested := ansiPattern.ReplaceAllString(
 		renderDockerNestedDiagnostic(1, 2, "0.8", TypeScript, PNPM, d, opts),
 		"",
@@ -678,7 +676,6 @@ func TestDockerNestedDiagnosticDoesNotPrefixCanonicalRowsWithTreePipes(t *testin
 	}
 }
 
-
 func TestDockerPNPMStateMachineRendersCompactInstallCard(t *testing.T) {
 	input := strings.Join([]string{
 		"#14 [build 7/9] RUN pnpm --filter @rodsandbox/runtime-agent... install --frozen-lockfile --ignore-scripts",
@@ -694,7 +691,7 @@ func TestDockerPNPMStateMachineRendersCompactInstallCard(t *testing.T) {
 	}, "\n") + "\n"
 
 	var out bytes.Buffer
-	if err := New(Options{Mode:Transform, Tool:Auto, Color:true}).Process(context.Background(), strings.NewReader(input), &out); err != nil {
+	if err := New(Options{Mode: Transform, Tool: Auto, Color: true}).Process(context.Background(), strings.NewReader(input), &out); err != nil {
 		t.Fatal(err)
 	}
 	plain := ansiPattern.ReplaceAllString(out.String(), "")
@@ -738,7 +735,7 @@ func TestDockerPNPMStateFlushesBeforeStepError(t *testing.T) {
 		"#14 ERROR 0.4s",
 	}, "\n") + "\n"
 	var out bytes.Buffer
-	if err := New(Options{Mode:Transform, Tool:Auto, Color:true}).Process(context.Background(), strings.NewReader(input), &out); err != nil {
+	if err := New(Options{Mode: Transform, Tool: Auto, Color: true}).Process(context.Background(), strings.NewReader(input), &out); err != nil {
 		t.Fatal(err)
 	}
 	plain := ansiPattern.ReplaceAllString(out.String(), "")
@@ -749,7 +746,6 @@ func TestDockerPNPMStateFlushesBeforeStepError(t *testing.T) {
 	}
 }
 
-
 func TestDockerRunCommandUsesASTSemanticSyntaxHighlighting(t *testing.T) {
 	input := strings.Join([]string{
 		"#17 [build 1/1] RUN pnpm --filter @rodsandbox/runtime-agent build && pnpm --filter @rodsandbox/runtime-agent deploy --prod /bundle",
@@ -757,13 +753,13 @@ func TestDockerRunCommandUsesASTSemanticSyntaxHighlighting(t *testing.T) {
 	}, "\n") + "\n"
 
 	opts := Options{
-		Mode: Transform,
-		Tool: Auto,
+		Mode:  Transform,
+		Tool:  Auto,
 		Color: true,
 		SemanticColors: SemanticColors{
-			Info: "38;2;10;20;30",
+			Info:    "38;2;10;20;30",
 			Success: "38;2;40;50;60",
-			Code: "38;2;70;80;90",
+			Code:    "38;2;70;80;90",
 		},
 	}
 	var out bytes.Buffer
@@ -810,14 +806,14 @@ func TestDockerRunCommandTreeFollowsShellASTBoundaries(t *testing.T) {
 	input := "#17 [build 1/1] RUN pnpm --filter @rodsandbox/runtime-agent build && pnpm --filter @rodsandbox/runtime-agent deploy --prod /bundle\n"
 	var out bytes.Buffer
 	opts := Options{
-		Mode:Transform,
-		Tool:Auto,
-		Color:true,
-		ViewportWidth:58,
-		SemanticColors:SemanticColors{
-			Info:"38;2;122;162;247",
-			Success:"38;2;158;206;106",
-			Code:"38;2;187;154;247",
+		Mode:          Transform,
+		Tool:          Auto,
+		Color:         true,
+		ViewportWidth: 58,
+		SemanticColors: SemanticColors{
+			Info:    "38;2;122;162;247",
+			Success: "38;2;158;206;106",
+			Code:    "38;2;187;154;247",
 		},
 	}
 	if err := New(opts).Process(context.Background(), strings.NewReader(input), &out); err != nil {
@@ -870,8 +866,8 @@ func TestDockerNestedLifecycleCommandUsesASTSyntaxHighlighting(t *testing.T) {
 	}, "\n") + "\n"
 
 	opts := Options{
-		Mode: Transform,
-		Tool: Auto,
+		Mode:  Transform,
+		Tool:  Auto,
 		Color: true,
 		SemanticColors: SemanticColors{
 			Info: "38;2;10;20;30",
@@ -889,13 +885,12 @@ func TestDockerNestedLifecycleCommandUsesASTSyntaxHighlighting(t *testing.T) {
 	}
 }
 
-
 func TestDockerChildStepBadgeInheritsParentAccentAsBackground(t *testing.T) {
 	opts := Options{
-		Color:true,
+		Color: true,
 		SemanticColors: SemanticColors{
-			Code:"38;2;187;154;247",
-			Info:"38;2;122;162;247",
+			Code: "38;2;187;154;247",
+			Info: "38;2;122;162;247",
 		},
 	}
 	rendered := renderDockerNestedStep(
@@ -919,11 +914,11 @@ func TestDockerChildStepBadgeInheritsParentAccentAsBackground(t *testing.T) {
 }
 
 func TestDockerNestedDiagnosticChildBadgeInheritsParentAccent(t *testing.T) {
-	d := &Diagnostic{Tool:TypeScript, Level:Error, Code:"TS2322", Message:"broken"}
+	d := &Diagnostic{Tool: TypeScript, Level: Error, Code: "TS2322", Message: "broken"}
 	opts := Options{
-		Mode:Transform,
-		Color:true,
-		SemanticColors:SemanticColors{Code:"38;2;187;154;247"},
+		Mode:           Transform,
+		Color:          true,
+		SemanticColors: SemanticColors{Code: "38;2;187;154;247"},
 	}
 	got := renderDockerNestedDiagnostic(3, 2, "0.8", TypeScript, PNPM, d, opts)
 	if !strings.Contains(got, "\x1b[1;30;48;2;187;154;247m 3.2 \x1b[0m") {

@@ -21,9 +21,11 @@ import (
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) > 0 {
 		switch args[0] {
+		case "shell":
+			return runShell(args[1:], stdin, stdout, stderr)
 		case "tsc":
-            return runTypeScript(args[1:], stdin, stdout, stderr)
-        case "demo":
+			return runTypeScript(args[1:], stdin, stdout, stderr)
+		case "demo":
 			return runDemo(args[1:], stdout, stderr)
 		case "tools":
 			for _, spec := range rodlog.ToolInventory() {
@@ -65,12 +67,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("rodlog", flag.ContinueOnError)
 	flags.String("config", configPath, "TOML configuration file")
 	flags.SetOutput(stderr)
- links := flags.String("links", env("RODLOG_LINKS","auto"), "auto|always|never")
- linkEditor := flags.String("link-editor", env("RODLOG_LINK_EDITOR","file"), "file|vscode|cursor")
- contextBefore := flags.Int("context-before", envInt("RODLOG_CONTEXT_BEFORE",2), "source lines before diagnostic (0-20)")
- contextAfter := flags.Int("context-after", envInt("RODLOG_CONTEXT_AFTER",2), "source lines after diagnostic (0-20)")
- symbols := flags.String("symbols", env("RODLOG_SYMBOLS", fallback(config.Symbols, "auto")), "auto|unicode|ascii")
- detail := flags.String("detail", env("RODLOG_DETAIL", fallback(config.Detail, "normal")), "compact|normal|verbose")
+	links := flags.String("links", env("RODLOG_LINKS", "auto"), "auto|always|never")
+	linkEditor := flags.String("link-editor", env("RODLOG_LINK_EDITOR", "file"), "file|vscode|cursor")
+	contextBefore := flags.Int("context-before", envInt("RODLOG_CONTEXT_BEFORE", 2), "source lines before diagnostic (0-20)")
+	contextAfter := flags.Int("context-after", envInt("RODLOG_CONTEXT_AFTER", 2), "source lines after diagnostic (0-20)")
+	symbols := flags.String("symbols", env("RODLOG_SYMBOLS", fallback(config.Symbols, "auto")), "auto|unicode|ascii")
+	detail := flags.String("detail", env("RODLOG_DETAIL", fallback(config.Detail, "normal")), "compact|normal|verbose")
 
 	// Core streaming & output flags
 	mode := flags.String("mode", env("RODLOG_MODE", fallback(config.Mode, "enhance")), "raw|enhance|transform")
@@ -137,9 +139,22 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if err := flags.Parse(args); err != nil {
 		return 2
 	}
-	if *contextBefore<0 || *contextBefore>20 || *contextAfter<0 || *contextAfter>20 { fmt.Fprintln(stderr,"context must be between 0 and 20"); return 2 }
- for key,value:=range map[string]int{"RODLOG_CONTEXT_BEFORE":*contextBefore,"RODLOG_CONTEXT_AFTER":*contextAfter} { old,ok:=os.LookupEnv(key); os.Setenv(key,strconv.Itoa(value)); defer func(k,v string, exists bool){ if exists { os.Setenv(k,v) } else { os.Unsetenv(k) } }(key,old,ok) }
- if *mode != "raw" && *mode != "enhance" && *mode != "transform" {
+	if *contextBefore < 0 || *contextBefore > 20 || *contextAfter < 0 || *contextAfter > 20 {
+		fmt.Fprintln(stderr, "context must be between 0 and 20")
+		return 2
+	}
+	for key, value := range map[string]int{"RODLOG_CONTEXT_BEFORE": *contextBefore, "RODLOG_CONTEXT_AFTER": *contextAfter} {
+		old, ok := os.LookupEnv(key)
+		os.Setenv(key, strconv.Itoa(value))
+		defer func(k, v string, exists bool) {
+			if exists {
+				os.Setenv(k, v)
+			} else {
+				os.Unsetenv(k)
+			}
+		}(key, old, ok)
+	}
+	if *mode != "raw" && *mode != "enhance" && *mode != "transform" {
 		fmt.Fprintln(stderr, "invalid mode:", *mode)
 		return 2
 	}
@@ -160,11 +175,20 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	if (*links!="auto" && *links!="always" && *links!="never") || (*linkEditor!="file" && *linkEditor!="vscode" && *linkEditor!="cursor") { fmt.Fprintln(stderr,"invalid link settings"); return 2 }
- if *symbols!="auto" && *symbols!="unicode" && *symbols!="ascii" { fmt.Fprintln(stderr,"invalid symbols mode:",*symbols); return 2 }
- if *detail!="compact" && *detail!="normal" && *detail!="verbose" { fmt.Fprintln(stderr,"invalid detail mode:",*detail); return 2 }
- asciiSymbols:=*symbols=="ascii" || (*symbols=="auto" && !supportsUnicode())
- themeBundle, themeErr := rodlog.ResolveTheme(*themeName)
+	if (*links != "auto" && *links != "always" && *links != "never") || (*linkEditor != "file" && *linkEditor != "vscode" && *linkEditor != "cursor") {
+		fmt.Fprintln(stderr, "invalid link settings")
+		return 2
+	}
+	if *symbols != "auto" && *symbols != "unicode" && *symbols != "ascii" {
+		fmt.Fprintln(stderr, "invalid symbols mode:", *symbols)
+		return 2
+	}
+	if *detail != "compact" && *detail != "normal" && *detail != "verbose" {
+		fmt.Fprintln(stderr, "invalid detail mode:", *detail)
+		return 2
+	}
+	asciiSymbols := *symbols == "ascii" || (*symbols == "auto" && !supportsUnicode())
+	themeBundle, themeErr := rodlog.ResolveTheme(*themeName)
 	if themeErr != nil {
 		fmt.Fprintln(stderr, themeErr)
 		return 2
@@ -267,21 +291,21 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	engine := rodlog.New(rodlog.Options{
-		Mode:            rodlog.Mode(*mode),
-		Tool:            rodlog.Tool(*tool),
-		Color:           enableColor,
+		Mode:               rodlog.Mode(*mode),
+		Tool:               rodlog.Tool(*tool),
+		Color:              enableColor,
 		DockerSeparator:    *dockerSeparator,
 		DockerDividerColor: dockerDividerColor,
 		DockerColors:       dockerColors,
-		SemanticColors:  semanticColors,
-		DiagnosticIcons: icons,
-		SyntaxTheme:     syntaxTheme,
-		ASCIISymbols:    asciiSymbols,
-		Detail:          rodlog.DiagnosticDetail(*detail),
-		ViewportWidth:   viewportColumns(stdout),
- Links: *output=="terminal" && (*links=="always" || (*links=="auto" && isTerminal(stdout) && os.Getenv("TERM")!="dumb")),
- LinkEditor: *linkEditor,
-		Preset:          preset,
+		SemanticColors:     semanticColors,
+		DiagnosticIcons:    icons,
+		SyntaxTheme:        syntaxTheme,
+		ASCIISymbols:       asciiSymbols,
+		Detail:             rodlog.DiagnosticDetail(*detail),
+		ViewportWidth:      viewportColumns(stdout),
+		Links:              *output == "terminal" && (*links == "always" || (*links == "auto" && isTerminal(stdout) && os.Getenv("TERM") != "dumb")),
+		LinkEditor:         *linkEditor,
+		Preset:             preset,
 	})
 
 	switch *output {
@@ -373,7 +397,9 @@ func envInt(key string, defaultVal int) int {
 
 // isTerminal conservatively detects a character device for auto-color.
 func supportsUnicode() bool {
-	if os.Getenv("TERM") == "dumb" { return false }
+	if os.Getenv("TERM") == "dumb" {
+		return false
+	}
 	locale := strings.ToLower(os.Getenv("LC_ALL") + " " + os.Getenv("LC_CTYPE") + " " + os.Getenv("LANG"))
 	return locale == "" || strings.Contains(locale, "utf-8") || strings.Contains(locale, "utf8")
 }

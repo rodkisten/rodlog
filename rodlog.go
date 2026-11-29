@@ -63,22 +63,22 @@ type Event struct {
 }
 
 type Options struct {
-	Mode            Mode
-	Tool            Tool
-	Color           bool
-	MaxLine         int
+	Mode               Mode
+	Tool               Tool
+	Color              bool
+	MaxLine            int
 	DockerSeparator    string
 	DockerDividerColor string
 	DockerColors       DockerColors
-	SemanticColors  SemanticColors
-	DiagnosticIcons DiagnosticIcons
-	SyntaxTheme     SyntaxTheme
-	ASCIISymbols    bool
-	Detail          DiagnosticDetail
-	ViewportWidth   int
- Links bool
- LinkEditor string
-	Preset          *SemanticPreset
+	SemanticColors     SemanticColors
+	DiagnosticIcons    DiagnosticIcons
+	SyntaxTheme        SyntaxTheme
+	ASCIISymbols       bool
+	Detail             DiagnosticDetail
+	ViewportWidth      int
+	Links              bool
+	LinkEditor         string
+	Preset             *SemanticPreset
 }
 
 type Renderer interface {
@@ -120,9 +120,15 @@ var toolPatterns = map[Tool][]string{
 }
 
 func Detect(s string) Tool {
-	if parseRustDiagnostic(s) != nil { return Rust }
-	if isPNPMOutput(s) { return PNPM }
-	if goDiagnostic.MatchString(strings.TrimSpace(ansi.Strip(s))) { return GoCompiler }
+	if parseRustDiagnostic(s) != nil {
+		return Rust
+	}
+	if isPNPMOutput(s) {
+		return PNPM
+	}
+	if goDiagnostic.MatchString(strings.TrimSpace(ansi.Strip(s))) {
+		return GoCompiler
+	}
 	if m := buildKitHeader.FindStringSubmatch(s); m != nil {
 		if buildKitInstruction.MatchString(m[3]) || strings.HasPrefix(m[2], "internal") {
 			return Docker
@@ -498,7 +504,9 @@ func (sp *streamProcessor) trackDiagnosticGroup(diag *Diagnostic) (skip bool, er
 		group = string(diag.Tool)
 	}
 	displayGroup := diag.DisplayFile
-	if displayGroup == "" { displayGroup = group }
+	if displayGroup == "" {
+		displayGroup = group
+	}
 	if sp.grouped[group] == nil {
 		sp.grouped[group] = make(map[Level]int)
 	}
@@ -518,13 +526,19 @@ func (sp *streamProcessor) writeSummary() error {
 		return nil
 	}
 
-	icons:=resolveDiagnosticIcons(sp.opts.DiagnosticIcons,!sp.opts.ASCIISymbols)
-	divider:="┄"
-	if sp.opts.ASCIISymbols { divider="-" }
-	total:=sp.counts[Error]+sp.counts[Warning]
-	if _, err := fmt.Fprintf(sp.dst, "\n\x1b[2;90m%s\x1b[0m\n", strings.Repeat(divider,28)); err != nil { return err }
+	icons := resolveDiagnosticIcons(sp.opts.DiagnosticIcons, !sp.opts.ASCIISymbols)
+	divider := "┄"
+	if sp.opts.ASCIISymbols {
+		divider = "-"
+	}
+	total := sp.counts[Error] + sp.counts[Warning]
+	if _, err := fmt.Fprintf(sp.dst, "\n\x1b[2;90m%s\x1b[0m\n", strings.Repeat(divider, 28)); err != nil {
+		return err
+	}
 	if _, err := fmt.Fprintf(sp.dst, "  \x1b[1m%s Diagnostics\x1b[0m  %s · %s\n",
-		icons.Summary, diagnosticCount(total,"diagnostic"), diagnosticCount(len(sp.grouped),"affected group")); err != nil { return err }
+		icons.Summary, diagnosticCount(total, "diagnostic"), diagnosticCount(len(sp.grouped), "affected group")); err != nil {
+		return err
+	}
 	_, err := fmt.Fprintf(sp.dst, "  \x1b[31m%s %s\x1b[0m   \x1b[33m%s %s\x1b[0m\n",
 		icons.Error, diagnosticCount(sp.counts[Error], "error"), icons.Warning, diagnosticCount(sp.counts[Warning], "warning"))
 	return err

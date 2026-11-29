@@ -19,29 +19,39 @@ type DiagnosticSpan struct {
 
 func hasEmbeddedSource(spans []DiagnosticSpan) bool {
 	for _, span := range spans {
-		if span.Source != "" { return true }
+		if span.Source != "" {
+			return true
+		}
 	}
 	return false
 }
 
 func renderDiagnosticSpans(spans []DiagnosticSpan, levelColor string, colors SemanticColors, themes ...SyntaxTheme) string {
 	theme := SyntaxTheme{}
-	if len(themes) > 0 { theme = themes[0] }
+	if len(themes) > 0 {
+		theme = themes[0]
+	}
 	var out strings.Builder
 	lastFile := ""
 	for _, span := range spans {
-		if span.Source == "" || span.Line < 1 { continue }
+		if span.Source == "" || span.Line < 1 {
+			continue
+		}
 		source := strings.ReplaceAll(strings.ReplaceAll(span.Source, "\r", ""), "\n", " ")
 		source = ansiPattern.ReplaceAllString(source, "")
 		color := semanticColor(colors.Info, "36")
-		if span.Primary { color = levelColor }
+		if span.Primary {
+			color = levelColor
+		}
 		if span.File != "" && span.File != lastFile {
 			lastFile = span.File
 			fmt.Fprintf(&out, "  %s %s:%d:%d\n", wrapANSI(color, "-->"), span.File, span.Line, span.Column)
 		}
 		gutter := fmt.Sprintf("%4d │", span.Line)
 		fmt.Fprintf(&out, "  %s %s\n", wrapANSI(color, gutter), highlightSourceLine(source, span.File, theme))
-		if span.Column < 1 || span.Column > 512 { continue }
+		if span.Column < 1 || span.Column > 512 {
+			continue
+		}
 		start := visualColumn(source, span.Column)
 		end := visualColumn(source, min(max(span.EndColumn, span.Column+1), 513))
 		pointer := strings.Repeat("^", max(1, end-start))

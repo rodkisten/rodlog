@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 type DiagnosticCard struct {
@@ -26,7 +27,7 @@ var (
 func ParseDiagnosticCard(tool Tool, lines []string) DiagnosticCard {
 	d := DiagnosticCard{Tool: tool}
 	for _, line := range lines {
-		clean := strings.TrimSpace(ansiPattern.ReplaceAllString(line, ""))
+		clean := strings.TrimSpace(ansi.Strip(line))
 		if clean == "" {
 			continue
 		}

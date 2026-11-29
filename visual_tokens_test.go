@@ -34,9 +34,9 @@ func TestDecorateRenderedDurationsUsesClockAndPreservesUnits(t *testing.T) {
 
 func TestRenderDisplayedCommandGetsASTHighlightAndSurface(t *testing.T) {
 	got := string(Render(Event{
-		Tool: Generic,
+		Tool:  Generic,
 		Level: Info,
-		Text: "> pnpm --filter app build\n",
+		Text:  "> pnpm --filter app build\n",
 	}, Options{Mode: Transform, Color: true}))
 	plain := ansiPattern.ReplaceAllString(got, "")
 
@@ -47,7 +47,6 @@ func TestRenderDisplayedCommandGetsASTHighlightAndSurface(t *testing.T) {
 		t.Fatalf("displayed command did not receive graphite surface: %q", got)
 	}
 }
-
 
 func TestDecorateRenderedDurationsNeverTouchesANSIParameters(t *testing.T) {
 	input := "\x1b[38;2;86;95;137m0.2s\x1b[0m"
@@ -66,7 +65,6 @@ func TestDecorateRenderedDurationsNeverTouchesANSIParameters(t *testing.T) {
 	}
 }
 
-
 func TestVisibleANSITextOffsetsIgnoresControlSequences(t *testing.T) {
 	input := "\x1b[36m0.2s\x1b[0m \x1b]8;;https://example.com\x1b\\link\x1b]8;;\x1b\\"
 	plain, offsets := visibleANSITextOffsets(input)
@@ -77,7 +75,6 @@ func TestVisibleANSITextOffsetsIgnoresControlSequences(t *testing.T) {
 		t.Fatalf("offset map length=%d want %d", len(offsets), len(plain)+1)
 	}
 }
-
 
 func TestDecorateRenderedDurationsIgnoresLiteralEscapedANSIFromDebugOutput(t *testing.T) {
 	input := `dump="\\x1b[1;35mhello\\x1b[0m" finished in 2.3s`

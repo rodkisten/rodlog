@@ -30,11 +30,10 @@ func TestDockerChildUsesSeparateLines(t *testing.T) {
 	}
 }
 
-
 func TestResponsiveDividerUsesEightyPercentOfViewport(t *testing.T) {
 	opts := Options{
-		ViewportWidth: 50,
-		SemanticColors: SemanticColors{Muted:"38;2;86;95;137"},
+		ViewportWidth:  50,
+		SemanticColors: SemanticColors{Muted: "38;2;86;95;137"},
 	}
 	raw := renderResponsiveDivider(opts, "")
 	plain := ansiPattern.ReplaceAllString(raw, "")
@@ -53,17 +52,17 @@ func TestResponsiveDividerFallsBackAndCapsWidth(t *testing.T) {
 	if got := responsiveDividerWidth(Options{}); got != 28 {
 		t.Fatalf("fallback divider width=%d want 28", got)
 	}
-	if got := responsiveDividerWidth(Options{ViewportWidth:200}); got != 72 {
+	if got := responsiveDividerWidth(Options{ViewportWidth: 200}); got != 72 {
 		t.Fatalf("capped divider width=%d want 72", got)
 	}
-	if got := responsiveDividerWidth(Options{ViewportWidth:20}); got != 16 {
+	if got := responsiveDividerWidth(Options{ViewportWidth: 20}); got != 16 {
 		t.Fatalf("narrow divider width=%d want 16", got)
 	}
 }
 
 func TestResponsiveDividerASCIIUsesDots(t *testing.T) {
 	plain := ansiPattern.ReplaceAllString(renderResponsiveDivider(
-		Options{ViewportWidth:50, ASCIISymbols:true},
+		Options{ViewportWidth: 50, ASCIISymbols: true},
 		"",
 	), "")
 	if plain != strings.Repeat(".", 40) {
@@ -71,12 +70,11 @@ func TestResponsiveDividerASCIIUsesDots(t *testing.T) {
 	}
 }
 
-
 func TestResponsiveDividerIgnoresLegacyDockerPaletteColor(t *testing.T) {
 	opts := Options{
-		ViewportWidth: 50,
-		SemanticColors: SemanticColors{Muted:"38;2;86;95;137"},
-		DockerColors: DockerColors{Separator:"38;2;122;162;247"},
+		ViewportWidth:  50,
+		SemanticColors: SemanticColors{Muted: "38;2;86;95;137"},
+		DockerColors:   DockerColors{Separator: "38;2;122;162;247"},
 	}
 	raw := renderResponsiveDivider(opts, opts.DockerColors.Separator)
 	if strings.Contains(raw, "38;2;122;162;247") {
@@ -87,14 +85,13 @@ func TestResponsiveDividerIgnoresLegacyDockerPaletteColor(t *testing.T) {
 	}
 }
 
-
 func TestResponsiveDividerDefaultIsThemeNeutralGray(t *testing.T) {
 	opts := Options{
 		ViewportWidth: 50,
 		SemanticColors: SemanticColors{
-			Muted:"38;2;86;95;137",
-			Info:"38;2;122;162;247",
-			Error:"38;2;247;118;142",
+			Muted: "38;2;86;95;137",
+			Info:  "38;2;122;162;247",
+			Error: "38;2;247;118;142",
 		},
 	}
 	raw := renderResponsiveDivider(opts, "")

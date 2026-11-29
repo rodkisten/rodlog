@@ -8,14 +8,14 @@ import (
 )
 
 var (
-	pnpmProgress = regexp.MustCompile(`^Progress:\s+resolved\s+(\d+),\s+reused\s+(\d+),\s+downloaded\s+(\d+),\s+added\s+(\d+)(?:,\s+done)?$`)
-	pnpmPackages = regexp.MustCompile(`^Packages:\s+([+-]\d+).*$`)
-	pnpmDone = regexp.MustCompile(`^Done in\s+([^\s]+)(?:\s+using\s+pnpm)?$`)
-	pnpmScope = regexp.MustCompile(`^Scope:\s+(.+)$`)
-	pnpmDeprecated = regexp.MustCompile(`^(?:WARN\s+)?(\d+)\s+deprecated subdependencies found$`)
+	pnpmProgress         = regexp.MustCompile(`^Progress:\s+resolved\s+(\d+),\s+reused\s+(\d+),\s+downloaded\s+(\d+),\s+added\s+(\d+)(?:,\s+done)?$`)
+	pnpmPackages         = regexp.MustCompile(`^Packages:\s+([+-]\d+).*$`)
+	pnpmDone             = regexp.MustCompile(`^Done in\s+([^\s]+)(?:\s+using\s+pnpm)?$`)
+	pnpmScope            = regexp.MustCompile(`^Scope:\s+(.+)$`)
+	pnpmDeprecated       = regexp.MustCompile(`^(?:WARN\s+)?(\d+)\s+deprecated subdependencies found$`)
 	pnpmCorepackDownload = regexp.MustCompile(`^!\s+Corepack is about to download\s+(.*/pnpm-([^/]+)\.tgz)$`)
-	pnpmLifecycle = regexp.MustCompile(`^>\s+(@[^@\s]+/[^@\s]+|[^@\s]+)@([^\s]+)\s+([^\s]+)\s+(.+)$`)
-	pnpmNodeDeprecation = regexp.MustCompile(`^\(node:\d+\)\s+\[(DEP\d+)\]\s+DeprecationWarning:\s*(.+)$`)
+	pnpmLifecycle        = regexp.MustCompile(`^>\s+(@[^@\s]+/[^@\s]+|[^@\s]+)@([^\s]+)\s+([^\s]+)\s+(.+)$`)
+	pnpmNodeDeprecation  = regexp.MustCompile(`^\(node:\d+\)\s+\[(DEP\d+)\]\s+DeprecationWarning:\s*(.+)$`)
 )
 
 func isPNPMOutput(input string) bool {
@@ -62,10 +62,10 @@ func highlightPNPMMode(input string, opts Options, includeTool bool) (string, bo
 
 	if m := pnpmProgress.FindStringSubmatch(line); m != nil {
 		parts := []string{
-			wrapANSI(muted, "resolved")+" "+wrapANSI(info, m[1]),
-			wrapANSI(muted, "· reused")+" "+wrapANSI(success, m[2]),
-			wrapANSI(muted, "· downloaded")+" "+wrapANSI(info, m[3]),
-			wrapANSI(muted, "· added")+" "+wrapANSI(success, m[4]),
+			wrapANSI(muted, "resolved") + " " + wrapANSI(info, m[1]),
+			wrapANSI(muted, "· reused") + " " + wrapANSI(success, m[2]),
+			wrapANSI(muted, "· downloaded") + " " + wrapANSI(info, m[3]),
+			wrapANSI(muted, "· added") + " " + wrapANSI(success, m[4]),
 		}
 		return pnpmPrefix(info, opts, includeTool) + strings.Join(parts, " ") + ending, true
 	}
@@ -74,7 +74,9 @@ func highlightPNPMMode(input string, opts Options, includeTool bool) (string, bo
 	}
 	if m := pnpmDone.FindStringSubmatch(line); m != nil {
 		prefix := ""
-		if includeTool { prefix = wrapANSI(success, icons.Success+" pnpm") + "  " }
+		if includeTool {
+			prefix = wrapANSI(success, icons.Success+" pnpm") + "  "
+		}
 		return prefix + wrapANSI(success, icons.Success+" done") + " " + renderDuration(m[1], opts) + ending, true
 	}
 	if m := pnpmScope.FindStringSubmatch(line); m != nil {
@@ -82,12 +84,16 @@ func highlightPNPMMode(input string, opts Options, includeTool bool) (string, bo
 	}
 	if strings.HasPrefix(line, "Lockfile is up to date") {
 		prefix := ""
-		if includeTool { prefix = wrapANSI(success, icons.Success+" pnpm") + "  " }
+		if includeTool {
+			prefix = wrapANSI(success, icons.Success+" pnpm") + "  "
+		}
 		return prefix + wrapANSI(success, icons.Success+" "+line) + ending, true
 	}
 	if strings.Contains(line, "peer dependencies") {
 		prefix := ""
-		if includeTool { prefix = wrapANSI(warning, icons.Warning+" pnpm") + "  " }
+		if includeTool {
+			prefix = wrapANSI(warning, icons.Warning+" pnpm") + "  "
+		}
 		return prefix + wrapANSI(warning, icons.Warning+" "+line) + ending, true
 	}
 	if m := pnpmDiagnostic.FindStringSubmatch(line); m != nil {
@@ -98,7 +104,9 @@ func highlightPNPMMode(input string, opts Options, includeTool bool) (string, bo
 			symbol = icons.Error
 		}
 		prefix := ""
-		if includeTool { prefix = wrapANSI(level, symbol+" pnpm") + "  " }
+		if includeTool {
+			prefix = wrapANSI(level, symbol+" pnpm") + "  "
+		}
 		return prefix + wrapANSI(level, symbol+" "+m[1]) + "  " + m[2] + ending, true
 	}
 	// Store and deployment chatter is useful context but should stay quiet.
@@ -132,7 +140,6 @@ func toolLabel(tool Tool, opts Options) string {
 	}
 	return fmt.Sprintf("%s %s", icons.Definition, name)
 }
-
 
 type pnpmProgressSnapshot struct {
 	Resolved   int

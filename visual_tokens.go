@@ -191,7 +191,6 @@ func visibleANSITextOffsets(rendered string) (string, []int) {
 	return plain.String(), offsets
 }
 
-
 func stepAccentForeground(opts Options) string {
 	return semanticColor(opts.SemanticColors.Code, "35")
 }

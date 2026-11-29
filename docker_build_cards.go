@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	composeMaxServiceWidth    = 24
-	dockerMaxVisualDepth      = 2
+	composeMaxServiceWidth = 24
+	dockerMaxVisualDepth   = 2
 )
 
 var (
@@ -134,8 +134,12 @@ func (s *dockerBuildSteps) format(text string) (string, bool) {
 		if number, ok := s.numbers[m[1]]; ok {
 			icons := resolveDiagnosticIcons(s.opts.DiagnosticIcons, !s.opts.ASCIISymbols)
 			symbol := icons.Success
-			if m[2] == "ERROR" { symbol = icons.Error }
-			if m[2] == "CACHED" { symbol = icons.Info }
+			if m[2] == "ERROR" {
+				symbol = icons.Error
+			}
+			if m[2] == "CACHED" {
+				symbol = icons.Info
+			}
 			statusText := s.renderStatus(m[2])
 			stepLabel := wrapANSI("2", fmt.Sprintf("STEP %d", number))
 			duration := renderDurationSuffix(m[3], s.opts)
@@ -408,7 +412,6 @@ func renderDockerNestedDiagnostic(number, child int, elapsed string, tool, baseT
 	return meta.String() + rendered + "\n"
 }
 
-
 func toolName(tool Tool) string {
 	switch tool {
 	case TypeScript:
@@ -616,7 +619,6 @@ func wrapDockerPlain(text string, width int) []string {
 	}
 	return lines
 }
-
 
 func detectDockerRunTool(command string) Tool {
 	command = strings.TrimSpace(command)

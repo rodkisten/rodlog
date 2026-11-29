@@ -7,35 +7,36 @@ import (
 
 func TestTypeScriptRelatedSectionsUseSemanticSymbols(t *testing.T) {
 	d := &Diagnostic{
-		Tool: TypeScript,
-		Level: Error,
-		Code: "TS2769",
-		File: "testdata/src/call.ts",
+		Tool:        TypeScript,
+		Level:       Error,
+		Code:        "TS2769",
+		File:        "testdata/src/call.ts",
 		DisplayFile: "src/call.ts",
-		Line: 10,
-		Column: 3,
-		Message: "No overload matches this call.",
+		Line:        10,
+		Column:      3,
+		Message:     "No overload matches this call.",
 		Related: []*Diagnostic{
-			{File:"testdata/src/service.ts", DisplayFile:"src/service.ts", Line:1, Column:1, Message:"Symbol declared here", Signature:"format(value: string): string", Documentation:"Formats a value."},
-			{File:"testdata/src/service.ts", DisplayFile:"src/service.ts", Line:2, Column:1, Message:"Symbol declared here", Signature:"format(value: number, precision: number): string"},
-			{File:"testdata/src/service.ts", DisplayFile:"src/service.ts", Line:3, Column:1, Message:"Symbol declared here", Signature:"format(value: Date, locale?: string): string"},
+			{File: "testdata/src/service.ts", DisplayFile: "src/service.ts", Line: 1, Column: 1, Message: "Symbol declared here", Signature: "format(value: string): string", Documentation: "Formats a value."},
+			{File: "testdata/src/service.ts", DisplayFile: "src/service.ts", Line: 2, Column: 1, Message: "Symbol declared here", Signature: "format(value: number, precision: number): string"},
+			{File: "testdata/src/service.ts", DisplayFile: "src/service.ts", Line: 3, Column: 1, Message: "Symbol declared here", Signature: "format(value: Date, locale?: string): string"},
 		},
 	}
 	plain := ansiPattern.ReplaceAllString(string(renderDiagnosticWithDetail(d, SemanticColors{}, resolveDiagnosticIcons(DiagnosticIcons{}, true), SyntaxTheme{}, DetailNormal)), "")
 	for _, want := range []string{"◇ 3 candidate signatures", "ƒ format(value: string): string", "⌖ src/service.ts:1:1", "ⓘ Formats a value."} {
-		if !strings.Contains(plain, want) { t.Fatalf("missing %q in %q", want, plain) }
+		if !strings.Contains(plain, want) {
+			t.Fatalf("missing %q in %q", want, plain)
+		}
 	}
 }
-
 
 func TestRelatedDetailModes(t *testing.T) {
 	d := &Diagnostic{
 		Tool: TypeScript, Level: Error, Code: "TS2322", File: "src/a.ts", Line: 1, Column: 1,
 		Message: "Type 'string' is not assignable to type 'UserId'.",
 		Related: []*Diagnostic{
-			{File:"src/types.ts", Line:3, Column:1, Message:"Expected type declared here", Signature:"type UserId = Brand<string, \"UserId\">", Documentation:"Primary identifier."},
-			{File:"src/a.ts", Line:1, Column:7, Message:"Symbol declared here", Signature:"id: string"},
-			{File:"src/types.ts", Line:1, Column:1, Message:"Compiler related information"},
+			{File: "src/types.ts", Line: 3, Column: 1, Message: "Expected type declared here", Signature: "type UserId = Brand<string, \"UserId\">", Documentation: "Primary identifier."},
+			{File: "src/a.ts", Line: 1, Column: 7, Message: "Symbol declared here", Signature: "id: string"},
+			{File: "src/types.ts", Line: 1, Column: 1, Message: "Compiler related information"},
 		},
 	}
 	icons := resolveDiagnosticIcons(DiagnosticIcons{}, true)
@@ -56,35 +57,35 @@ func TestRelatedDetailModes(t *testing.T) {
 	}
 }
 
-
 func TestSignatureFocusHighlightsExpectedParameter(t *testing.T) {
 	d := &Diagnostic{
 		Tool: TypeScript, Level: Error, Code: "TS2345", File: "src/call.ts", Line: 4, Column: 9,
 		Message: "Argument of type 'number' is not assignable to parameter of type 'UserId'.",
 		Related: []*Diagnostic{{
-			File:"src/service.ts", Line:10, Column:1, Message:"Defined here (resolved or recovery signature)",
-			Signature:"(repository: UserRepository, id: UserId): Promise<User>",
-			SignatureFocus:"id: UserId",
-			SignatureFocusLabel:"argument 2 expects this parameter",
+			File: "src/service.ts", Line: 10, Column: 1, Message: "Defined here (resolved or recovery signature)",
+			Signature:           "(repository: UserRepository, id: UserId): Promise<User>",
+			SignatureFocus:      "id: UserId",
+			SignatureFocusLabel: "argument 2 expects this parameter",
 		}},
 	}
 	plain := ansiPattern.ReplaceAllString(string(renderDiagnosticWithDetail(
 		d, SemanticColors{}, resolveDiagnosticIcons(DiagnosticIcons{}, true), SyntaxTheme{}, DetailNormal,
 	)), "")
 	for _, want := range []string{"id: UserId", "↳ argument 2 expects this parameter"} {
-		if !strings.Contains(plain, want) { t.Fatalf("missing %q in %q", want, plain) }
+		if !strings.Contains(plain, want) {
+			t.Fatalf("missing %q in %q", want, plain)
+		}
 	}
 }
-
 
 func TestSignatureFocusUsesExactOffsets(t *testing.T) {
 	d := &Diagnostic{
 		Tool: TypeScript, Level: Error, Code: "TS2322", Message: "bad return",
 		Related: []*Diagnostic{{
-			File:"src/service.ts", Line:1, Column:1, Message:"Return type declared here",
-			Signature:"(value: string): string",
-			SignatureFocus:"string", SignatureFocusStart:17, SignatureFocusEnd:23,
-			SignatureFocusLabel:"function returns this type",
+			File: "src/service.ts", Line: 1, Column: 1, Message: "Return type declared here",
+			Signature:      "(value: string): string",
+			SignatureFocus: "string", SignatureFocusStart: 17, SignatureFocusEnd: 23,
+			SignatureFocusLabel: "function returns this type",
 		}},
 	}
 	plain := ansiPattern.ReplaceAllString(string(renderDiagnosticWithDetail(
@@ -97,11 +98,11 @@ func TestSignatureFocusUsesExactOffsets(t *testing.T) {
 
 func TestExpectedPropertyFocusLabel(t *testing.T) {
 	d := &Diagnostic{
-		Tool: TypeScript, Level: Error, Code: "TS2322", Message:"bad property",
+		Tool: TypeScript, Level: Error, Code: "TS2322", Message: "bad property",
 		Related: []*Diagnostic{{
-			File:"src/types.ts", Line:5, Column:3, Message:"Expected property declared here",
-			Signature:"id: UserId", SignatureFocus:"id: UserId",
-			SignatureFocusLabel:"property 'id' expects this type",
+			File: "src/types.ts", Line: 5, Column: 3, Message: "Expected property declared here",
+			Signature: "id: UserId", SignatureFocus: "id: UserId",
+			SignatureFocusLabel: "property 'id' expects this type",
 		}},
 	}
 	plain := ansiPattern.ReplaceAllString(string(renderDiagnosticWithDetail(
@@ -112,17 +113,16 @@ func TestExpectedPropertyFocusLabel(t *testing.T) {
 	}
 }
 
-
 func TestQuickFixPreviewRendering(t *testing.T) {
 	d := &Diagnostic{
 		Tool: TypeScript, Level: Error, Code: "TS2551", File: "src/fix.ts", Line: 3, Column: 15,
 		Message: "Property 'toUppercase' does not exist on type 'string'. Did you mean 'toUpperCase'?",
 		Fixes: []DiagnosticFix{{
 			Description: "Change spelling to 'toUpperCase'",
-			FixName: "spelling",
+			FixName:     "spelling",
 			Changes: []DiagnosticTextChange{{
-				File:"src/fix.ts", Line:3, Column:15,
-				OldText:"toUppercase", NewText:"toUpperCase",
+				File: "src/fix.ts", Line: 3, Column: 15,
+				OldText: "toUppercase", NewText: "toUpperCase",
 			}},
 		}},
 	}
@@ -141,7 +141,6 @@ func TestQuickFixPreviewRendering(t *testing.T) {
 	}
 }
 
-
 func TestDiagnosticCountPluralizesQuickFix(t *testing.T) {
 	if got := diagnosticCount(1, "quick fix"); got != "1 quick fix" {
 		t.Fatalf("singular quick fix count = %q", got)
@@ -153,10 +152,10 @@ func TestDiagnosticCountPluralizesQuickFix(t *testing.T) {
 
 func TestLowConfidenceQuickFixesAreHiddenUnlessVerbose(t *testing.T) {
 	d := &Diagnostic{
-		Tool: TypeScript, Level: Error, Code: "TS2339", Message:"missing property",
+		Tool: TypeScript, Level: Error, Code: "TS2339", Message: "missing property",
 		Fixes: []DiagnosticFix{
-			{Description:"Declare property 'user'", Changes:[]DiagnosticTextChange{{File:"src/types.ts", NewText:"user: any;"}}},
-			{Description:"Add index signature for property 'user'", Changes:[]DiagnosticTextChange{{File:"src/types.ts", NewText:"[x: string]: any;"}}},
+			{Description: "Declare property 'user'", Changes: []DiagnosticTextChange{{File: "src/types.ts", NewText: "user: any;"}}},
+			{Description: "Add index signature for property 'user'", Changes: []DiagnosticTextChange{{File: "src/types.ts", NewText: "[x: string]: any;"}}},
 		},
 	}
 	normal := ansiPattern.ReplaceAllString(string(renderDiagnosticWithDetail(
@@ -190,7 +189,7 @@ func TestTypeScriptLongCompilerMessageIsCollapsedOutsideVerbose(t *testing.T) {
 		"detail 8",
 		"detail 9",
 	}, "\n")
-	d := &Diagnostic{Tool:TypeScript, Level:Error, Code:"TS2769", Message:message}
+	d := &Diagnostic{Tool: TypeScript, Level: Error, Code: "TS2769", Message: message}
 	normal := ansiPattern.ReplaceAllString(string(renderDiagnosticWithDetail(
 		d, SemanticColors{}, resolveDiagnosticIcons(DiagnosticIcons{}, true), SyntaxTheme{}, DetailNormal,
 	)), "")
@@ -210,8 +209,8 @@ func TestTypeScriptLongCompilerMessageIsCollapsedOutsideVerbose(t *testing.T) {
 
 func TestExpectedReceivedDoesNotRepeatCompareSuggestion(t *testing.T) {
 	d := &Diagnostic{
-		Tool:TypeScript, Level:Error, Code:"TS2322",
-		Message:"Type 'number' is not assignable to type 'string'.",
+		Tool: TypeScript, Level: Error, Code: "TS2322",
+		Message: "Type 'number' is not assignable to type 'string'.",
 	}
 	plain := ansiPattern.ReplaceAllString(string(renderDiagnosticWithDetail(
 		d, SemanticColors{}, resolveDiagnosticIcons(DiagnosticIcons{}, true), SyntaxTheme{}, DetailNormal,
@@ -224,13 +223,12 @@ func TestExpectedReceivedDoesNotRepeatCompareSuggestion(t *testing.T) {
 	}
 }
 
-
 func TestMultilineRelatedSignatureIsPreviewedOutsideVerbose(t *testing.T) {
 	d := &Diagnostic{
-		Tool:TypeScript, Level:Error, Code:"TS2322", Message:"bad serializable",
-		Related:[]*Diagnostic{{
-			File:"src/types.ts", Line:87, Column:1, Message:"Type declared here",
-			Signature:"type Serializable = | string\n| number\n| boolean\n| null\n| Serializable[]\n| { [key: string]: Serializable }",
+		Tool: TypeScript, Level: Error, Code: "TS2322", Message: "bad serializable",
+		Related: []*Diagnostic{{
+			File: "src/types.ts", Line: 87, Column: 1, Message: "Type declared here",
+			Signature: "type Serializable = | string\n| number\n| boolean\n| null\n| Serializable[]\n| { [key: string]: Serializable }",
 		}},
 	}
 	normal := ansiPattern.ReplaceAllString(string(renderDiagnosticWithDetail(
@@ -247,16 +245,15 @@ func TestMultilineRelatedSignatureIsPreviewedOutsideVerbose(t *testing.T) {
 	}
 }
 
-
 func TestLinkedDiagnosticUsesVitestStyleErrorBlock(t *testing.T) {
 	d := &Diagnostic{
-		Tool:TypeScript, Level:Error, Code:"TS2322",
-		File:"src/a.ts", Line:3, Column:7,
-		Message:"Type 'number' is not assignable to type 'string'.",
+		Tool: TypeScript, Level: Error, Code: "TS2322",
+		File: "src/a.ts", Line: 3, Column: 7,
+		Message: "Type 'number' is not assignable to type 'string'.",
 	}
 	raw := string(renderLinkedDiagnostic(d, Options{
-		Color:true,
-		SemanticColors:SemanticColors{Error:"38;2;247;118;142"},
+		Color:          true,
+		SemanticColors: SemanticColors{Error: "38;2;247;118;142"},
 	}))
 	plain := ansiPattern.ReplaceAllString(raw, "")
 	if !strings.HasPrefix(plain, strings.Repeat("┄", responsiveDividerWidth(Options{}))+"\n") {
@@ -268,9 +265,9 @@ func TestLinkedDiagnosticUsesVitestStyleErrorBlock(t *testing.T) {
 }
 
 func TestLinkedDiagnosticASCIISeparator(t *testing.T) {
-	d := &Diagnostic{Tool:TypeScript, Level:Error, Code:"TS2322", Message:"bad"}
+	d := &Diagnostic{Tool: TypeScript, Level: Error, Code: "TS2322", Message: "bad"}
 	plain := ansiPattern.ReplaceAllString(string(renderLinkedDiagnostic(d, Options{
-		Color:true, ASCIISymbols:true,
+		Color: true, ASCIISymbols: true,
 	})), "")
 	if !strings.HasPrefix(plain, strings.Repeat(".", responsiveDividerWidth(Options{}))+"\n") {
 		t.Fatalf("ASCII diagnostic separator missing: %q", plain)

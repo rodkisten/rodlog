@@ -5,7 +5,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-
 )
 
 const (
@@ -85,7 +84,9 @@ func renderDiagnostic(d *Diagnostic) []byte {
 
 func renderDiagnosticWithTheme(d *Diagnostic, colors SemanticColors, icons DiagnosticIcons, themes ...SyntaxTheme) []byte {
 	theme := SyntaxTheme{}
-	if len(themes) > 0 { theme = themes[0] }
+	if len(themes) > 0 {
+		theme = themes[0]
+	}
 	return renderDiagnosticWithDetail(d, colors, icons, theme, DetailNormal)
 }
 
@@ -99,11 +100,13 @@ func renderDiagnosticWithDetail(d *Diagnostic, colors SemanticColors, icons Diag
 	icons = resolveDiagnosticIcons(icons, true)
 	heading, levelColor := resolveDiagnosticHeader(d.Level, colors, icons)
 	location := formatDiagnosticLocation(d)
-	if hasEmbeddedSource(d.Spans) || len(d.SourceLines)>0 { location = "" }
+	if hasEmbeddedSource(d.Spans) || len(d.SourceLines) > 0 {
+		location = ""
+	}
 
 	codeBadge := ""
 	if d.Code != "" {
-		codeBadge = " " + wrapANSI(semanticColor(colors.Info, "36"), "[" + d.Code + "]")
+		codeBadge = " " + wrapANSI(semanticColor(colors.Info, "36"), "["+d.Code+"]")
 	}
 
 	var out strings.Builder
@@ -676,24 +679,30 @@ var tsPropertyTypes = regexp.MustCompile(`(?i)property '(.+?)' (?:does not exist
 var tsOverload = regexp.MustCompile(`(?i)(overload [0-9]+ of [0-9]+|no overload matches this call)`)
 
 func highlightTypeScriptMessage(message string, colors SemanticColors) string {
- for _, pattern := range []*regexp.Regexp{tsMessageTypes, tsPropertyTypes} {
-  spans := pattern.FindStringSubmatchIndex(message)
-  if len(spans) != 6 { continue }
-  return message[:spans[2]] + wrapANSI(semanticColor(colors.Error, "31"), message[spans[2]:spans[3]]) + message[spans[3]:spans[4]] + wrapANSI(semanticColor(colors.Success, "32"), message[spans[4]:spans[5]]) + message[spans[5]:]
- }
- return tsOverload.ReplaceAllStringFunc(message, func(match string) string {
-  return wrapANSI(semanticColor(colors.Warning, "33"), match)
- })
+	for _, pattern := range []*regexp.Regexp{tsMessageTypes, tsPropertyTypes} {
+		spans := pattern.FindStringSubmatchIndex(message)
+		if len(spans) != 6 {
+			continue
+		}
+		return message[:spans[2]] + wrapANSI(semanticColor(colors.Error, "31"), message[spans[2]:spans[3]]) + message[spans[3]:spans[4]] + wrapANSI(semanticColor(colors.Success, "32"), message[spans[4]:spans[5]]) + message[spans[5]:]
+	}
+	return tsOverload.ReplaceAllStringFunc(message, func(match string) string {
+		return wrapANSI(semanticColor(colors.Warning, "33"), match)
+	})
 }
 
 // highlightTypeDifference preserves shared prefix/suffix and emphasizes changed runes.
 func highlightTypeDifference(expected, received string, colors SemanticColors) (string, string) {
- a, b := []rune(expected), []rune(received)
- prefix, suffix := 0, 0
- for prefix < len(a) && prefix < len(b) && a[prefix] == b[prefix] { prefix++ }
- for suffix < len(a)-prefix && suffix < len(b)-prefix && a[len(a)-1-suffix] == b[len(b)-1-suffix] { suffix++ }
- render := func(value []rune, color string) string {
-  return wrapANSI("2", string(value[:prefix])) + wrapANSI("1;"+color, string(value[prefix:len(value)-suffix])) + wrapANSI("2", string(value[len(value)-suffix:]))
- }
- return render(a, semanticColor(colors.Success,"32")), render(b, semanticColor(colors.Error,"31"))
+	a, b := []rune(expected), []rune(received)
+	prefix, suffix := 0, 0
+	for prefix < len(a) && prefix < len(b) && a[prefix] == b[prefix] {
+		prefix++
+	}
+	for suffix < len(a)-prefix && suffix < len(b)-prefix && a[len(a)-1-suffix] == b[len(b)-1-suffix] {
+		suffix++
+	}
+	render := func(value []rune, color string) string {
+		return wrapANSI("2", string(value[:prefix])) + wrapANSI("1;"+color, string(value[prefix:len(value)-suffix])) + wrapANSI("2", string(value[len(value)-suffix:]))
+	}
+	return render(a, semanticColor(colors.Success, "32")), render(b, semanticColor(colors.Error, "31"))
 }

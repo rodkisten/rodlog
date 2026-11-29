@@ -4,10 +4,10 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/alecthomas/chroma/v2/quick"
 	"github.com/alecthomas/chroma/v2/lexers"
-	"github.com/mattn/go-runewidth"
+	"github.com/alecthomas/chroma/v2/quick"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/mattn/go-runewidth"
 )
 
 var (
@@ -110,7 +110,7 @@ func syntaxLanguage(text string) string {
 	return ""
 }
 
- // highlightSourceLine expands tabs before coloring so source and carets share cell offsets.
+// highlightSourceLine expands tabs before coloring so source and carets share cell offsets.
 func highlightSourceLine(source, file string, theme SyntaxTheme) string {
 	source = strings.TrimSuffix(source, "\r")
 	var expanded strings.Builder
@@ -126,14 +126,22 @@ func highlightSourceLine(source, file string, theme SyntaxTheme) string {
 		}
 	}
 	source = expanded.String()
- trimmed := strings.TrimSpace(source)
- if strings.HasPrefix(trimmed,"//") || strings.HasPrefix(trimmed,"/*") || strings.HasPrefix(trimmed,"*/") { return wrapANSI("2;90",source) }
+	trimmed := strings.TrimSpace(source)
+	if strings.HasPrefix(trimmed, "//") || strings.HasPrefix(trimmed, "/*") || strings.HasPrefix(trimmed, "*/") {
+		return wrapANSI("2;90", source)
+	}
 	lang := theme.Lexer
 	if lang == "" {
-		if lexer := lexers.Match(file); lexer != nil { lang = lexer.Config().Name }
+		if lexer := lexers.Match(file); lexer != nil {
+			lang = lexer.Config().Name
+		}
 	}
-	if lang == "" { return source }
+	if lang == "" {
+		return source
+	}
 	colored, err := SyntaxHighlightWithTheme(source, lang, theme)
-	if err != nil { return source }
+	if err != nil {
+		return source
+	}
 	return strings.TrimRight(colored, "\r\n")
 }

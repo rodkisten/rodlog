@@ -1,0 +1,82 @@
+package main
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"unicode"
+
+	"github.com/rodkisten/rodlog/diagnostics"
+	"mvdan.cc/sh/v3/syntax"
+)
+
+type CommandChoice struct {
+	Name string `json:"name"`
+	Description string `json:"description,omitempty"`
+	Argv []string `json:"argv"`
+	Source string `json:"source"`
+}
+
+func subcommandChoices(args []string, message string) []CommandChoice {
+	missing := diagnostics.UnknownSubcommand(message)
+	source := shellCommandArgument(args)
+	if missing == "" || len(source) > 16384 {
+		return nil
+	}
+	file, err := syntax.NewParser().Parse(strings.NewReader(source), "")
+	if err != nil || len(file.Stmts) != 1 {
+		return nil
+	}
+	call, ok := file.Stmts[0].Cmd.(*syntax.CallExpr)
+	if !ok || len(call.Args) < 2 || call.Args[1].Lit() != missing {
+		return nil
+	}
+	tool := filepath.Base(call.Args[0].Lit())
+	cache := os.Getenv("RODLOG_COMPLETION_CACHE")
+	if cache == "" {
+		if dir, err := os.UserCacheDir(); err == nil {
+			cache = filepath.Join(dir, "rodlog", "completions.json")
+		}
+	}
+	if cache == "" {
+		return nil
+	}
+	names, _ := loadCompletionCandidates(cache, tool+"::subcommands")
+	var choices []CommandChoice
+	for _, name := range names {
+		if len(choices) >= 6 {
+			break
+		}
+		if name == "" || strings.ContainsAny(name, " \t\r\n") {
+			continue
+		}
+		descriptions, _ := loadCompletionCandidates(cache, tool+"::description::"+name)
+		choice := CommandChoice{Name: name, Argv: []string{tool, name}, Source: "completion cache"}
+		if len(descriptions) > 0 {
+			choice.Description = descriptions[0]
+		}
+		choices = append(choices, choice)
+	}
+	return choices
+}
+
+func renderSubcommandChoices(w io.Writer, args []string, message string) {
+	choices := subcommandChoices(args, message)
+	if len(choices) == 0 {
+		return
+	}
+	fmt.Fprintln(w, "Available subcommands · completion hints")
+	for _, choice := range choices {
+		clean := func(s string) string {
+			return strings.Map(func(r rune) rune {
+				if unicode.IsControl(r) {
+					return ' '
+				}
+				return r
+			}, s)
+		}
+		fmt.Fprintf(w, "  %-12s %s\n", clean(choice.Name), clean(choice.Description))
+	}
+}

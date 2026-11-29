@@ -4,7 +4,7 @@ import "bytes"
 
 // scanSubcommands accepts standalone quoted name:description completion entries.
 // These are hints, not proof of a tool's runtime command set.
-func scanSubcommands(line []byte, out map[string]bool) {
+func scanSubcommands(line []byte, out map[string]string) {
 	if len(line) < 4 || (line[0] != '\'' && line[0] != '"') {
 		return
 	}
@@ -23,5 +23,7 @@ func scanSubcommands(line []byte, out map[string]bool) {
 			return
 		}
 	}
-	out[string(name)] = true
+	if _, exists := out[string(name)]; !exists {
+		out[string(name)] = string(description)
+	}
 }

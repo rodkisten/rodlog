@@ -105,6 +105,9 @@ func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stder
 			}
 		}
 		fmt.Fprintln(stderr, renderShellDiagnostic(item, stderr, inlineShellSource(args)))
+		if item.Code == "SH_UNKNOWN_SUBCOMMAND" {
+			renderSubcommandChoices(stderr, args, item.Message)
+		}
 	}
 	if !fullOutput && len(tail.data) > 0 {
 		fmt.Fprintln(stderr, compactShellOutput(string(tail.data)))

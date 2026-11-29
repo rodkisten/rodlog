@@ -399,8 +399,7 @@ func renderDockerInstruction(command string, opts Options) string {
 		(len(command) == 3 || command[3] == ' ' || command[3] == '\t') {
 		source := strings.TrimSpace(command[3:])
 		highlighted := highlightShellCommandAST(source, opts)
-		wrapped := ansi.Wrap(highlighted, 48, "/:@")
-		lines := strings.Split(wrapped, "\n")
+		lines := wrapShellANSIWords(highlighted, 48)
 
 		info := semanticColor(opts.SemanticColors.Info, "36")
 		label := " RUN "
@@ -440,6 +439,54 @@ func renderDockerInstruction(command string, opts Options) string {
 		out.WriteByte('\n')
 	}
 	return out.String()
+}
+
+func wrapShellANSIWords(text string, width int) []string {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return nil
+	}
+	if width < 16 {
+		width = 16
+	}
+
+	words := strings.Fields(text)
+	if len(words) == 0 {
+		return nil
+	}
+
+	lines := make([]string, 0, 2)
+	var current strings.Builder
+	currentWidth := 0
+
+	flush := func() {
+		if current.Len() == 0 {
+			return
+		}
+		lines = append(lines, current.String())
+		current.Reset()
+		currentWidth = 0
+	}
+
+	for _, word := range words {
+		wordWidth := ansi.StringWidth(word)
+		if current.Len() == 0 {
+			current.WriteString(word)
+			currentWidth = wordWidth
+			continue
+		}
+		if currentWidth+1+wordWidth > width {
+			flush()
+			current.WriteString(word)
+			currentWidth = wordWidth
+			continue
+		}
+		current.WriteByte(' ')
+		current.WriteString(word)
+		currentWidth += 1 + wordWidth
+	}
+	flush()
+	return lines
 }
 
 func wrapDockerPlain(text string, width int) []string {

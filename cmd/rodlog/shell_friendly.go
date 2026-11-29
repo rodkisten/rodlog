@@ -30,6 +30,8 @@ func friendlyShellError(d diagnostics.Diagnostic) (title, explanation, advice st
 	switch d.Code {
 	case "SH_SYNTAX":
 		return "SYNTAX ERROR", "The shell could not understand this part of the script.", ""
+	case "SH_UNKNOWN_SUBCOMMAND":
+		return "UNKNOWN SUBCOMMAND", "The tool could not find that subcommand. Check for a typo.", ""
 	case "SH_UNKNOWN_OPTION":
 		return "UNKNOWN OPTION", "This command does not recognize the option.", ""
 	case "SH_COMMAND_NOT_FOUND":

@@ -73,7 +73,7 @@ func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stder
 	d := diagnostics.Analyze(shell, lines[len(lines)-1], status)
 	for i := len(lines) - 1; i >= 0; i-- {
 		candidate := diagnostics.Analyze(shell, lines[i], status)
-		if candidate.Code != "SH_UNKNOWN" {
+		if candidate.Code != "SH_UNKNOWN" && candidate.Code != "SH_SILENT_FAILURE" {
 			d = candidate
 			break
 		}
@@ -94,6 +94,11 @@ func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stder
 		fmt.Fprintf(stderr, "\n%d distinct errors detected (process exit %d)\n", len(found), status)
 	}
 	for _, item := range found {
+		if item.Code == "SH_UNKNOWN_SUBCOMMAND" {
+			if suggestion := subcommandCorrection(args, item.Message); suggestion != "" {
+				item.Suggestion = suggestion
+			}
+		}
 		if item.Code == "SH_UNKNOWN_OPTION" {
 			if suggestion := completionCorrection(args, item.Message); suggestion != "" {
 				item.Suggestion = suggestion

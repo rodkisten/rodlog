@@ -41,6 +41,9 @@ func Analyze(shell, stderr string, exitCode int) Diagnostic {
 	case strings.Contains(msg, "command not found"), strings.Contains(msg, ": not found"):
 		d.Code = "SH_COMMAND_NOT_FOUND"
 		d.Suggestion = "Check the command spelling, PATH, and whether the dependency is installed."
+	case strings.Contains(msg, "unknown option"), strings.Contains(msg, "unrecognized option"), strings.Contains(msg, "invalid option"), strings.Contains(msg, "illegal option"), strings.Contains(msg, "unknown flag"):
+		d.Code = "SH_UNKNOWN_OPTION"
+		d.Suggestion = "Check the options supported by this command."
 	case strings.Contains(msg, "permission denied"):
 		d.Code = "SH_PERMISSION_DENIED"
 		d.Suggestion = "Inspect file permissions, ownership and the intended execution method."

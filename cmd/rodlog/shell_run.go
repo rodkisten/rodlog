@@ -69,6 +69,14 @@ func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stder
 			break
 		}
 	}
+	// Prefer the actual option error over subsequent usage descriptions.
+	for _, line := range lines {
+		candidate := diagnostics.Analyze(shell, line, status)
+		if candidate.Code == "SH_UNKNOWN_OPTION" {
+			d = candidate
+			break
+		}
+	}
 	if suggestion := completionCorrection(args, string(tail.data)); suggestion != "" {
 		d.Suggestion = suggestion
 	}

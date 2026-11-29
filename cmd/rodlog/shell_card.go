@@ -27,7 +27,11 @@ func renderShellDiagnostic(d diagnostics.Diagnostic, w io.Writer) string {
 			return c
 		}, s)
 	}
-	lines := []string{accent.Render("✖ SHELL ERROR"), muted.Render(fmt.Sprintf("%s · %s · exit %d", d.Shell, d.Code, d.ExitCode))}
+	heading := "✖ SHELL ERROR"
+	if d.Code == "SH_UNKNOWN_OPTION" {
+		heading = "✖ UNKNOWN OPTION"
+	}
+	lines := []string{accent.Render(heading), muted.Render(fmt.Sprintf("%s · %s · exit %d", d.Shell, d.Code, d.ExitCode))}
 	if d.Message != "" {
 		lines = append(lines, clean(d.Message))
 	}

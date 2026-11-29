@@ -54,12 +54,12 @@ func runCompletionSuggest(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "usage: rodlog shell completion-suggest INDEX COMMAND FLAG")
 		return 2
 	}
-	index, err := loadCompletionIndex(args[0])
+	candidates, err := loadCompletionCandidates(args[0], args[1])
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
-	if suggestion := nearestCommand(args[2], index[args[1]]); suggestion != "" {
+	if suggestion := nearestCommand(args[2], candidates); suggestion != "" {
 		fmt.Fprintln(stdout, suggestion)
 	}
 	return 0

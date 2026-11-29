@@ -259,7 +259,10 @@ func TestDockerNestedPNPMAndTypeScriptTools(t *testing.T) {
 	}
 	plain := ansiPattern.ReplaceAllString(out.String(), "")
 	for _, want := range []string{
-		"STEP 1", "pnpm", "Lockfile is up to date", "resolved", "946", "done", "11.5s",
+		"STEP 1", "pnpm", "@rodsandbox/runtime-agent",
+		"install · frozen-lockfile · ignore-scripts",
+		"resolved", "946", "downloaded", "0", "70", "946", "added",
+		"lockfile", "unchanged", "deprecated", "10 dependencies", "11.5s",
 		"STEP 2", "◆ tsc", "ERROR", "TS2322", "Expected:", "Received:",
 	} {
 		if !strings.Contains(plain, want) {
@@ -284,24 +287,28 @@ func TestDetectDockerRunToolUsesShellAST(t *testing.T) {
 
 
 func TestDockerNestedSymbolsRespectASCII(t *testing.T) {
-	input := "#14 [build 1/1] RUN pnpm install\n#14 1.0 Progress: resolved 9, reused 8, downloaded 1, added 9\n"
+	input := strings.Join([]string{
+		"#14 [build 1/1] RUN pnpm install",
+		"#14 1.0 Progress: resolved 1, reused 0, downloaded 0, added 0",
+		"#14 1.1 Progress: resolved 9, reused 8, downloaded 1, added 9",
+		"#14 1.2 Done in 1.1s",
+	}, "\n") + "\n"
 	var out bytes.Buffer
 	if err := New(Options{Mode: Transform, Tool: Auto, Color: true, ASCIISymbols: true}).Process(context.Background(), strings.NewReader(input), &out); err != nil {
 		t.Fatal(err)
 	}
 	plain := ansiPattern.ReplaceAllString(out.String(), "")
-	for _, forbidden := range []string{"◆", "╰", "│"} {
+	for _, forbidden := range []string{"◆", "╰", "│", "✓", "⚠"} {
 		if strings.Contains(plain, forbidden) {
 			t.Fatalf("unicode symbol %q leaked in ASCII mode: %q", forbidden, plain)
 		}
 	}
-	for _, want := range []string{"> STEP 1", "pnpm", "+ 1.1", "resolved", "9"} {
+	for _, want := range []string{"> STEP 1", "workspace", "install", "resolved", "1", "9", "pnpm", "1.1s"} {
 		if !strings.Contains(plain, want) {
-			t.Fatalf("missing ASCII nested symbol %q in %q", want, plain)
+			t.Fatalf("missing ASCII pnpm state %q in %q", want, plain)
 		}
 	}
 }
-
 
 func TestDockerSeparatorsOnlyBetweenTopLevelSteps(t *testing.T) {
 	input := strings.Join([]string{
@@ -331,16 +338,24 @@ func TestDockerSeparatorsOnlyBetweenTopLevelSteps(t *testing.T) {
 }
 
 func TestDockerDurationsAreAlwaysDimmed(t *testing.T) {
-	input := "#14 [build 1/1] RUN pnpm install\n#14 0.146 Progress: resolved 1, reused 0, downloaded 1, added 1\n#14 DONE 14.7s\n"
+	input := strings.Join([]string{
+		"#14 [build 1/1] RUN pnpm install",
+		"#14 0.146 Progress: resolved 1, reused 0, downloaded 1, added 1",
+		"#14 0.2 Done in 0.2s",
+		"#14 DONE 14.7s",
+	}, "\n") + "\n"
 	var out bytes.Buffer
 	if err := New(Options{Mode: Transform, Tool: Auto, Color: true}).Process(context.Background(), strings.NewReader(input), &out); err != nil {
 		t.Fatal(err)
 	}
 	raw := out.String()
-	for _, duration := range []string{"0.146s", "14.7s"} {
+	for _, duration := range []string{"0.2s", "14.7s"} {
 		if !strings.Contains(raw, "\x1b[2m"+duration+"\x1b[0m") {
 			t.Fatalf("duration %q is not faint:\n%q", duration, raw)
 		}
+	}
+	if strings.Contains(ansiPattern.ReplaceAllString(raw, ""), "0.146s") {
+		t.Fatalf("snapshot elapsed time should be collapsed out of pnpm state:\n%s", ansiPattern.ReplaceAllString(raw, ""))
 	}
 }
 
@@ -370,14 +385,22 @@ func TestDockerNestedLayoutIsCompactAndDepthBounded(t *testing.T) {
 
 
 func TestDockerTimelineDoesNotRepeatBaseTool(t *testing.T) {
-	input := "#14 [build 1/1] RUN pnpm install\n#14 0.1 Progress: resolved 9, reused 8, downloaded 1, added 9\n"
+	input := strings.Join([]string{
+		"#14 [build 1/1] RUN pnpm install",
+		"#14 0.1 Progress: resolved 1, reused 0, downloaded 0, added 0",
+		"#14 0.2 Progress: resolved 9, reused 8, downloaded 1, added 9",
+		"#14 0.3 Done in 0.2s",
+	}, "\n") + "\n"
 	var out bytes.Buffer
 	if err := New(Options{Mode: Transform, Tool: Auto, Color: true}).Process(context.Background(), strings.NewReader(input), &out); err != nil {
 		t.Fatal(err)
 	}
 	plain := ansiPattern.ReplaceAllString(out.String(), "")
-	if strings.Count(plain, "pnpm") != 2 {
-		t.Fatalf("expected pnpm only in header and command, got:\n%s", plain)
+	if strings.Count(plain, "Progress: resolved") != 0 {
+		t.Fatalf("raw pnpm snapshots leaked into state summary:\n%s", plain)
+	}
+	if strings.Count(plain, "resolved") != 1 {
+		t.Fatalf("pnpm resolved state should render once:\n%s", plain)
 	}
 	if strings.Contains(plain, "◆ pnpm  ◆ pnpm") {
 		t.Fatalf("duplicated pnpm marker:\n%s", plain)
@@ -421,7 +444,12 @@ func TestDockerNestedStructuredTypeScriptDiagnosticUsesCanonicalRenderer(t *test
 
 
 func TestDockerNestedPNPMPreservesSemanticColors(t *testing.T) {
-	input := "#14 [build 1/1] RUN pnpm install\n#14 0.1 Progress: resolved 946, reused 12, downloaded 34, added 56\n"
+	input := strings.Join([]string{
+		"#14 [build 1/1] RUN pnpm install",
+		"#14 0.1 Progress: resolved 1, reused 0, downloaded 0, added 0",
+		"#14 0.2 Progress: resolved 946, reused 12, downloaded 34, added 56",
+		"#14 0.3 Done in 0.2s",
+	}, "\n") + "\n"
 	var out bytes.Buffer
 	opts := Options{
 		Mode: Transform,
@@ -431,24 +459,33 @@ func TestDockerNestedPNPMPreservesSemanticColors(t *testing.T) {
 			Info: "38;2;10;20;30",
 			Success: "38;2;40;50;60",
 			Muted: "38;2;70;80;90",
+			Code: "38;2;100;110;120",
 		},
 	}
 	if err := New(opts).Process(context.Background(), strings.NewReader(input), &out); err != nil {
 		t.Fatal(err)
 	}
 	raw := out.String()
+	plain := ansiPattern.ReplaceAllString(raw, "")
 	for _, want := range []string{
-		"\x1b[38;2;70;80;90mresolved\x1b[0m",
-		"\x1b[38;2;10;20;30m946\x1b[0m",
-		"\x1b[38;2;70;80;90m· reused\x1b[0m",
-		"\x1b[38;2;40;50;60m12\x1b[0m",
-		"\x1b[38;2;70;80;90m· downloaded\x1b[0m",
-		"\x1b[38;2;10;20;30m34\x1b[0m",
-		"\x1b[38;2;70;80;90m· added\x1b[0m",
-		"\x1b[38;2;40;50;60m56\x1b[0m",
+		"workspace", "install",
+		"resolved", "1 → 946",
+		"reused", "0 → 12",
+		"downloaded", "0 → 34",
+		"added", "0 → 56",
+		"pnpm", "0.2s",
 	} {
-		if !strings.Contains(raw, want) {
-			t.Fatalf("nested pnpm color %q was stripped:\n%q", want, raw)
+		if !strings.Contains(plain, want) {
+			t.Fatalf("nested pnpm state %q missing:\n%s", want, plain)
+		}
+	}
+	for _, color := range []string{
+		"\x1b[38;2;10;20;30m",
+		"\x1b[38;2;40;50;60m",
+		"\x1b[38;2;70;80;90m",
+	} {
+		if !strings.Contains(raw, color) {
+			t.Fatalf("nested pnpm semantic color %q missing:\n%q", color, raw)
 		}
 	}
 }
@@ -627,5 +664,76 @@ func TestDockerNestedDiagnosticDoesNotPrefixCanonicalRowsWithTreePipes(t *testin
 		if strings.Contains(line, "ERROR") && strings.HasPrefix(strings.TrimSpace(line), "│") {
 			t.Fatalf("Docker tree prefix leaked into canonical header: %q", line)
 		}
+	}
+}
+
+
+func TestDockerPNPMStateMachineRendersCompactInstallCard(t *testing.T) {
+	input := strings.Join([]string{
+		"#14 [build 7/9] RUN pnpm --filter @rodsandbox/runtime-agent... install --frozen-lockfile --ignore-scripts",
+		"#14 0.146 ! Corepack is about to download https://registry.npmjs.org/pnpm/-/pnpm-8.15.9.tgz",
+		"#14 1.433 (node:1) [DEP0169] DeprecationWarning: url.parse() behavior is not standardized",
+		"#14 1.512 Lockfile is up to date, resolution step is skipped",
+		"#14 1.614 Progress: resolved 1, reused 0, downloaded 0, added 0",
+		"#14 2.616 Progress: resolved 946, reused 0, downloaded 70, added 60",
+		"#14 11.89 Progress: resolved 946, reused 946, downloaded 946, added 946, done",
+		"#14 6.190 WARN 10 deprecated subdependencies found",
+		"#14 12.48 Done in 11.5s",
+		"#14 DONE 14.7s",
+	}, "\n") + "\n"
+
+	var out bytes.Buffer
+	if err := New(Options{Mode:Transform, Tool:Auto, Color:true}).Process(context.Background(), strings.NewReader(input), &out); err != nil {
+		t.Fatal(err)
+	}
+	plain := ansiPattern.ReplaceAllString(out.String(), "")
+
+	for _, want := range []string{
+		"@rodsandbox/runtime-agent",
+		"install · frozen-lockfile · ignore-scripts",
+		"corepack", "pnpm 8.15.9",
+		"resolved", "1 → 946",
+		"reused", "0 → 946",
+		"downloaded", "0 → 946",
+		"added", "0 → 946",
+		"lockfile", "unchanged",
+		"deprecated", "10 dependencies",
+		"node", "DEP0169",
+		"pnpm", "11.5s",
+		"STEP 1", "DONE", "14.7s",
+	} {
+		if !strings.Contains(plain, want) {
+			t.Fatalf("compact pnpm card missing %q:\n%s", want, plain)
+		}
+	}
+
+	for _, noisy := range []string{
+		"Progress: resolved",
+		"Corepack is about to download",
+		"Lockfile is up to date, resolution step is skipped",
+		"deprecated subdependencies found",
+	} {
+		if strings.Contains(plain, noisy) {
+			t.Fatalf("raw pnpm chatter leaked %q:\n%s", noisy, plain)
+		}
+	}
+}
+
+func TestDockerPNPMStateFlushesBeforeStepError(t *testing.T) {
+	input := strings.Join([]string{
+		"#14 [build 1/1] RUN pnpm install --frozen-lockfile",
+		"#14 0.1 Progress: resolved 1, reused 0, downloaded 0, added 0",
+		"#14 0.2 Progress: resolved 50, reused 25, downloaded 10, added 20",
+		"#14 ERROR 0.4s",
+	}, "\n") + "\n"
+	var out bytes.Buffer
+	if err := New(Options{Mode:Transform, Tool:Auto, Color:true}).Process(context.Background(), strings.NewReader(input), &out); err != nil {
+		t.Fatal(err)
+	}
+	plain := ansiPattern.ReplaceAllString(out.String(), "")
+	summary := strings.Index(plain, "resolved")
+	failure := strings.LastIndex(plain, "STEP 1  ERROR")
+	if summary < 0 || failure < 0 || summary > failure {
+		t.Fatalf("pnpm state must flush before Docker error footer:\n%s", plain)
 	}
 }

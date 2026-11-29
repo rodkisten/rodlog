@@ -67,6 +67,7 @@ type dockerBuildSteps struct {
 	opts           Options
 	stepTools      map[string]Tool
 	activeTools    map[string]Tool
+	pnpmSessions   map[string]*pnpmSession
 }
 
 func newDockerBuildSteps() *dockerBuildSteps {
@@ -79,6 +80,7 @@ func newDockerBuildSteps() *dockerBuildSteps {
 		colors:        DefaultDockerColors(),
 		stepTools:     make(map[string]Tool),
 		activeTools:   make(map[string]Tool),
+		pnpmSessions:  make(map[string]*pnpmSession),
 	}
 }
 
@@ -90,6 +92,7 @@ func (s *dockerBuildSteps) format(text string) (string, bool) {
 		clear(s.totals)
 		clear(s.stepTools)
 		clear(s.activeTools)
+		clear(s.pnpmSessions)
 		s.next = 0
 		s.lastKey = ""
 		return text, true
@@ -114,7 +117,12 @@ func (s *dockerBuildSteps) format(text string) (string, bool) {
 			statusText := s.renderStatus(m[2])
 			stepLabel := wrapANSI("2", fmt.Sprintf("STEP %d", number))
 			duration := dimDockerDurationSuffix(m[3])
-			return fmt.Sprintf("%s %s  %s%s\n", wrapANSI(s.statusColor(m[2]), symbol), stepLabel, statusText, duration), true
+			prefix := ""
+			if session := s.pnpmSessions[m[1]]; session != nil {
+				prefix = session.flushPending(s.opts)
+				delete(s.pnpmSessions, m[1])
+			}
+			return prefix + fmt.Sprintf("%s %s  %s%s\n", wrapANSI(s.statusColor(m[2]), symbol), stepLabel, statusText, duration), true
 		}
 	}
 
@@ -178,6 +186,9 @@ func (s *dockerBuildSteps) tryFormatHeader(text string) (string, bool) {
 	if tool := detectDockerRunTool(command); tool != Generic {
 		s.stepTools[key] = tool
 		s.activeTools[key] = tool
+		if tool == PNPM {
+			s.pnpmSessions[key] = newPNPMSession(command)
+		}
 	}
 	if total != "" {
 		s.totals[key] = total
@@ -220,21 +231,42 @@ func (s *dockerBuildSteps) tryFormatHeader(text string) (string, bool) {
 
 func (s *dockerBuildSteps) formatChildLine(key, elapsed, rawBody string) string {
 	number := s.numbers[key]
-	s.children[key]++
-	child := s.children[key]
 	body := strings.TrimSpace(rawBody)
 
 	baseTool := s.stepTools[key]
-	if baseTool == "" { baseTool = Generic }
+	if baseTool == "" {
+		baseTool = Generic
+	}
 	tool := s.activeTools[key]
-	if tool == "" { tool = Generic }
-	if detected := detectNestedDockerTool(body); detected != Generic && detected != Docker {
+	if tool == "" {
+		tool = Generic
+	}
+	detected := detectNestedDockerTool(body)
+	if detected != Generic && detected != Docker {
 		tool = detected
 		s.activeTools[key] = detected
 	}
 	if tool == Generic {
 		tool = baseTool
 	}
+
+	// pnpm progress is a state stream, not a sequence of independent log rows.
+	// Collapse snapshots and lifecycle chatter into one package/session card.
+	if baseTool == PNPM {
+		session := s.pnpmSessions[key]
+		if session == nil {
+			session = newPNPMSession("")
+			s.pnpmSessions[key] = session
+		}
+		if detected == PNPM || detected == Generic || tool == PNPM {
+			if rendered, handled := session.consume(body, s.opts); handled {
+				return rendered
+			}
+		}
+	}
+
+	s.children[key]++
+	child := s.children[key]
 
 	if diag := parseNestedDockerDiagnostic(tool, body); diag != nil && s.opts.Mode == Transform {
 		return renderDockerNestedDiagnostic(number, child, elapsed, tool, baseTool, diag, s.opts)

@@ -50,9 +50,7 @@ func renderShellDiagnostic(d diagnostics.Diagnostic, w io.Writer, source ...stri
 	}
 	if len(source) > 0 && source[0] != "" {
 		lines = append(lines, muted.Render("SOURCE"))
-		for _, line := range shellSourceFrame(source[0], d.Line) {
-			lines = append(lines, clean(line))
-		}
+		lines = append(lines, renderShellSource(d, source[0]))
 	}
 	if d.Suggestion != "" {
 		lines = append(lines, help.Render("→ "+clean(d.Suggestion)))

@@ -49,6 +49,11 @@ func diagnosticFrame(d *Diagnostic, themes ...SyntaxTheme) string {
 	return renderSourceContext(d, lines, theme)
 }
 
+// RenderDiagnosticSource renders embedded source without reading files.
+func RenderDiagnosticSource(d *Diagnostic, theme SyntaxTheme) string {
+	return renderSourceContext(d, d.SourceLines, theme)
+}
+
 func renderSourceContext(d *Diagnostic, lines []string, theme SyntaxTheme) string {
 	if d.Line < 1 || d.Line > len(lines) {
 		return ""

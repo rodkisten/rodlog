@@ -21,6 +21,8 @@ import (
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) > 0 {
 		switch args[0] {
+		case "shell":
+			return runShell(args[1:], stdin, stdout, stderr)
 		case "tsc":
 			return runTypeScript(args[1:], stdin, stdout, stderr)
 		case "demo":

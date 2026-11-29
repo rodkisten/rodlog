@@ -142,6 +142,15 @@ func TestQuickFixPreviewRendering(t *testing.T) {
 }
 
 
+func TestDiagnosticCountPluralizesQuickFix(t *testing.T) {
+	if got := diagnosticCount(1, "quick fix"); got != "1 quick fix" {
+		t.Fatalf("singular quick fix count = %q", got)
+	}
+	if got := diagnosticCount(2, "quick fix"); got != "2 quick fixes" {
+		t.Fatalf("plural quick fix count = %q", got)
+	}
+}
+
 func TestLowConfidenceQuickFixesAreHiddenUnlessVerbose(t *testing.T) {
 	d := &Diagnostic{
 		Tool: TypeScript, Level: Error, Code: "TS2339", Message:"missing property",
@@ -153,8 +162,11 @@ func TestLowConfidenceQuickFixesAreHiddenUnlessVerbose(t *testing.T) {
 	normal := ansiPattern.ReplaceAllString(string(renderDiagnosticWithDetail(
 		d, SemanticColors{}, resolveDiagnosticIcons(DiagnosticIcons{}, true), SyntaxTheme{}, DetailNormal,
 	)), "")
-	if strings.Contains(normal, "user: any") || !strings.Contains(normal, "2 low-confidence quick fixes hidden") {
-		t.Fatalf("unsafe quick fixes leaked into normal detail: %q", normal)
+	if strings.Contains(normal, "user: any") {
+		t.Fatalf("unsafe quick fix leaked into normal detail: %q", normal)
+	}
+	if !strings.Contains(normal, diagnosticCount(2, "low-confidence quick fix")+" hidden") {
+		t.Fatalf("hidden quick-fix summary missing from normal detail: %q", normal)
 	}
 	verbose := ansiPattern.ReplaceAllString(string(renderDiagnosticWithDetail(
 		d, SemanticColors{}, resolveDiagnosticIcons(DiagnosticIcons{}, true), SyntaxTheme{}, DetailVerbose,

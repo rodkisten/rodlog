@@ -438,7 +438,6 @@ func renderDockerInstruction(command string, opts Options) string {
 			label = "[RUN]"
 		}
 		badge := wrapANSI("1;7;"+info, label)
-		continuation := strings.Repeat(" ", 2+len([]rune(label))+1)
 
 		var out strings.Builder
 		branch := "├─"

@@ -30,7 +30,10 @@ func responsiveDividerColor(opts Options) string {
 	if color := strings.TrimSpace(opts.DockerDividerColor); color != "" {
 		return color
 	}
-	return semanticColor(opts.SemanticColors.Muted, "90")
+	// Dividers are structural chrome, not semantic information. Keep the
+	// default neutral across themes instead of inheriting blue/purple muted
+	// palettes such as Tokyo Night.
+	return "90"
 }
 
 func renderResponsiveDivider(opts Options, _ string) string {

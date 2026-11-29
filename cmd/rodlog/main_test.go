@@ -161,8 +161,8 @@ separator = "#7AA2F7"
 	if strings.Contains(raw, "\x1b[2;38;2;122;162;247m"+strings.Repeat("┄", 40)) {
 		t.Fatalf("legacy blue Docker separator leaked into responsive divider: %q", raw)
 	}
-	if !strings.Contains(raw, "\x1b[2;38;2;86;95;137m"+strings.Repeat("┄", 40)) {
-		t.Fatalf("responsive divider did not use Tokyo Night muted color: %q", raw)
+	if !strings.Contains(raw, "\x1b[2;90m"+strings.Repeat("┄", 40)) {
+		t.Fatalf("responsive divider did not use neutral gray: %q", raw)
 	}
 }
 

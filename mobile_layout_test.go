@@ -44,8 +44,8 @@ func TestResponsiveDividerUsesEightyPercentOfViewport(t *testing.T) {
 	if plain != strings.Repeat("┄", 40) {
 		t.Fatalf("unexpected responsive divider glyphs: %q", plain)
 	}
-	if !strings.Contains(raw, "\x1b[2;38;2;86;95;137m") {
-		t.Fatalf("responsive divider is not faint/muted: %q", raw)
+	if !strings.Contains(raw, "\x1b[2;90m") {
+		t.Fatalf("responsive divider is not neutral gray + faint: %q", raw)
 	}
 }
 
@@ -82,7 +82,28 @@ func TestResponsiveDividerIgnoresLegacyDockerPaletteColor(t *testing.T) {
 	if strings.Contains(raw, "38;2;122;162;247") {
 		t.Fatalf("legacy Docker separator color leaked into responsive divider: %q", raw)
 	}
-	if !strings.Contains(raw, "38;2;86;95;137") {
-		t.Fatalf("muted semantic color missing: %q", raw)
+	if !strings.Contains(raw, "\x1b[2;90m") {
+		t.Fatalf("neutral gray divider missing: %q", raw)
+	}
+}
+
+
+func TestResponsiveDividerDefaultIsThemeNeutralGray(t *testing.T) {
+	opts := Options{
+		ViewportWidth: 50,
+		SemanticColors: SemanticColors{
+			Muted:"38;2;86;95;137",
+			Info:"38;2;122;162;247",
+			Error:"38;2;247;118;142",
+		},
+	}
+	raw := renderResponsiveDivider(opts, "")
+	if !strings.Contains(raw, "\x1b[2;90m") {
+		t.Fatalf("divider did not use neutral gray SGR 90: %q", raw)
+	}
+	for _, forbidden := range []string{"86;95;137", "122;162;247", "247;118;142"} {
+		if strings.Contains(raw, forbidden) {
+			t.Fatalf("semantic theme color %s leaked into neutral divider: %q", forbidden, raw)
+		}
 	}
 }

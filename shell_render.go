@@ -1,4 +1,91 @@
- inside strings is untouched.
+package rodlog
+
+import (
+	"sort"
+	"strings"
+
+	"mvdan.cc/sh/v3/syntax"
+)
+
+type shellSemanticKind int
+
+const (
+	shellSemanticValue shellSemanticKind = iota
+	shellSemanticCommand
+	shellSemanticAction
+	shellSemanticFlag
+	shellSemanticOperator
+)
+
+type shellSemanticSpan struct {
+	Start    int
+	End      int
+	Kind     shellSemanticKind
+	Priority int
+}
+
+// highlightShellCommandAST applies semantic shell colors from the parsed AST.
+// It never evaluates expansions or executes shell code. Chroma remains a
+// graceful fallback for incomplete shell fragments that cannot be parsed.
+func highlightShellCommandAST(source string, opts Options) string {
+	source = strings.TrimSpace(source)
+	if source == "" {
+		return ""
+	}
+
+	parser := syntax.NewParser(
+		syntax.Variant(syntax.LangBash),
+		syntax.KeepComments(true),
+	)
+	file, err := parser.Parse(strings.NewReader(source), "rodlog-command")
+	if err != nil {
+		if highlighted, highlightErr := SyntaxHighlightWithTheme(source, "bash", opts.SyntaxTheme); highlightErr == nil {
+			return strings.TrimRight(highlighted, "\r\n")
+		}
+		return source
+	}
+
+	spans := make([]shellSemanticSpan, 0, 16)
+	syntax.Walk(file, func(node syntax.Node) bool {
+		call, ok := node.(*syntax.CallExpr)
+		if !ok || len(call.Args) == 0 {
+			return true
+		}
+
+		commandName, _ := literalShellWord(call.Args[0])
+		for index, word := range call.Args {
+			start, end, ok := shellNodeOffsets(source, word)
+			if !ok || end <= start {
+				continue
+			}
+
+			literal, literalOK := literalShellWord(word)
+			kind := shellSemanticValue
+			priority := 10
+
+			switch {
+			case index == 0:
+				kind = shellSemanticCommand
+				priority = 40
+			case literalOK && strings.HasPrefix(literal, "-"):
+				kind = shellSemanticFlag
+				priority = 30
+			case literalOK && isShellAction(commandName, literal):
+				kind = shellSemanticAction
+				priority = 35
+			default:
+				continue
+			}
+
+			spans = append(spans, shellSemanticSpan{
+				Start: start, End: end, Kind: kind, Priority: priority,
+			})
+		}
+		return true
+	})
+
+	// Operators are punctuation rather than CallExpr words. Scan them
+	// independently while respecting quotes, so quoted operators stay literal.
 	spans = append(spans, shellOperatorSpans(source)...)
 	if len(spans) == 0 {
 		return source
@@ -72,7 +159,6 @@ func isShellAction(command, value string) bool {
 		return true
 	}
 
-	// A few CLIs use a first positional noun as their effective subcommand.
 	switch strings.ToLower(command) {
 	case "git":
 		switch value {

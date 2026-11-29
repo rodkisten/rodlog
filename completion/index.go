@@ -7,7 +7,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"sort"
 	"strings"
@@ -31,7 +30,26 @@ type Entry struct {
 
 type Index map[string][]string
 
-var flagPattern = regexp.MustCompile(`--[a-zA-Z][a-zA-Z0-9-]*`)
+// scanFlags scans ASCII option tokens without allocating match slices.
+func scanFlags(line []byte, flags map[string]bool) {
+	for i := 0; i+2 < len(line); i++ {
+		if line[i] != '-' || line[i+1] != '-' || !asciiLetter(line[i+2]) {
+			continue
+		}
+		j := i + 3
+		for j < len(line) && (asciiLetter(line[j]) || line[j] >= '0' && line[j] <= '9' || line[j] == '-') {
+			j++
+		}
+		if !flags[string(line[i:j])] {
+			flags[string(line[i:j])] = true
+		}
+		i = j - 1
+	}
+}
+
+func asciiLetter(b byte) bool {
+	return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z'
+}
 
 // Parse extracts conservative hints, not the full semantics of executable Zsh code.
 func Parse(r io.Reader) (Entry, error) {
@@ -40,7 +58,7 @@ func Parse(r io.Reader) (Entry, error) {
 	s := bufio.NewScanner(r)
 	s.Buffer(make([]byte, 4096), 256*1024)
 	for s.Scan() {
-		line := strings.TrimSpace(s.Text())
+		line := strings.TrimSpace(string(s.Bytes()))
 		if strings.HasPrefix(line, "#compdef ") {
 			for _, name := range strings.Fields(strings.TrimPrefix(line, "#compdef ")) {
 				if strings.HasPrefix(name, "-") || strings.ContainsAny(name, "=$") {
@@ -52,9 +70,7 @@ func Parse(r io.Reader) (Entry, error) {
 		if strings.HasPrefix(line, "#") {
 			continue
 		}
-		for _, flag := range flagPattern.FindAllString(line, -1) {
-			flags[flag] = true
-		}
+		scanFlags(s.Bytes(), flags)
 	}
 	for flag := range flags {
 		e.Flags = append(e.Flags, flag)
@@ -117,6 +133,9 @@ func Build(ctx context.Context, paths []string, cfg Config) (Index, error) {
 				entry, err := Parse(io.LimitReader(f, cfg.MaxFileBytes))
 				f.Close()
 				if err == nil {
+					if len(entry.Commands) == 0 && len(entry.Flags) > 0 {
+						entry.Commands = []string{strings.TrimPrefix(filepath.Base(files[i]), "_")}
+					}
 					results[i] = entry
 				}
 			}

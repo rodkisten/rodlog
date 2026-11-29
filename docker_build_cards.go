@@ -144,7 +144,18 @@ func (s *dockerBuildSteps) format(text string) (string, bool) {
 				prefix = session.flushPending(s.opts)
 				delete(s.pnpmSessions, m[1])
 			}
-			return prefix + fmt.Sprintf("%s %s  %s%s\n", wrapANSI(s.statusColor(m[2]), symbol), stepLabel, statusText, duration), true
+			branch := "╰─"
+			if s.opts.ASCIISymbols {
+				branch = "\\-"
+			}
+			return prefix + fmt.Sprintf(
+				"%s %s %s  %s%s\n",
+				wrapANSI("2", branch),
+				wrapANSI(s.statusColor(m[2]), symbol),
+				stepLabel,
+				statusText,
+				duration,
+			), true
 		}
 	}
 
@@ -201,7 +212,7 @@ func (s *dockerBuildSteps) tryFormatHeader(text string) (string, bool) {
 		return text, true
 	}
 
-	needsSeparator := s.next > 0
+	needsSpacing := s.next > 0
 	s.next++
 	s.numbers[key] = s.next
 	s.lastKey = key
@@ -217,24 +228,40 @@ func (s *dockerBuildSteps) tryFormatHeader(text string) (string, bool) {
 	}
 
 	var out strings.Builder
-	if needsSeparator {
+	if needsSpacing {
 		if s.separator != "" {
 			out.WriteString(renderSGR(s.separator, "2", responsiveDividerColor(s.opts)))
+			out.WriteByte('\n')
 		} else {
-			out.WriteString(renderResponsiveDivider(s.opts, ""))
+			out.WriteByte('\n')
 		}
-		out.WriteByte('\n')
 	}
 
-	icons := resolveDiagnosticIcons(s.opts.DiagnosticIcons, !s.opts.ASCIISymbols)
-	step := fmt.Sprintf("STEP %d", s.next)
-	if stage != "" && stage != "internal" && stage != "build" && stage != "builder" {
-		step += " · " + stage
+	node := "●"
+	rail := "│"
+	toolNode := "◆"
+	if s.opts.ASCIISymbols {
+		node = "o"
+		rail = "|"
+		toolNode = "*"
 	}
-	fmt.Fprintf(&out, "%s %s", wrapANSI(semanticColor(s.opts.SemanticColors.Info, "36"), icons.Group), wrapANSI("1;"+semanticColor(s.opts.SemanticColors.Code, "35"), step))
+
+	fmt.Fprintf(
+		&out,
+		"%s %s",
+		wrapANSI("1;"+stepAccentForeground(s.opts), node),
+		renderParentStepLabel(s.next, stage, s.opts),
+	)
 	if tool := s.stepTools[key]; tool != Generic {
-		fmt.Fprintf(&out, "  %s", wrapANSI(semanticColor(s.opts.SemanticColors.Info, "36"), toolName(tool)))
+		fmt.Fprintf(
+			&out,
+			"  %s %s",
+			wrapANSI(semanticColor(s.opts.SemanticColors.Info, "36"), toolNode),
+			wrapANSI(semanticColor(s.opts.SemanticColors.Info, "36"), toolName(tool)),
+		)
 	}
+	out.WriteByte('\n')
+	out.WriteString(wrapANSI("2", rail))
 	out.WriteByte('\n')
 
 	out.WriteString(renderDockerInstruction(command, s.opts))
@@ -297,11 +324,13 @@ func renderDockerNestedStep(number, child int, elapsed string, tool, baseTool To
 		styled = highlightLineWithColors(styled, opts.SemanticColors)
 	}
 
-	branch := "├"
-	if opts.ASCIISymbols { branch = "+" }
-	prefix := "  " + wrapANSI("2", branch) + " " + wrapANSI("2", fmt.Sprintf("%d.%d", number, child))
+	branch := "├─"
+	if opts.ASCIISymbols {
+		branch = "+-"
+	}
+	prefix := wrapANSI("2", branch) + " " + renderChildStepBadge(number, child, opts)
 	if elapsed != "" {
-		prefix += "  " + renderDuration(elapsed+"s", opts)
+		prefix += " " + renderDuration(elapsed+"s", opts)
 	}
 	if tool != Generic && tool != baseTool {
 		prefix += "  " + wrapANSI(semanticColor(opts.SemanticColors.Info, "36"), "◆ "+toolName(tool))
@@ -319,8 +348,10 @@ func renderDockerNestedStep(number, child int, elapsed string, tool, baseTool To
 			out.WriteString(prefix)
 			out.WriteString("  ")
 		} else {
-			cont := "  │   "
-			if opts.ASCIISymbols { cont = "  |   " }
+			cont := "│    "
+			if opts.ASCIISymbols {
+				cont = "|    "
+			}
 			out.WriteString(wrapANSI("2", cont))
 		}
 		out.WriteString(line)
@@ -365,9 +396,9 @@ func renderDockerNestedDiagnostic(number, child int, elapsed string, tool, baseT
 	}
 
 	var meta strings.Builder
-	fmt.Fprintf(&meta, "  %s %s", wrapANSI("2", branch), wrapANSI("2", fmt.Sprintf("%d.%d", number, child)))
+	fmt.Fprintf(&meta, "%s %s", wrapANSI("2", branch), renderChildStepBadge(number, child, opts))
 	if elapsed != "" {
-		fmt.Fprintf(&meta, "  %s", renderDuration(elapsed+"s", opts))
+		fmt.Fprintf(&meta, " %s", renderDuration(elapsed+"s", opts))
 	}
 	if tool != Generic && tool != baseTool {
 		fmt.Fprintf(&meta, "  %s", wrapANSI(semanticColor(opts.SemanticColors.Info, "36"), "◆ "+toolName(tool)))
@@ -410,13 +441,44 @@ func renderDockerInstruction(command string, opts Options) string {
 		continuation := strings.Repeat(" ", 2+len([]rune(label))+1)
 
 		var out strings.Builder
+		branch := "├─"
+		play := "▶"
+		commandPrompt := "$"
+		if opts.ASCIISymbols {
+			branch = "+-"
+			play = ">"
+			commandPrompt = "$"
+		}
+
+		out.WriteString(wrapANSI("2", branch))
+		out.WriteByte(' ')
+		out.WriteString(wrapANSI(semanticColor(opts.SemanticColors.Info, "36"), play))
+		out.WriteByte(' ')
+		out.WriteString(badge)
+		out.WriteByte('\n')
+
 		for i, line := range lines {
 			if i == 0 {
-				out.WriteString("  ")
-				out.WriteString(badge)
+				out.WriteString("   ")
+				out.WriteString(wrapANSI("2", commandPrompt))
 				out.WriteByte(' ')
 			} else {
-				out.WriteString(continuation)
+				out.WriteString("   ")
+				if i == len(lines)-1 {
+					if opts.ASCIISymbols {
+						out.WriteString("\\- ")
+					} else {
+						out.WriteString("╰─ ")
+					}
+				} else {
+					if opts.ASCIISymbols {
+						out.WriteString("+- ")
+					} else {
+						out.WriteString("├─ ")
+					}
+				}
+				out.WriteString(wrapANSI("2", "↳"))
+				out.WriteByte(' ')
 			}
 			out.WriteString(renderCommandSurface(line, opts))
 			out.WriteByte('\n')
@@ -426,9 +488,12 @@ func renderDockerInstruction(command string, opts Options) string {
 
 	var out strings.Builder
 	for i, line := range wrapDockerPlain(command, 54) {
-		prefix := "  "
+		prefix := "├─ "
+		if opts.ASCIISymbols {
+			prefix = "+- "
+		}
 		if i > 0 {
-			prefix = "    "
+			prefix = "   "
 		}
 		colored := line
 		if highlighted, err := SyntaxHighlightWithTheme(line, "dockerfile", opts.SyntaxTheme); err == nil {

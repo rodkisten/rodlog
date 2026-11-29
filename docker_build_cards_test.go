@@ -14,7 +14,7 @@ func TestDockerBuildStepCards(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := output.String()
-	for _, expected := range []string{"STEP 1", "STEP 2", "FROM", "RUN", "DONE", "┄"} {
+	for _, expected := range []string{"● STEP 1", "● STEP 2", "FROM", "▶", "RUN", "DONE"} {
 		if !strings.Contains(got, expected) {
 			t.Errorf("missing %q in %q", expected, got)
 		}
@@ -314,30 +314,37 @@ func TestDockerNestedSymbolsRespectASCII(t *testing.T) {
 	}
 }
 
-func TestDockerSeparatorsOnlyBetweenTopLevelSteps(t *testing.T) {
+func TestDockerDefaultTimelineUsesNodesInsteadOfHorizontalSeparators(t *testing.T) {
 	input := strings.Join([]string{
-		"#14 [build 1/2] RUN pnpm install",
-		"#14 0.1 Progress: resolved 1, reused 0, downloaded 1, added 1",
-		"#14 0.2 Done in 0.2s",
-		"#14 DONE 0.3s",
-		"#17 [build 2/2] RUN pnpm build",
-		"#17 0.1 > tsc -p tsconfig.json",
-		"#17 DONE 0.4s",
+		"#1 [build 1/2] RUN echo one",
+		"#1 0.1 child one",
+		"#1 DONE 0.2s",
+		"#2 [build 2/2] RUN echo two",
 	}, "\n") + "\n"
 	var out bytes.Buffer
-	if err := New(Options{Mode: Transform, Tool: Auto, Color: true}).Process(context.Background(), strings.NewReader(input), &out); err != nil {
+	if err := New(Options{Mode:Transform, Tool:Auto, Color:true}).Process(context.Background(), strings.NewReader(input), &out); err != nil {
 		t.Fatal(err)
 	}
 	plain := ansiPattern.ReplaceAllString(out.String(), "")
-	separator := strings.Repeat("┄", responsiveDividerWidth(Options{}))
-	if got := strings.Count(plain, separator); got != 1 {
-		t.Fatalf("separator count=%d want 1:\n%s", got, plain)
+	if strings.Contains(plain, strings.Repeat("┄", 8)) {
+		t.Fatalf("default Docker timeline must not use horizontal divider:\n%s", plain)
 	}
-	firstDone := strings.Index(plain, "STEP 1  DONE")
-	sep := strings.Index(plain, separator)
-	second := strings.Index(plain, "STEP 2")
-	if firstDone < 0 || sep < firstDone || second < sep {
-		t.Fatalf("separator must sit between top-level steps:\n%s", plain)
+	for _, want := range []string{"● STEP 1", "│", "├─", "▶", "╰─", "● STEP 2"} {
+		if !strings.Contains(plain, want) {
+			t.Fatalf("timeline symbol %q missing:\n%s", want, plain)
+		}
+	}
+}
+
+func TestDockerCustomSeparatorStillOverridesTimelineSpacing(t *testing.T) {
+	input := "#1 [build 1/2] RUN echo one\n#1 DONE 0.1s\n#2 [build 2/2] RUN echo two\n"
+	var out bytes.Buffer
+	if err := New(Options{Mode:Transform, Tool:Docker, Color:true, DockerSeparator:"===="}).Process(context.Background(), strings.NewReader(input), &out); err != nil {
+		t.Fatal(err)
+	}
+	plain := ansiPattern.ReplaceAllString(out.String(), "")
+	if strings.Count(plain, "====") != 1 {
+		t.Fatalf("explicit custom separator must remain supported:\n%s", plain)
 	}
 }
 
@@ -592,7 +599,7 @@ func TestDockerNestedDiagnosticEmbedsCanonicalInterfaceUnmodified(t *testing.T) 
 	}
 	plain := ansiPattern.ReplaceAllString(nested, "")
 	for _, want := range []string{
-		"├─ 2.3", "0.800s", "◆ tsc",
+		"├─", "2.3", "0.800s", "◆ tsc",
 		strings.Repeat("┄", responsiveDividerWidth(Options{})),
 		"✖ ERROR", "[TS2322]",
 		"41 |", "42 |", "43 |",
@@ -823,5 +830,47 @@ func TestDockerNestedLifecycleCommandUsesASTSyntaxHighlighting(t *testing.T) {
 	if !strings.Contains(raw, "\x1b[1;38;2;10;20;30mtsc\x1b[0m") ||
 		!strings.Contains(raw, "\x1b[38;2;70;80;90m-p\x1b[0m") {
 		t.Fatalf("nested command did not use AST shell highlighting:\n%q", raw)
+	}
+}
+
+
+func TestDockerChildStepBadgeInheritsParentAccentAsBackground(t *testing.T) {
+	opts := Options{
+		Color:true,
+		SemanticColors: SemanticColors{
+			Code:"38;2;187;154;247",
+			Info:"38;2;122;162;247",
+		},
+	}
+	rendered := renderDockerNestedStep(
+		2, 1, "0.503", TypeScript, PNPM,
+		"> tsc -p tsconfig.json",
+		opts,
+	)
+	if !strings.Contains(rendered, "\x1b[1;30;48;2;187;154;247m 2.1 \x1b[0m") {
+		t.Fatalf("child step does not inherit parent accent background:\n%q", rendered)
+	}
+
+	headerSteps := newDockerBuildSteps()
+	headerSteps.opts = opts
+	header, ok := headerSteps.format("#17 [build 2/9] RUN pnpm build\n")
+	if !ok {
+		t.Fatal("parent header not recognized")
+	}
+	if !strings.Contains(header, "\x1b[1;38;2;187;154;247mSTEP 1\x1b[0m") {
+		t.Fatalf("parent step accent does not match child badge source:\n%q", header)
+	}
+}
+
+func TestDockerNestedDiagnosticChildBadgeInheritsParentAccent(t *testing.T) {
+	d := &Diagnostic{Tool:TypeScript, Level:Error, Code:"TS2322", Message:"broken"}
+	opts := Options{
+		Mode:Transform,
+		Color:true,
+		SemanticColors:SemanticColors{Code:"38;2;187;154;247"},
+	}
+	got := renderDockerNestedDiagnostic(3, 2, "0.8", TypeScript, PNPM, d, opts)
+	if !strings.Contains(got, "\x1b[1;30;48;2;187;154;247m 3.2 \x1b[0m") {
+		t.Fatalf("diagnostic child badge lost parent accent inheritance:\n%q", got)
 	}
 }

@@ -1,7 +1,9 @@
 package rodlog
 
 import (
+	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -159,4 +161,73 @@ func visibleANSITextOffsets(rendered string) (string, []int) {
 	}
 	offsets = append(offsets, len(rendered))
 	return plain.String(), offsets
+}
+
+
+func stepAccentForeground(opts Options) string {
+	return semanticColor(opts.SemanticColors.Code, "35")
+}
+
+func stepAccentBackground(opts Options) string {
+	return foregroundSGRToBackground(stepAccentForeground(opts))
+}
+
+func foregroundSGRToBackground(code string) string {
+	code = strings.TrimSpace(code)
+	switch {
+	case strings.HasPrefix(code, "38;2;"):
+		return "48;2;" + strings.TrimPrefix(code, "38;2;")
+	case strings.HasPrefix(code, "38;5;"):
+		return "48;5;" + strings.TrimPrefix(code, "38;5;")
+	}
+
+	if value, err := strconv.Atoi(code); err == nil {
+		switch {
+		case value >= 30 && value <= 37:
+			return strconv.Itoa(value + 10)
+		case value >= 90 && value <= 97:
+			return strconv.Itoa(value + 10)
+		}
+	}
+	return "45"
+}
+
+func stepBadgeForeground(opts Options) string {
+	code := stepAccentForeground(opts)
+	if strings.HasPrefix(code, "38;2;") {
+		parts := strings.Split(strings.TrimPrefix(code, "38;2;"), ";")
+		if len(parts) == 3 {
+			r, rErr := strconv.Atoi(parts[0])
+			g, gErr := strconv.Atoi(parts[1])
+			b, bErr := strconv.Atoi(parts[2])
+			if rErr == nil && gErr == nil && bErr == nil {
+				// Perceptual luminance is enough here to choose a readable
+				// foreground for the tiny child-step pill.
+				luma := (299*r + 587*g + 114*b) / 1000
+				if luma >= 145 {
+					return "30"
+				}
+			}
+		}
+	}
+	return "97"
+}
+
+func renderChildStepBadge(number, child int, opts Options) string {
+	label := fmt.Sprintf(" %d.%d ", number, child)
+	if !opts.Color {
+		return strings.TrimSpace(label)
+	}
+	return wrapANSI(
+		"1;"+stepBadgeForeground(opts)+";"+stepAccentBackground(opts),
+		label,
+	)
+}
+
+func renderParentStepLabel(number int, stage string, opts Options) string {
+	label := fmt.Sprintf("STEP %d", number)
+	if stage != "" && stage != "internal" && stage != "build" && stage != "builder" {
+		label += " · " + stage
+	}
+	return wrapANSI("1;"+stepAccentForeground(opts), label)
 }

@@ -29,6 +29,12 @@ func TestShellInit(t *testing.T) {
 	}
 }
 
+func TestZshHookAvoidsReadonlyStatus(t *testing.T) {
+	if strings.Contains(zshHook, "local status=") {
+		t.Fatal("Zsh status is a readonly special parameter")
+	}
+}
+
 func TestShellRejectInvalidStatus(t *testing.T) {
 	var out, errOut bytes.Buffer
 	if runShell([]string{"analyze", "bash", "999"}, strings.NewReader(""), &out, &errOut) != 2 {

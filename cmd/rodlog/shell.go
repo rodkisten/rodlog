@@ -71,9 +71,9 @@ rodlog_shell_disable() {
 
 const zshHook = `autoload -Uz add-zsh-hook
 _rodlog_precmd() {
-    local status=$?
-    if (( status != 0 )); then
-        printf '[rodlog] zsh exit %s\n' "$status" >&2
+    local exit_code=$?
+    if (( exit_code != 0 )); then
+        printf '[rodlog] zsh exit %s\n' "$exit_code" >&2
     fi
     return 0
 }

@@ -332,7 +332,7 @@ function collectFixEdits(selected) {
   const byFile = new Map();
   const seen = new Set();
 
-  for (const { action } of selected) {
+  selected.forEach(({ action }, actionIndex) => {
     if (!projectLocalFixAction(action)) {
       throw new Error(`Fix '${action.fixName || action.description}' attempts to edit outside the project.`);
     }
@@ -353,22 +353,57 @@ function collectFixEdits(selected) {
           newText: textChange.newText,
           description: action.description,
           fixName: action.fixName,
+          actionIndex,
         });
         byFile.set(change.fileName, list);
       }
     }
-  }
+  });
 
-  for (const [fileName, edits] of byFile) {
-    edits.sort((a, b) => a.start - b.start || a.length - b.length);
-    for (let i = 1; i < edits.length; i++) {
-      const previous = edits[i - 1];
-      const current = edits[i];
-      const previousEnd = previous.start + previous.length;
-      if (current.start < previousEnd || (current.start === previous.start && current.length === 0 && previous.length === 0)) {
-        throw new Error(`Overlapping quick fixes detected in ${displayPath(fileName)}; select a fix explicitly instead.`);
+  for (const [fileName, originalEdits] of byFile) {
+    originalEdits.sort((a, b) =>
+      a.start - b.start
+      || a.length - b.length
+      || a.actionIndex - b.actionIndex
+    );
+
+    const edits = [];
+    for (const current of originalEdits) {
+      const previous = edits.at(-1);
+
+      // TypeScript may encode one CodeFixAction as multiple zero-length
+      // insertions at the same offset. They are not competing fixes. Merge
+      // them into one atomic insertion while preserving the result produced by
+      // applying the original edits from the end of the file backwards.
+      if (
+        previous
+        && previous.actionIndex === current.actionIndex
+        && previous.start === current.start
+        && previous.length === 0
+        && current.length === 0
+      ) {
+        previous.newText = current.newText + previous.newText;
+        continue;
       }
+
+      if (previous) {
+        const previousEnd = previous.start + previous.length;
+        if (
+          current.start < previousEnd
+          || (
+            current.start === previous.start
+            && current.length === 0
+            && previous.length === 0
+          )
+        ) {
+          throw new Error(
+            `Overlapping quick fixes detected in ${displayPath(fileName)}; select a fix explicitly instead.`,
+          );
+        }
+      }
+      edits.push(current);
     }
+    byFile.set(fileName, edits);
   }
 
   return byFile;

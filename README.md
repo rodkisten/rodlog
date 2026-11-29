@@ -103,5 +103,23 @@ A diagnostic may include:
 
 The same `fixes` data is preserved by `--transport=jsonl`, so a TypeScript
 diagnostic crossing Docker/BuildKit keeps its Language Service suggestions and edit
-preview. Applying fixes is intentionally a separate future command and is not enabled
-implicitly.
+preview.
+
+Applying fixes is always explicit:
+
+```bash
+# Preview only. This remains the default and never writes files.
+rodlog tsc -p tsconfig.json --fix=preview
+
+# Apply only guarded project-local fixes. Broad `any`, index-signature escapes,
+# outside-project edits, oversized edits, and overlapping edits are rejected.
+rodlog tsc -p tsconfig.json --fix=all-safe
+
+# Apply an exact TypeScript Language Service fixName or fixId.
+rodlog tsc -p tsconfig.json --fix=spelling
+```
+
+Writes are performed atomically. After applying edits, rodlog reruns the TypeScript
+intelligence adapter from a fresh compiler snapshot and renders the remaining diagnostics.
+`--transport=jsonl` is deliberately read-only and cannot be combined with an applying
+fix mode.

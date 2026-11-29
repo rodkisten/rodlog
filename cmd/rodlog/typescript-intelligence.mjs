@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 
 const emit = diagnostic => console.log(JSON.stringify(diagnostic));
 const fatal = (code, message, help = []) => {
@@ -114,6 +114,7 @@ function loadTypeScript(projectDir) {
 }
 
 const config = resolveConfig(process.argv[2]);
+const fixMode = process.argv[3] || 'preview';
 if (!config || !fs.existsSync(config)) {
   fatal(
     'RODLOGTS001',
@@ -243,31 +244,172 @@ function textChangeLocation(fileName, change) {
   };
 }
 
-function quickFixesForDiagnostic(d) {
+function codeFixActionsForDiagnostic(d) {
   if (!d.file || d.start === undefined || typeof languageService?.getCodeFixesAtPosition !== 'function') {
     return [];
   }
   try {
-    const actions = languageService.getCodeFixesAtPosition(
+    return languageService.getCodeFixesAtPosition(
       d.file.fileName,
       d.start,
       d.start + (d.length || 1),
       [d.code],
       {},
       {},
-    );
-    return actions.slice(0, 5).map(action => ({
-      description: action.description,
-      fix_name: action.fixName,
-      fix_id: action.fixId || '',
-      fix_all_description: action.fixAllDescription || '',
-      changes: action.changes.flatMap(change =>
-        change.textChanges.map(textChange => textChangeLocation(change.fileName, textChange))
-      ),
-    })).filter(fix => fix.changes.length > 0);
+    ).slice(0, 5);
   } catch {
     return [];
   }
+}
+
+function serializeCodeFixAction(action) {
+  return {
+    description: action.description,
+    fix_name: action.fixName,
+    fix_id: action.fixId || '',
+    fix_all_description: action.fixAllDescription || '',
+    changes: action.changes.flatMap(change =>
+      change.textChanges.map(textChange => textChangeLocation(change.fileName, textChange))
+    ),
+  };
+}
+
+function quickFixesForDiagnostic(d) {
+  return codeFixActionsForDiagnostic(d)
+    .map(serializeCodeFixAction)
+    .filter(fix => fix.changes.length > 0);
+}
+
+function lowConfidenceFixAction(action) {
+  const description = String(action?.description || '').toLowerCase();
+  if (
+    description.includes('add index signature')
+    || description.includes('@ts-ignore')
+    || description.includes('disable checking')
+    || description.includes('suppress')
+  ) return true;
+
+  return action.changes.some(change =>
+    change.textChanges.some(textChange => {
+      const text = String(textChange.newText || '').toLowerCase();
+      return /:\s*any\b/.test(text)
+        || /\bas\s+any\b/.test(text)
+        || /<any>/.test(text)
+        || /\[[^\]]*:\s*string\]\s*:\s*any/.test(text);
+    })
+  );
+}
+
+function projectLocalFixAction(action) {
+  return action.changes.length > 0
+    && action.changes.every(change =>
+      isProjectFile(change.fileName)
+      && change.textChanges.length > 0
+    );
+}
+
+function safeFixAction(action) {
+  if (!projectLocalFixAction(action) || lowConfidenceFixAction(action)) return false;
+  const changes = action.changes.flatMap(change => change.textChanges);
+  if (changes.length > 12) return false;
+  const changedBytes = changes.reduce(
+    (sum, change) => sum + change.span.length + Buffer.byteLength(change.newText || '', 'utf8'),
+    0,
+  );
+  return changedBytes <= 8192;
+}
+
+function selectedFixActions(candidates, mode) {
+  if (mode === 'all-safe') {
+    return candidates.filter(candidate => safeFixAction(candidate.action));
+  }
+  return candidates.filter(({ action }) =>
+    action.fixName === mode || (action.fixId && action.fixId === mode)
+  );
+}
+
+function collectFixEdits(selected) {
+  const byFile = new Map();
+  const seen = new Set();
+
+  for (const { action } of selected) {
+    if (!projectLocalFixAction(action)) {
+      throw new Error(`Fix '${action.fixName || action.description}' attempts to edit outside the project.`);
+    }
+    for (const change of action.changes) {
+      for (const textChange of change.textChanges) {
+        const key = [
+          normalizedPath(change.fileName),
+          textChange.span.start,
+          textChange.span.length,
+          textChange.newText,
+        ].join(':');
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const list = byFile.get(change.fileName) || [];
+        list.push({
+          start: textChange.span.start,
+          length: textChange.span.length,
+          newText: textChange.newText,
+          description: action.description,
+          fixName: action.fixName,
+        });
+        byFile.set(change.fileName, list);
+      }
+    }
+  }
+
+  for (const [fileName, edits] of byFile) {
+    edits.sort((a, b) => a.start - b.start || a.length - b.length);
+    for (let i = 1; i < edits.length; i++) {
+      const previous = edits[i - 1];
+      const current = edits[i];
+      const previousEnd = previous.start + previous.length;
+      if (current.start < previousEnd || (current.start === previous.start && current.length === 0 && previous.length === 0)) {
+        throw new Error(`Overlapping quick fixes detected in ${displayPath(fileName)}; select a fix explicitly instead.`);
+      }
+    }
+  }
+
+  return byFile;
+}
+
+function atomicWriteFile(fileName, text) {
+  const stat = fs.statSync(fileName);
+  const temporary = path.join(
+    path.dirname(fileName),
+    `.${path.basename(fileName)}.rodlog-${process.pid}.tmp`,
+  );
+  fs.writeFileSync(temporary, text, { mode: stat.mode });
+  try {
+    fs.renameSync(temporary, fileName);
+  } catch (error) {
+    try { fs.unlinkSync(temporary); } catch {}
+    throw error;
+  }
+}
+
+function applyFixEdits(byFile) {
+  let editCount = 0;
+  for (const [fileName, edits] of byFile) {
+    let text = fs.readFileSync(fileName, 'utf8');
+    for (const edit of [...edits].sort((a, b) => b.start - a.start || b.length - a.length)) {
+      text = text.slice(0, edit.start) + edit.newText + text.slice(edit.start + edit.length);
+      editCount++;
+    }
+    atomicWriteFile(fileName, text);
+  }
+  return { editCount, fileCount: byFile.size };
+}
+
+function rerunAfterFix() {
+  const child = spawnSync(
+    process.execPath,
+    [process.argv[1], config, 'preview'],
+    { stdio: 'inherit', env: process.env },
+  );
+  if (child.error) throw child.error;
+  process.exit(child.status ?? 1);
 }
 
 function enclosingCall(node, pos) {
@@ -486,6 +628,8 @@ function addSymbol(result, symbol, node, label) {
 }
 
 const diagnostics = [...parsed.errors, ...ts.getPreEmitDiagnostics(program)];
+const renderedDiagnostics = [];
+const fixCandidates = [];
 for (const d of diagnostics) {
   const result = diagnostic(d);
   if (d.file && d.start !== undefined) {
@@ -581,9 +725,72 @@ for (const d of diagnostics) {
       }
     }
   }
-  const fixes = quickFixesForDiagnostic(d);
+  const actions = codeFixActionsForDiagnostic(d);
+  const fixes = actions.map(serializeCodeFixAction).filter(fix => fix.changes.length > 0);
   if (fixes.length) result.fixes = fixes;
-  emit(result);
+  for (const action of actions) {
+    if (action.changes?.some(change => change.textChanges?.length)) {
+      fixCandidates.push({ diagnostic: d, action });
+    }
+  }
+  renderedDiagnostics.push(result);
 }
 
+if (fixMode !== 'preview') {
+  try {
+    const selected = selectedFixActions(fixCandidates, fixMode);
+    if (!selected.length) {
+      const available = [...new Set(fixCandidates.flatMap(({ action }) =>
+        [action.fixName, action.fixId].filter(Boolean)
+      ))].sort();
+      emit({
+        tool: 'typescript',
+        level: 'error',
+        code: 'RODLOGTSFIX001',
+        message: fixMode === 'all-safe'
+          ? 'No safe TypeScript quick fixes are available.'
+          : `No TypeScript quick fix matched '${fixMode}'.`,
+        help: available.length
+          ? [`Available fix selectors: ${available.slice(0, 20).join(', ')}`]
+          : ['Run rodlog tsc normally to preview available quick fixes.'],
+      });
+      process.exit(2);
+    }
+
+    if (fixMode === 'all-safe') {
+      const rejected = fixCandidates.length - selected.length;
+      if (rejected > 0) {
+        emit({
+          tool: 'typescript',
+          level: 'info',
+          code: 'RODLOGTSSAFE',
+          message: `Skipped ${rejected} low-confidence or non-project quick fix${rejected === 1 ? '' : 'es'}.`,
+        });
+      }
+    }
+
+    const edits = collectFixEdits(selected);
+    const applied = applyFixEdits(edits);
+    const descriptions = [...new Set(selected.map(({ action }) => action.description))];
+    emit({
+      tool: 'typescript',
+      level: 'success',
+      code: 'RODLOGTSFIX',
+      message: `Applied ${selected.length} TypeScript quick fix${selected.length === 1 ? '' : 'es'} with ${applied.editCount} edit${applied.editCount === 1 ? '' : 's'} across ${applied.fileCount} file${applied.fileCount === 1 ? '' : 's'}.`,
+      notes: descriptions.slice(0, 8),
+    });
+    rerunAfterFix();
+  } catch (error) {
+    emit({
+      tool: 'typescript',
+      level: 'error',
+      code: 'RODLOGTSFIX002',
+      message: error instanceof Error ? error.message : String(error),
+      help: ['No additional fixes were applied after this safety check failed.'],
+    });
+    process.exit(2);
+  }
+}
+
+for (const result of renderedDiagnostics) emit(result);
 process.exitCode = diagnostics.some(d => d.category === ts.DiagnosticCategory.Error) ? 1 : 0;

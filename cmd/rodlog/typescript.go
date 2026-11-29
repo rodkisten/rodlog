@@ -14,6 +14,7 @@ var typescriptAdapter []byte
 func runTypeScript(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
  project := ""
  transport := "terminal"
+ fixMode := "preview"
  flags := []string{}
 
  for i:=0;i<len(args);i++ {
@@ -29,10 +30,18 @@ func runTypeScript(args []string, stdin io.Reader, stdout, stderr io.Writer) int
    i++; transport=args[i]
   case strings.HasPrefix(arg,"--transport="):
    transport=strings.TrimPrefix(arg,"--transport=")
+  case arg=="--fix":
+   if i+1>=len(args) { fmt.Fprintln(stderr,"missing fix selector"); return 2 }
+   i++; fixMode=args[i]
+  case strings.HasPrefix(arg,"--fix="):
+   fixMode=strings.TrimPrefix(arg,"--fix=")
   case arg=="--help" || arg=="-h":
-   fmt.Fprintln(stdout,"Usage: rodlog tsc [-p tsconfig.json] [--transport terminal|jsonl] [rodlog flags]")
+   fmt.Fprintln(stdout,"Usage: rodlog tsc [-p tsconfig.json] [--transport terminal|jsonl] [--fix preview|all-safe|<fixName|fixId>] [rodlog flags]")
    fmt.Fprintln(stdout,"  terminal  render rich TypeScript diagnostics (default)")
    fmt.Fprintln(stdout,"  jsonl     emit raw enriched Diagnostic JSON, suitable for Docker/BuildKit transport")
+   fmt.Fprintln(stdout,"  --fix=preview    show Language Service fixes without writing files (default)")
+   fmt.Fprintln(stdout,"  --fix=all-safe   apply only guarded project-local, non-overlapping fixes")
+   fmt.Fprintln(stdout,"  --fix=<selector> apply fixes matching an exact TypeScript fixName or fixId")
    return 0
   default:
    flags=append(flags,arg)
@@ -41,6 +50,11 @@ func runTypeScript(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 
  if transport!="terminal" && transport!="jsonl" {
   fmt.Fprintln(stderr,"invalid TypeScript transport:",transport)
+  return 2
+ }
+ if fixMode=="" { fixMode="preview" }
+ if transport=="jsonl" && fixMode!="preview" {
+  fmt.Fprintln(stderr,"--transport=jsonl is read-only; apply fixes with terminal transport")
   return 2
  }
 
@@ -69,7 +83,6 @@ func runTypeScript(args []string, stdin io.Reader, stdout, stderr io.Writer) int
  if color!="" {
   command=append(command,color,"--output=terminal")
  }
- command=append(command,"--","node",f.Name())
- if project!="" { command=append(command,project) }
+ command=append(command,"--","node",f.Name(),project,fixMode)
  return run(command,stdin,stdout,stderr)
 }

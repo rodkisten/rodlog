@@ -84,6 +84,47 @@ jobs:
           grep -q 'toUpperCase\|toFixed\|Implement interface' "$RUNNER_TEMP/typescript-intelligence.log"
 
           printf '\nValidated %s rendered TypeScript diagnostic references from the huge fixture.\n' "$diagnostics"
+      - name: "TypeScript intelligence: apply selected and safe quick fixes"
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture="$GITHUB_WORKSPACE/testdata/typescript-intelligence"
+          compiler="$fixture/node_modules/@typescript/typescript6"
+          tmp="$(mktemp -d)"
+          mkdir -p "$tmp/src"
+
+          cp "$fixture/tsconfig.json" "$tmp/tsconfig.json"
+          cp "$fixture/src/errors-fixes.ts" "$tmp/src/errors-fixes.ts"
+
+          # Explicit selector: both spelling fixes share TypeScript's "spelling" fixName.
+          set +e
+          RODLOG_TYPESCRIPT="$compiler" "$RUNNER_TEMP/rodlog" tsc             --project "$tmp/tsconfig.json"             --fix=spelling             --color=never             > "$RUNNER_TEMP/typescript-fix-selected.log" 2>&1
+          selected_status=$?
+          set -e
+
+          cat "$RUNNER_TEMP/typescript-fix-selected.log"
+          test "$selected_status" -eq 1
+          grep -q 'RODLOGTSFIX' "$RUNNER_TEMP/typescript-fix-selected.log"
+          grep -q 'toUpperCase' "$tmp/src/errors-fixes.ts"
+          grep -q 'toFixed' "$tmp/src/errors-fixes.ts"
+          ! grep -q 'toUppercase\|toFixedd' "$tmp/src/errors-fixes.ts"
+
+          # all-safe must never introduce broad any/index-signature escapes.
+          safe="$(mktemp -d)"
+          mkdir -p "$safe/src"
+          cp "$fixture/tsconfig.json" "$safe/tsconfig.json"
+          cp "$fixture/src/errors-fixes.ts" "$safe/src/errors-fixes.ts"
+
+          set +e
+          RODLOG_TYPESCRIPT="$compiler" "$RUNNER_TEMP/rodlog" tsc             --project "$safe/tsconfig.json"             --fix=all-safe             --color=never             > "$RUNNER_TEMP/typescript-fix-safe.log" 2>&1
+          safe_status=$?
+          set -e
+
+          cat "$RUNNER_TEMP/typescript-fix-safe.log"
+          test "$safe_status" -eq 0 -o "$safe_status" -eq 1
+          grep -q 'RODLOGTSFIX' "$RUNNER_TEMP/typescript-fix-safe.log"
+          ! grep -Eq ': any|\[x: string\]: any|\[key: string\]: any' "$safe/src/errors-fixes.ts"
+
       - name: "TypeScript intelligence: huge JSON transport through Docker"
         shell: bash
         run: |

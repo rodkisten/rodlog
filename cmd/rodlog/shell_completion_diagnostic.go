@@ -9,7 +9,7 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-var invalidOption = regexp.MustCompile("(?im)(?:unknown|unrecognized|invalid|illegal) (?:option|flag)[^\\n]*")
+var invalidOption = regexp.MustCompile("(?im)(?:unknown|unrecognized|invalid|illegal|bad) (?:option|flag)[^\\n]*")
 
 // completionCorrection only inspects simple inline commands after a reported option error.
 // It never evaluates shell expansions or executes completion definitions.
@@ -17,13 +17,7 @@ func completionCorrection(args []string, stderr string) string {
 	if !invalidOption.MatchString(stderr) {
 		return ""
 	}
-	var source string
-	for i, arg := range args {
-		if arg == "-c" && i+1 < len(args) {
-			source = args[i+1]
-			break
-		}
-	}
+	source := shellCommandArgument(args)
 	if source == "" || len(source) > 16384 {
 		return ""
 	}
@@ -57,7 +51,7 @@ func completionCorrection(args []string, stderr string) string {
 			continue
 		}
 		if corrected := nearestCommand(flag, candidates); corrected != "" {
-			return "Did you mean " + corrected + "? (Zsh completion registry; verify subcommand support)"
+			return "Did you mean " + corrected + "? (completion cache; verify support)"
 		}
 	}
 	return ""

@@ -41,7 +41,7 @@ func Analyze(shell, stderr string, exitCode int) Diagnostic {
 	case strings.Contains(msg, "command not found"), strings.Contains(msg, ": not found"):
 		d.Code = "SH_COMMAND_NOT_FOUND"
 		d.Suggestion = "Check the command spelling, PATH, and whether the dependency is installed."
-	case strings.Contains(msg, "unknown option"), strings.Contains(msg, "unrecognized option"), strings.Contains(msg, "invalid option"), strings.Contains(msg, "illegal option"), strings.Contains(msg, "unknown flag"):
+	case strings.Contains(msg, "unknown option"), strings.Contains(msg, "unrecognized option"), strings.Contains(msg, "invalid option"), strings.Contains(msg, "illegal option"), strings.Contains(msg, "unknown flag"), strings.Contains(msg, "bad option"):
 		d.Code = "SH_UNKNOWN_OPTION"
 		d.Suggestion = "Check the options supported by this command."
 	case strings.Contains(msg, "permission denied"):
@@ -56,9 +56,19 @@ func Analyze(shell, stderr string, exitCode int) Diagnostic {
 	case strings.Contains(msg, "syntax error"), strings.Contains(msg, "parse error"):
 		d.Code = "SH_SYNTAX"
 		d.Suggestion = "Run the selected shell with -n and inspect nearby quotes, delimiters and keywords."
+	case strings.Contains(msg, "division by 0"), strings.Contains(msg, "division by zero"):
+		d.Code = "SH_DIVISION_BY_ZERO"
+		d.Suggestion = "Check that the divisor is nonzero before arithmetic expansion."
+	case strings.Contains(msg, "bad file descriptor"):
+		d.Code = "SH_BAD_FILE_DESCRIPTOR"
+		d.Suggestion = "Check that the descriptor is open and the redirection is valid."
 	case exitCode == 137:
 		d.Code = "SH_SIGKILL_POSSIBLE"
 		d.Suggestion = "Check for SIGKILL, memory limits, OOM events or an explicit termination."
+	case msg == "" && exitCode != 0:
+		d.Code = "SH_SILENT_FAILURE"
+		d.Message = "Command returned a nonzero status without stderr."
+		d.Suggestion = "Inspect the exit status and pipeline stages."
 	}
 	return d
 }

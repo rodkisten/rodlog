@@ -286,7 +286,17 @@ func (sp *streamProcessor) flushAll() error {
 	if err := sp.flushNPM(); err != nil {
 		return err
 	}
-	return sp.flushDiagnostic()
+	if err := sp.flushDiagnostic(); err != nil {
+		return err
+	}
+	if sp.buildSteps != nil {
+		if pending := sp.buildSteps.flushPending(); pending != "" {
+			if _, err := io.WriteString(sp.dst, pending); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func (sp *streamProcessor) flushNPM() error {

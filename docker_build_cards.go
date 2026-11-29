@@ -84,6 +84,28 @@ func newDockerBuildSteps() *dockerBuildSteps {
 	}
 }
 
+func (s *dockerBuildSteps) flushPending() string {
+	if s == nil || len(s.pnpmSessions) == 0 {
+		return ""
+	}
+
+	var out strings.Builder
+	// Preserve the visible Docker step order even when BuildKit interleaves IDs.
+	for number := 1; number <= s.next; number++ {
+		for key, stepNumber := range s.numbers {
+			if stepNumber != number {
+				continue
+			}
+			if session := s.pnpmSessions[key]; session != nil {
+				out.WriteString(session.flushPending(s.opts))
+				delete(s.pnpmSessions, key)
+			}
+			break
+		}
+	}
+	return out.String()
+}
+
 func (s *dockerBuildSteps) format(text string) (string, bool) {
 	// BuildKit reuses step IDs across independent builds.
 	if strings.HasPrefix(text, "#0 building with ") {

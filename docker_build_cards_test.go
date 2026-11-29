@@ -136,6 +136,7 @@ func TestDockerCustomColors(t *testing.T) {
 		Done:            "38;2;1;2;3",
 		Separator:       "38;2;4;5;6",
 	})
+	steps.opts.DockerDividerColor = "38;2;4;5;6"
 	header, ok := steps.format("#8 [build 1/2] RUN echo hello\n")
 	if !ok || !strings.Contains(ansiPattern.ReplaceAllString(header, ""), "STEP 1") {
 		t.Fatalf("timeline header missing: %q", header)

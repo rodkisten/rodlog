@@ -14,6 +14,8 @@ func diagnosticCount(n int, noun string) string {
   switch noun {
   case "quick fix":
    noun = "quick fixes"
+  case "dependency":
+   noun = "dependencies"
   default:
    noun += "s"
   }

@@ -11,6 +11,9 @@ import (
 
 // runShell exposes opt-in diagnostics without changing the default log pipeline.
 func runShell(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "completion-index" {
+		return runCompletionIndex(args[1:], stdout, stderr)
+	}
 	if len(args) >= 3 && args[0] == "run" {
 		return runShellCommand(args[1], args[2:], stdin, stdout, stderr)
 	}

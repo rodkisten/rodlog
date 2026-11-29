@@ -1,0 +1,42 @@
+package completion
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const fixture = "#compdef git\n_arguments '--help[help]' '--verbose[verbose]'\n"
+
+func TestParse(t *testing.T) {
+	entry, err := Parse(strings.NewReader(fixture))
+	if err != nil || len(entry.Commands) != 1 || len(entry.Flags) != 2 || entry.Flags[0] != "--help" {
+		t.Fatalf("entry=%+v err=%v", entry, err)
+	}
+}
+
+func TestBuildPrecedence(t *testing.T) {
+	a, b := t.TempDir(), t.TempDir()
+	for _, item := range []struct{ dir, content string }{{a, fixture}, {b, "#compdef git\n--other\n"}} {
+		if err := os.WriteFile(filepath.Join(item.dir, "_git"), []byte(item.content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	index, err := Build(context.Background(), []string{a, b}, DefaultConfig())
+	if err != nil || len(index["git"]) != 2 {
+		t.Fatalf("index=%v err=%v", index, err)
+	}
+}
+
+func BenchmarkParse(b *testing.B) {
+	source := fixture + strings.Repeat("_arguments '--verbose[verbose]'\n", 200)
+	b.ReportAllocs()
+	b.SetBytes(int64(len(source)))
+	for i := 0; i < b.N; i++ {
+		if _, err := Parse(strings.NewReader(source)); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

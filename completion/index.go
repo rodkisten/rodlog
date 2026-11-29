@@ -1,0 +1,148 @@
+// Package completion indexes declarative Zsh completion hints without executing shell code.
+package completion
+
+import (
+	"bufio"
+	"context"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"sort"
+	"strings"
+	"sync"
+)
+
+type Config struct {
+	Workers      int
+	MaxFiles     int
+	MaxFileBytes int64
+}
+
+func DefaultConfig() Config {
+	return Config{Workers: min(runtime.GOMAXPROCS(0), 4), MaxFiles: 4096, MaxFileBytes: 256 * 1024}
+}
+
+type Entry struct {
+	Commands []string `json:"commands"`
+	Flags    []string `json:"flags"`
+}
+
+type Index map[string][]string
+
+var flagPattern = regexp.MustCompile(`--[a-zA-Z][a-zA-Z0-9-]*`)
+
+// Parse extracts conservative hints, not the full semantics of executable Zsh code.
+func Parse(r io.Reader) (Entry, error) {
+	var e Entry
+	flags := map[string]bool{}
+	s := bufio.NewScanner(r)
+	s.Buffer(make([]byte, 4096), 256*1024)
+	for s.Scan() {
+		line := strings.TrimSpace(s.Text())
+		if strings.HasPrefix(line, "#compdef ") {
+			for _, name := range strings.Fields(strings.TrimPrefix(line, "#compdef ")) {
+				if strings.HasPrefix(name, "-") || strings.ContainsAny(name, "=$") {
+					break
+				}
+				e.Commands = append(e.Commands, name)
+			}
+		}
+		if strings.HasPrefix(line, "#") {
+			continue
+		}
+		for _, flag := range flagPattern.FindAllString(line, -1) {
+			flags[flag] = true
+		}
+	}
+	for flag := range flags {
+		e.Flags = append(e.Flags, flag)
+	}
+	sort.Strings(e.Flags)
+	return e, s.Err()
+}
+
+// Build scans bounded regular files in fpath order, with a fixed worker pool.
+// Earlier definitions win, matching Zsh's search precedence.
+func Build(ctx context.Context, paths []string, cfg Config) (Index, error) {
+	cfg.Workers = max(1, min(cfg.Workers, 32))
+	cfg.MaxFiles = max(1, min(cfg.MaxFiles, 32768))
+	cfg.MaxFileBytes = max(1, min(cfg.MaxFileBytes, 1024*1024))
+	var files []string
+	seen := map[string]bool{}
+	for _, dir := range paths {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if dir == "" || len(files) >= cfg.MaxFiles {
+			continue
+		}
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+		for _, entry := range entries {
+			name := entry.Name()
+			if len(files) >= cfg.MaxFiles {
+				break
+			}
+			if !strings.HasPrefix(name, "_") || seen[name] {
+				continue
+			}
+			path := filepath.Join(dir, name)
+			info, err := os.Stat(path)
+			if err != nil || !info.Mode().IsRegular() || info.Size() > cfg.MaxFileBytes {
+				continue
+			}
+			seen[name] = true
+			files = append(files, path)
+		}
+	}
+	results := make([]Entry, len(files))
+	jobs := make(chan int)
+	var wg sync.WaitGroup
+	for range cfg.Workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range jobs {
+				if ctx.Err() != nil {
+					continue
+				}
+				f, err := os.Open(files[i])
+				if err != nil {
+					continue
+				}
+				entry, err := Parse(io.LimitReader(f, cfg.MaxFileBytes))
+				f.Close()
+				if err == nil {
+					results[i] = entry
+				}
+			}
+		}()
+	}
+	for i := range files {
+		select {
+		case jobs <- i:
+		case <-ctx.Done():
+			close(jobs)
+			wg.Wait()
+			return nil, ctx.Err()
+		}
+	}
+	close(jobs)
+	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	index := Index{}
+	for _, entry := range results {
+		for _, command := range entry.Commands {
+			if _, exists := index[command]; !exists {
+				index[command] = entry.Flags
+			}
+		}
+	}
+	return index, nil
+}

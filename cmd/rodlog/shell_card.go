@@ -14,7 +14,7 @@ import (
 )
 
 // renderShellDiagnostic uses a writer-specific renderer to respect redirected output.
-func renderShellDiagnostic(d diagnostics.Diagnostic, w io.Writer) string {
+func renderShellDiagnostic(d diagnostics.Diagnostic, w io.Writer, source ...string) string {
 	r := lipgloss.NewRenderer(w)
 	accent := r.NewStyle().Foreground(lipgloss.Color("#F07178")).Bold(true)
 	muted := r.NewStyle().Foreground(lipgloss.Color("#858B98"))
@@ -48,10 +48,13 @@ func renderShellDiagnostic(d diagnostics.Diagnostic, w io.Writer) string {
 			lines = append(lines, help.Render("→ Did you mean: "+candidate+"?"))
 		}
 	}
+	if len(source) > 0 && source[0] != "" {
+		lines = append(lines, muted.Render("SOURCE"), clean(source[0]))
+	}
 	if d.Suggestion != "" {
 		lines = append(lines, help.Render("→ "+clean(d.Suggestion)))
 	}
-	return r.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("#454A59")).Padding(0, 1).Width(44).Render(strings.Join(lines, "\n"))
+	return r.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("#454A59")).Padding(0, 1).Width(shellCardWidth()).Render(strings.Join(lines, "\n"))
 }
 
 // missingCommand accepts the common Bash, Zsh and POSIX error layouts.

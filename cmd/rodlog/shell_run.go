@@ -80,6 +80,6 @@ func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stder
 	if suggestion := completionCorrection(args, string(tail.data)); suggestion != "" {
 		d.Suggestion = suggestion
 	}
-	fmt.Fprintln(stderr, renderShellDiagnostic(d, stderr))
+	fmt.Fprintln(stderr, renderShellDiagnostic(d, stderr, inlineShellSource(args)))
 	return status
 }

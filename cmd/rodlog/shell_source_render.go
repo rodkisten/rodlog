@@ -6,6 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/mattn/go-runewidth"
 	"github.com/rodkisten/rodlog"
 	"github.com/rodkisten/rodlog/diagnostics"
 )
@@ -28,6 +29,7 @@ func renderShellSource(d diagnostics.Diagnostic, source string) string {
 	if line < 1 || line > len(lines) {
 		return strings.Join(shellSourceFrame(source, d.Line), "\n")
 	}
+	// Keep source and marker together by windowing long lines before rendering.
 	frame := &rodlog.Diagnostic{File: "inline.sh", Line: line, SourceLines: lines}
 	token := shellErrorToken(d, lines[line-1])
 	if token != "" && strings.Count(lines[line-1], token) == 1 {
@@ -35,6 +37,43 @@ func renderShellSource(d diagnostics.Diagnostic, source string) string {
 		column := utf8.RuneCountInString(lines[line-1][:index]) + 1
 		frame.Column = column
 		frame.Spans = []rodlog.DiagnosticSpan{{Line: line, Column: column, EndColumn: column + utf8.RuneCountInString(token), Primary: true}}
+	}
+	budget := max(8, shellCardWidth()-16)
+	for i, text := range lines {
+		if runewidth.StringWidth(text) <= budget && !strings.ContainsRune(text, '\t') {
+			continue
+		}
+		if strings.ContainsRune(text, '\t') {
+			if i == line-1 {
+				frame.Column = 0
+				frame.Spans = nil
+			}
+			text = strings.ReplaceAll(text, "\t", "    ")
+		}
+		start := 0
+		runes := []rune(text)
+		if i == line-1 && frame.Column > 0 {
+			start = max(0, frame.Column-1-budget/3)
+		}
+		prefix := ""
+		if start > 0 {
+			prefix = "…"
+		}
+		window := prefix + runewidth.Truncate(string(runes[start:]), budget-runewidth.StringWidth(prefix), "…")
+		lines[i] = window
+		if i == line-1 && frame.Column > 0 {
+			shift := start - utf8.RuneCountInString(prefix)
+			frame.Column -= shift
+			for j := range frame.Spans {
+				frame.Spans[j].Column -= shift
+				frame.Spans[j].EndColumn -= shift
+				if frame.Spans[j].EndColumn > utf8.RuneCountInString(window)+1 {
+					frame.Spans = nil
+					frame.Column = 0
+					break
+				}
+			}
+		}
 	}
 	return strings.TrimRight(rodlog.RenderDiagnosticSource(frame, rodlog.SyntaxTheme{Style: "material", Lexer: "bash", Profile: "auto"}), "\n")
 }

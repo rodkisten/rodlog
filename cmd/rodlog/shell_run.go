@@ -77,9 +77,20 @@ func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stder
 			break
 		}
 	}
-	if suggestion := completionCorrection(args, string(tail.data)); suggestion != "" {
-		d.Suggestion = suggestion
+	found := collectShellDiagnostics(shell, lines, status)
+	if len(found) == 0 {
+		found = append(found, d)
 	}
-	fmt.Fprintln(stderr, renderShellDiagnostic(d, stderr, inlineShellSource(args)))
+	if len(found) > 1 {
+		fmt.Fprintf(stderr, "\n%d distinct errors detected (process exit %d)\n", len(found), status)
+	}
+	for _, item := range found {
+		if item.Code == "SH_UNKNOWN_OPTION" {
+			if suggestion := completionCorrection(args, item.Message); suggestion != "" {
+				item.Suggestion = suggestion
+			}
+		}
+		fmt.Fprintln(stderr, renderShellDiagnostic(item, stderr, inlineShellSource(args)))
+	}
 	return status
 }

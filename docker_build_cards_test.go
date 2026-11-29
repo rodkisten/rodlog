@@ -741,3 +741,78 @@ func TestDockerPNPMStateFlushesBeforeStepError(t *testing.T) {
 		t.Fatalf("pnpm state must flush before Docker error footer:\n%s", plain)
 	}
 }
+
+
+func TestDockerRunCommandUsesASTSemanticSyntaxHighlighting(t *testing.T) {
+	input := strings.Join([]string{
+		"#17 [build 1/1] RUN pnpm --filter @rodsandbox/runtime-agent build && pnpm --filter @rodsandbox/runtime-agent deploy --prod /bundle",
+		"#17 DONE 1.2s",
+	}, "\n") + "\n"
+
+	opts := Options{
+		Mode: Transform,
+		Tool: Auto,
+		Color: true,
+		SemanticColors: SemanticColors{
+			Info: "38;2;10;20;30",
+			Success: "38;2;40;50;60",
+			Code: "38;2;70;80;90",
+		},
+	}
+	var out bytes.Buffer
+	if err := New(opts).Process(context.Background(), strings.NewReader(input), &out); err != nil {
+		t.Fatal(err)
+	}
+
+	raw := out.String()
+	plain := ansiPattern.ReplaceAllString(raw, "")
+	for _, want := range []string{
+		" RUN ", "pnpm --filter @rodsandbox/runtime-agent build &&",
+		"pnpm --filter @rodsandbox/runtime-agent deploy --prod /bundle",
+	} {
+		if !strings.Contains(plain, want) {
+			t.Fatalf("AST command rendering lost %q:\n%s", want, plain)
+		}
+	}
+	for _, want := range []string{
+		"\x1b[1;38;2;10;20;30mpnpm\x1b[0m",
+		"\x1b[1;38;2;40;50;60mbuild\x1b[0m",
+		"\x1b[38;2;70;80;90m--filter\x1b[0m",
+		"\x1b[1;38;2;70;80;90m&&\x1b[0m",
+		"\x1b[1;38;2;40;50;60mdeploy\x1b[0m",
+	} {
+		if !strings.Contains(raw, want) {
+			t.Fatalf("AST shell semantic color missing %q:\n%q", want, raw)
+		}
+	}
+	if !strings.Contains(raw, "\x1b[1;7;38;2;10;20;30m RUN \x1b[0m") {
+		t.Fatalf("RUN badge is not visually distinct:\n%q", raw)
+	}
+}
+
+func TestDockerNestedLifecycleCommandUsesASTSyntaxHighlighting(t *testing.T) {
+	input := strings.Join([]string{
+		"#17 [build 1/1] RUN pnpm build",
+		"#17 0.1 > tsc -p tsconfig.json",
+		"#17 DONE 0.2s",
+	}, "\n") + "\n"
+
+	opts := Options{
+		Mode: Transform,
+		Tool: Auto,
+		Color: true,
+		SemanticColors: SemanticColors{
+			Info: "38;2;10;20;30",
+			Code: "38;2;70;80;90",
+		},
+	}
+	var out bytes.Buffer
+	if err := New(opts).Process(context.Background(), strings.NewReader(input), &out); err != nil {
+		t.Fatal(err)
+	}
+	raw := out.String()
+	if !strings.Contains(raw, "\x1b[1;38;2;10;20;30mtsc\x1b[0m") ||
+		!strings.Contains(raw, "\x1b[38;2;70;80;90m-p\x1b[0m") {
+		t.Fatalf("nested command did not use AST shell highlighting:\n%q", raw)
+	}
+}

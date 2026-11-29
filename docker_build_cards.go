@@ -237,17 +237,7 @@ func (s *dockerBuildSteps) tryFormatHeader(text string) (string, bool) {
 	}
 	out.WriteByte('\n')
 
-	for i, line := range wrapDockerPlain(command, 54) {
-		prefix := "  "
-		if i > 0 { prefix = "    " }
-		colored := line
-		if highlighted, err := SyntaxHighlight(line, "dockerfile"); err == nil {
-			colored = strings.TrimRight(highlighted, "\r\n")
-		}
-		out.WriteString(prefix)
-		out.WriteString(colored)
-		out.WriteByte('\n')
-	}
+	out.WriteString(renderDockerInstruction(command, s.opts))
 	return out.String(), true
 }
 
@@ -399,6 +389,59 @@ func toolName(tool Tool) string {
 	}
 }
 
+func renderDockerInstruction(command string, opts Options) string {
+	command = strings.TrimSpace(ansiPattern.ReplaceAllString(command, ""))
+	if command == "" {
+		return ""
+	}
+
+	if len(command) >= 3 && strings.EqualFold(command[:3], "RUN") &&
+		(len(command) == 3 || command[3] == ' ' || command[3] == '\t') {
+		source := strings.TrimSpace(command[3:])
+		highlighted := highlightShellCommandAST(source, opts)
+		wrapped := ansi.Wrap(highlighted, 48, "/:@-")
+		lines := strings.Split(wrapped, "\n")
+
+		info := semanticColor(opts.SemanticColors.Info, "36")
+		label := " RUN "
+		if opts.ASCIISymbols {
+			label = "[RUN]"
+		}
+		badge := wrapANSI("1;7;"+info, label)
+		continuation := strings.Repeat(" ", 2+len([]rune(label))+1)
+
+		var out strings.Builder
+		for i, line := range lines {
+			if i == 0 {
+				out.WriteString("  ")
+				out.WriteString(badge)
+				out.WriteByte(' ')
+			} else {
+				out.WriteString(continuation)
+			}
+			out.WriteString(line)
+			out.WriteByte('\n')
+		}
+		return out.String()
+	}
+
+	var out strings.Builder
+	for i, line := range wrapDockerPlain(command, 54) {
+		prefix := "  "
+		if i > 0 {
+			prefix = "    "
+		}
+		colored := line
+		if highlighted, err := SyntaxHighlightWithTheme(line, "dockerfile", opts.SyntaxTheme); err == nil {
+			colored = strings.TrimRight(highlighted, "\r\n")
+		}
+		out.WriteString(prefix)
+		out.WriteString(colored)
+		out.WriteByte('\n')
+	}
+	return out.String()
+}
+
 func wrapDockerPlain(text string, width int) []string {
 	text = strings.TrimSpace(ansiPattern.ReplaceAllString(text, ""))
 	if text == "" {
@@ -497,6 +540,15 @@ func detectNestedDockerTool(body string) Tool {
 }
 
 func renderDockerNestedBody(tool Tool, body string, opts Options) string {
+	clean := strings.TrimSpace(ansiPattern.ReplaceAllString(body, ""))
+	if strings.HasPrefix(clean, "> ") {
+		command := strings.TrimSpace(strings.TrimPrefix(clean, "> "))
+		prompt := "›"
+		if opts.ASCIISymbols {
+			prompt = ">"
+		}
+		return wrapANSI("2", prompt) + " " + highlightShellCommandAST(command, opts)
+	}
 	if tool == Generic {
 		return strings.TrimRight(highlightLine(body), "\r\n")
 	}

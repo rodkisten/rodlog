@@ -26,3 +26,23 @@ func TestAnalyzeShellRejectsUnsupportedSyntax(t *testing.T) {
 		t.Fatal("invalid Bash must produce syntax error")
 	}
 }
+
+
+func TestHighlightShellCommandASTPreservesQuotedOperators(t *testing.T) {
+	opts := Options{
+		Color: true,
+		SemanticColors: SemanticColors{
+			Info: "36",
+			Success: "32",
+			Code: "35",
+		},
+	}
+	got := highlightShellCommandAST(`pnpm run build && echo "a && b"`, opts)
+	plain := ansiPattern.ReplaceAllString(got, "")
+	if plain != `pnpm run build && echo "a && b"` {
+		t.Fatalf("shell highlighter changed command bytes: %q", plain)
+	}
+	if strings.Count(got, "\x1b[1;35m&&\x1b[0m") != 1 {
+		t.Fatalf("quoted operator must not be highlighted as shell syntax: %q", got)
+	}
+}

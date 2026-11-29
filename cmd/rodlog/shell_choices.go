@@ -32,6 +32,9 @@ func subcommandChoices(args []string, message string) []CommandChoice {
 		return nil
 	}
 	tool := filepath.Base(call.Args[0].Lit())
+	if choices := cachedHelpChoices(tool); len(choices) > 0 {
+		return choices[:min(6, len(choices))]
+	}
 	if choices := documentedChoices(tool); len(choices) > 0 {
 		return choices
 	}

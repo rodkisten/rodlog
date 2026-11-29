@@ -11,6 +11,12 @@ import (
 
 // runShell exposes opt-in diagnostics without changing the default log pipeline.
 func runShell(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	if len(args) == 2 && args[0] == "choices" {
+		return runCachedChoices(args[1], stdout, stderr)
+	}
+	if len(args) == 2 && args[0] == "help-cache" {
+		return runHelpCache(args[1], stdin, stdout, stderr)
+	}
 	if len(args) == 2 && args[0] == "help-choices" {
 		return runHelpChoices(args[1], stdin, stdout, stderr)
 	}

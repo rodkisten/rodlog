@@ -41,6 +41,17 @@ func TestBuildAutoloadFallback(t *testing.T) {
 	}
 }
 
+func TestBuildCommandWithoutFlags(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "_git"), []byte("#compdef git\n_git_dispatch\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	index, err := Build(context.Background(), []string{dir}, DefaultConfig())
+	if err != nil || index["git"] == nil {
+		t.Fatalf("missing command: index=%v err=%v", index, err)
+	}
+}
+
 func BenchmarkParse(b *testing.B) {
 	source := fixture + strings.Repeat("_arguments '--verbose[verbose]'\n", 200)
 	b.ReportAllocs()

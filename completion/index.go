@@ -3,6 +3,7 @@ package completion
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"io"
 	"os"
@@ -58,16 +59,16 @@ func Parse(r io.Reader) (Entry, error) {
 	s := bufio.NewScanner(r)
 	s.Buffer(make([]byte, 4096), 256*1024)
 	for s.Scan() {
-		line := strings.TrimSpace(string(s.Bytes()))
-		if strings.HasPrefix(line, "#compdef ") {
-			for _, name := range strings.Fields(strings.TrimPrefix(line, "#compdef ")) {
+		line := bytes.TrimSpace(s.Bytes())
+		if bytes.HasPrefix(line, []byte("#compdef ")) {
+			for _, name := range strings.Fields(string(line[len("#compdef "):])) {
 				if strings.HasPrefix(name, "-") || strings.ContainsAny(name, "=$") {
 					break
 				}
 				e.Commands = append(e.Commands, name)
 			}
 		}
-		if strings.HasPrefix(line, "#") {
+		if bytes.HasPrefix(line, []byte("#")) {
 			continue
 		}
 		scanFlags(s.Bytes(), flags)
@@ -133,7 +134,7 @@ func Build(ctx context.Context, paths []string, cfg Config) (Index, error) {
 				entry, err := Parse(io.LimitReader(f, cfg.MaxFileBytes))
 				f.Close()
 				if err == nil {
-					if len(entry.Commands) == 0 && len(entry.Flags) > 0 {
+					if len(entry.Commands) == 0 {
 						entry.Commands = []string{strings.TrimPrefix(filepath.Base(files[i]), "_")}
 					}
 					results[i] = entry
@@ -159,7 +160,11 @@ func Build(ctx context.Context, paths []string, cfg Config) (Index, error) {
 	for _, entry := range results {
 		for _, command := range entry.Commands {
 			if _, exists := index[command]; !exists {
-				index[command] = entry.Flags
+				flags := entry.Flags
+				if flags == nil {
+					flags = []string{}
+				}
+				index[command] = flags
 			}
 		}
 	}

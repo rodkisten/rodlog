@@ -355,7 +355,7 @@ func TestDockerNestedLayoutIsCompactAndDepthBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	plain := ansiPattern.ReplaceAllString(out.String(), "")
-	for _, want := range []string{"├ 1.1", "◆ tsc", "├ 1.2", "TS2322"} {
+	for _, want := range []string{"├ 1.1", "◆ tsc", "├─ 1.2", "TS2322"} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("missing compact nested fragment %q:\n%s", want, plain)
 		}
@@ -493,6 +493,139 @@ func TestDockerTypeScriptTransportPreservesEnrichedRelatedData(t *testing.T) {
 	} {
 		if !strings.Contains(plain,want) {
 			t.Fatalf("transport lost %q:\n%s",want,plain)
+		}
+	}
+}
+
+
+func TestDockerNestedDiagnosticEmbedsCanonicalInterfaceUnmodified(t *testing.T) {
+	before, after := 1, 1
+	d := &Diagnostic{
+		Tool: TypeScript,
+		Level: Error,
+		Code: "TS2322",
+		File: "src/a.ts",
+		DisplayFile: "src/a.ts",
+		Line: 42,
+		Column: 15,
+		Message: "Type 'number' is not assignable to type 'string'.",
+		ContextBefore: &before,
+		ContextAfter: &after,
+		SourceLines: []string{
+			"const before: string = \"ok\";",
+			"const target: string = 123;",
+			"const after: boolean = true;",
+		},
+		Spans: []DiagnosticSpan{{
+			File:"src/a.ts", Line:42, Column:24, EndColumn:27, Primary:true,
+		}},
+		Fixes: []DiagnosticFix{{
+			Description:"Change value to a string",
+			FixName:"fixture-safe-fix",
+			Changes:[]DiagnosticTextChange{{
+				File:"src/a.ts", DisplayFile:"src/a.ts",
+				Line:42, Column:24, OldText:"123", NewText:"\"123\"",
+			}},
+		}},
+		Related: []*Diagnostic{{
+			Tool:TypeScript, Level:Info,
+			File:"src/types.ts", DisplayFile:"src/types.ts",
+			Line:3, Column:1, Message:"Expected type declared here",
+			Signature:"type Label = string",
+			SignatureFocus:"string",
+			SignatureFocusLabel:"assignment expects this type",
+		}},
+	}
+	opts := Options{
+		Mode:Transform,
+		Color:true,
+		Detail:DetailNormal,
+		SyntaxTheme:SyntaxTheme{Style:"monokai", Profile:"truecolor"},
+		SemanticColors:SemanticColors{Error:"38;2;247;118;142"},
+	}
+	canonical := strings.TrimRight(string(renderLinkedDiagnostic(d, opts)), "\r\n")
+	nested := renderDockerNestedDiagnostic(2, 3, "0.800", TypeScript, PNPM, d, opts)
+
+	if !strings.Contains(nested, canonical) {
+		t.Fatalf("Docker changed canonical diagnostic bytes:\nCANONICAL:\n%q\nNESTED:\n%q", canonical, nested)
+	}
+	plain := ansiPattern.ReplaceAllString(nested, "")
+	for _, want := range []string{
+		"├─ 2.3", "0.800s", "◆ tsc",
+		strings.Repeat("⎯", 28),
+		"✖ ERROR", "[TS2322]",
+		"41 |", "42 |", "43 |",
+		"Quick fix: Change value to a string",
+		Src/types.ts,
+		"Expected type",
+	} {
+		if !strings.Contains(strings.ToLower(plain), strings.ToLower(want)) {
+			t.Fatalf("nested canonical interface missing %q:\n%s", want, plain)
+		}
+	}
+}
+
+func TestDockerStructuredTransportKeepsSourceFrameFixesAndRelatedInterface(t *testing.T) {
+	input := strings.Join([]string{
+		"#17 [build 1/1] RUN pnpm build",
+		"#17 0.5 > rodlog tsc --transport=jsonl -p tsconfig.json",
+		`#17 0.8 {"tool":"typescript","level":"error","code":"TS2322","file":"src/a.ts","display_file":"src/a.ts","line":42,"column":15,"message":"Type 'number' is not assignable to type 'string'.","context_before":1,"context_after":1,"source_lines":["const before: string = \"ok\";","const target: string = 123;","const after: boolean = true;"],"spans":[{"file":"src/a.ts","line":42,"column":24,"end_column":27,"primary":true}],"fixes":[{"description":"Change value to a string","fix_name":"fixture-safe-fix","changes":[{"file":"src/a.ts","display_file":"src/a.ts","line":42,"column":24,"old_text":"123","new_text":"\"123\""}]}],"related":[{"tool":"typescript","level":"info","file":"src/types.ts","display_file":"src/types.ts","line":3,"column":1,"message":"Expected type declared here","signature":"type Label = string","signature_focus":"string","signature_focus_label":"assignment expects this type"}]}`,
+	}, "\n") + "\n"
+
+	var out bytes.Buffer
+	opts := Options{
+		Mode:Transform, Tool:Auto, Color:true, Detail:DetailNormal,
+		SyntaxTheme:SyntaxTheme{Style:"monokai", Profile:"truecolor"},
+	}
+	if err := New(opts).Process(context.Background(), strings.NewReader(input), &out); err != nil {
+		t.Fatal(err)
+	}
+	raw := out.String()
+	plain := ansiPattern.ReplaceAllString(raw, "")
+
+	for _, want := range []string{
+		"STEP 1", "├─ 1.2", "◆ tsc",
+		strings.Repeat("⎯", 28), "✖ ERROR", "[TS2322]",
+		"41 |", "42 |", "43 |",
+		"Quick fix: Change value to a string",
+		"Expected type", "type Label = string", "assignment expects this type",
+	} {
+		if !strings.Contains(plain, want) {
+			t.Fatalf("Docker structured transport lost canonical fragment %q:\n%s", want, plain)
+		}
+	}
+
+	// Context must keep syntax colors while faint; focus must stay emphasized.
+	if strings.Count(raw, "\x1b[2m") < 2 {
+		t.Fatalf("Docker source context lost faint styling: %q", raw)
+	}
+	if !strings.Contains(raw, "\x1b[1m") {
+		t.Fatalf("Docker focus line lost emphasis: %q", raw)
+	}
+	if !strings.Contains(raw, "\x1b[38;2;") {
+		t.Fatalf("Docker source frame lost syntax token colors: %q", raw)
+	}
+}
+
+func TestDockerNestedDiagnosticDoesNotPrefixCanonicalRowsWithTreePipes(t *testing.T) {
+	d := &Diagnostic{
+		Tool:TypeScript, Level:Error, Code:"TS2322",
+		File:"src/a.ts", Line:1, Column:7,
+		Message:"Type 'number' is not assignable to type 'string'.",
+	}
+	opts := Options{Mode:Transform, Color:true}
+	nested := ansiPattern.ReplaceAllString(
+		renderDockerNestedDiagnostic(1, 2, "0.8", TypeScript, PNPM, d, opts),
+		"",
+	)
+	lines := strings.Split(nested, "\n")
+	separator := strings.Repeat("⎯", 28)
+	for _, line := range lines {
+		if strings.Contains(line, separator) && strings.Contains(line, "│") {
+			t.Fatalf("Docker tree prefix leaked into canonical separator: %q", line)
+		}
+		if strings.Contains(line, "ERROR") && strings.HasPrefix(strings.TrimSpace(line), "│") {
+			t.Fatalf("Docker tree prefix leaked into canonical header: %q", line)
 		}
 	}
 }

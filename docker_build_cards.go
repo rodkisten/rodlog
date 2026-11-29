@@ -302,34 +302,32 @@ func renderDockerNestedDiagnostic(number, child int, elapsed string, tool, baseT
 		nestedOpts.Detail = DetailCompact
 	}
 
+	// Render the nested diagnostic through exactly the same canonical component
+	// used outside Docker. Docker owns only the timeline metadata above it.
+	// Do not indent, wrap, strip, or recolor the rendered diagnostic: doing so
+	// changes separators, source gutters, ANSI syntax colors, OSC8 links, and
+	// quick-fix previews.
 	rendered := strings.TrimRight(string(renderLinkedDiagnostic(d, nestedOpts)), "\r\n")
 	if rendered == "" {
 		return ""
 	}
 
-	branch := "├"
-	cont := "  │  "
+	branch := "├─"
 	if opts.ASCIISymbols {
-		branch = "+"
-		cont = "  |  "
+		branch = "+-"
 	}
 
-	var out strings.Builder
-	fmt.Fprintf(&out, "  %s %s", wrapANSI("2", branch), wrapANSI("2", fmt.Sprintf("%d.%d", number, child)))
+	var meta strings.Builder
+	fmt.Fprintf(&meta, "  %s %s", wrapANSI("2", branch), wrapANSI("2", fmt.Sprintf("%d.%d", number, child)))
 	if elapsed != "" {
-		fmt.Fprintf(&out, "  %s", dimDockerDuration(elapsed+"s"))
+		fmt.Fprintf(&meta, "  %s", dimDockerDuration(elapsed+"s"))
 	}
 	if tool != Generic && tool != baseTool {
-		fmt.Fprintf(&out, "  %s", wrapANSI(semanticColor(opts.SemanticColors.Info, "36"), "◆ "+toolName(tool)))
+		fmt.Fprintf(&meta, "  %s", wrapANSI(semanticColor(opts.SemanticColors.Info, "36"), "◆ "+toolName(tool)))
 	}
-	out.WriteByte('\n')
+	meta.WriteByte('\n')
 
-	for _, line := range strings.Split(rendered, "\n") {
-		out.WriteString(wrapANSI("2", cont))
-		out.WriteString(line)
-		out.WriteByte('\n')
-	}
-	return out.String()
+	return meta.String() + rendered + "\n"
 }
 
 

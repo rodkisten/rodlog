@@ -133,10 +133,10 @@ func renderDiagnosticWithDetail(d *Diagnostic, colors SemanticColors, icons Diag
 		}
 	}
 
-	if len(d.SourceLines)>0 {
- fmt.Fprintf(&out,"  %s %s\n",wrapANSI(levelColor,"-->"),formatDiagnosticLocation(d))
- out.WriteString(renderSourceContext(d,d.SourceLines,theme))
- } else if len(d.Spans) > 0 && hasEmbeddedSource(d.Spans) {
+	if len(d.SourceLines) > 0 {
+		fmt.Fprintf(&out, "  %s %s\n", wrapANSI(levelColor, "-->"), formatDiagnosticLocation(d))
+		out.WriteString(renderDiagnosticSourceLines(d, d.SourceLines, theme))
+	} else if len(d.Spans) > 0 && hasEmbeddedSource(d.Spans) {
 		out.WriteString(renderDiagnosticSpans(d.Spans, levelColor, colors, theme))
 	} else if d.File != "" && d.Line > 0 && d.Line <= maxDiagnosticLineNumber {
 		if frame := diagnosticFrame(d, theme); frame != "" {

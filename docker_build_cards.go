@@ -12,7 +12,6 @@ import (
 )
 
 const (
-	defaultStepSeparatorWidth = 28
 	composeMaxServiceWidth    = 24
 	dockerMaxVisualDepth      = 2
 )
@@ -76,7 +75,7 @@ func newDockerBuildSteps() *dockerBuildSteps {
 		children:      make(map[string]int),
 		totals:        make(map[string]string),
 		composeStyles: make(map[string]lipgloss.Style),
-		separator:     strings.Repeat("─", defaultStepSeparatorWidth),
+		separator:     "",
 		colors:        DefaultDockerColors(),
 		stepTools:     make(map[string]Tool),
 		activeTools:   make(map[string]Tool),
@@ -186,7 +185,11 @@ func (s *dockerBuildSteps) tryFormatHeader(text string) (string, bool) {
 
 	var out strings.Builder
 	if needsSeparator {
-		out.WriteString(renderSGR(s.separator, "2", s.colors.Separator))
+		if s.separator != "" {
+			out.WriteString(renderSGR(s.separator, "2", s.colors.Separator))
+		} else {
+			out.WriteString(renderResponsiveDivider(s.opts, s.colors.Separator))
+		}
 		out.WriteByte('\n')
 	}
 

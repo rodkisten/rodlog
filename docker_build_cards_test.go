@@ -14,7 +14,7 @@ func TestDockerBuildStepCards(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := output.String()
-	for _, expected := range []string{"STEP 1", "STEP 2", "FROM", "RUN", "DONE", "────────────────"} {
+	for _, expected := range []string{"STEP 1", "STEP 2", "FROM", "RUN", "DONE", "┄"} {
 		if !strings.Contains(got, expected) {
 			t.Errorf("missing %q in %q", expected, got)
 		}
@@ -318,7 +318,7 @@ func TestDockerSeparatorsOnlyBetweenTopLevelSteps(t *testing.T) {
 		t.Fatal(err)
 	}
 	plain := ansiPattern.ReplaceAllString(out.String(), "")
-	separator := strings.Repeat("─", defaultStepSeparatorWidth)
+	separator := strings.Repeat("┄", responsiveDividerWidth(Options{}))
 	if got := strings.Count(plain, separator); got != 1 {
 		t.Fatalf("separator count=%d want 1:\n%s", got, plain)
 	}
@@ -552,7 +552,7 @@ func TestDockerNestedDiagnosticEmbedsCanonicalInterfaceUnmodified(t *testing.T) 
 	plain := ansiPattern.ReplaceAllString(nested, "")
 	for _, want := range []string{
 		"├─ 2.3", "0.800s", "◆ tsc",
-		strings.Repeat("⎯", 28),
+		strings.Repeat("┄", responsiveDividerWidth(Options{})),
 		"✖ ERROR", "[TS2322]",
 		"41 |", "42 |", "43 |",
 		"Quick fix: Change value to a string",
@@ -585,7 +585,7 @@ func TestDockerStructuredTransportKeepsSourceFrameFixesAndRelatedInterface(t *te
 
 	for _, want := range []string{
 		"STEP 1", "├─ 1.2", "◆ tsc",
-		strings.Repeat("⎯", 28), "✖ ERROR", "[TS2322]",
+		strings.Repeat("┄", responsiveDividerWidth(Options{})), "✖ ERROR", "[TS2322]",
 		"41 |", "42 |", "43 |",
 		"Quick fix: Change value to a string",
 		"Expected type", "type Label = string", "assignment expects this type",
@@ -619,7 +619,7 @@ func TestDockerNestedDiagnosticDoesNotPrefixCanonicalRowsWithTreePipes(t *testin
 		"",
 	)
 	lines := strings.Split(nested, "\n")
-	separator := strings.Repeat("⎯", 28)
+	separator := strings.Repeat("┄", responsiveDividerWidth(Options{}))
 	for _, line := range lines {
 		if strings.Contains(line, separator) && strings.Contains(line, "│") {
 			t.Fatalf("Docker tree prefix leaked into canonical separator: %q", line)

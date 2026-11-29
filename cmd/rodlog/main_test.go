@@ -91,3 +91,43 @@ func TestColorAlwaysUsesTokyoNightOnNonTTY(t *testing.T) {
 		}
 	}
 }
+
+
+func TestViewportColumnsEnvironmentFeedsResponsiveDivider(t *testing.T) {
+	t.Setenv("COLUMNS", "50")
+	var out, errs bytes.Buffer
+	input := "src/a.ts(3,7): error TS2322: Type 'number' is not assignable to type 'string'.\n"
+	status := run([]string{
+		"--mode=transform",
+		"--tool=typescript",
+		"--color=always",
+	}, strings.NewReader(input), &out, &errs)
+	if status != 0 {
+		t.Fatalf("status=%d err=%q", status, errs.String())
+	}
+	plain := strings.ReplaceAll(out.String(), "\r", "")
+	plain = stripANSIForTest(plain)
+	if !strings.Contains(plain, strings.Repeat("┄", 40)+"\n") {
+		t.Fatalf("responsive 80%% divider missing from CLI output: %q", plain)
+	}
+}
+
+func stripANSIForTest(input string) string {
+	var out strings.Builder
+	inEscape := false
+	for i := 0; i < len(input); i++ {
+		b := input[i]
+		if !inEscape && b == 0x1b {
+			inEscape = true
+			continue
+		}
+		if inEscape {
+			if (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z') {
+				inEscape = false
+			}
+			continue
+		}
+		out.WriteByte(b)
+	}
+	return out.String()
+}

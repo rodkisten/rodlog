@@ -80,7 +80,7 @@ var builtinThemes = map[string]ThemeBundle{
 			Done:            "#9ECE6A",
 			Cached:          "#565F89",
 			Error:           "#F7768E",
-			Separator:       "#7AA2F7",
+			Separator:       "#565F89",
 		},
 	},
 	"dracula": {
@@ -102,7 +102,7 @@ var builtinThemes = map[string]ThemeBundle{
 			Done:            "#50FA7B",
 			Cached:          "#6272A4",
 			Error:           "#FF5555",
-			Separator:       "#BD93F9",
+			Separator:       "#6272A4",
 		},
 	},
 	"catppuccin": {
@@ -124,7 +124,7 @@ var builtinThemes = map[string]ThemeBundle{
 			Done:            "#A6E3A1",
 			Cached:          "#6C7086",
 			Error:           "#F38BA8",
-			Separator:       "#CBA6F7",
+			Separator:       "#6C7086",
 		},
 	},
 	"github-dark": {
@@ -146,7 +146,7 @@ var builtinThemes = map[string]ThemeBundle{
 			Done:            "#3FB950",
 			Cached:          "#8B949E",
 			Error:           "#FF7B72",
-			Separator:       "#30363D",
+			Separator:       "#8B949E",
 		},
 	},
 	"nord": {
@@ -168,7 +168,7 @@ var builtinThemes = map[string]ThemeBundle{
 			Done:            "#A3BE8C",
 			Cached:          "#4C566A",
 			Error:           "#BF616A",
-			Separator:       "#81A1C1",
+			Separator:       "#4C566A",
 		},
 	},
 }

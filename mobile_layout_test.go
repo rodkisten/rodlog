@@ -29,3 +29,44 @@ func TestDockerChildUsesSeparateLines(t *testing.T) {
 		t.Fatalf("child layout: %q", got)
 	}
 }
+
+
+func TestResponsiveDividerUsesEightyPercentOfViewport(t *testing.T) {
+	opts := Options{
+		ViewportWidth: 50,
+		SemanticColors: SemanticColors{Muted:"38;2;86;95;137"},
+	}
+	raw := renderResponsiveDivider(opts, "")
+	plain := ansiPattern.ReplaceAllString(raw, "")
+	if got, want := len([]rune(plain)), 40; got != want {
+		t.Fatalf("divider width=%d want %d: %q", got, want, plain)
+	}
+	if plain != strings.Repeat("┄", 40) {
+		t.Fatalf("unexpected responsive divider glyphs: %q", plain)
+	}
+	if !strings.Contains(raw, "\x1b[2;38;2;86;95;137m") {
+		t.Fatalf("responsive divider is not faint/muted: %q", raw)
+	}
+}
+
+func TestResponsiveDividerFallsBackAndCapsWidth(t *testing.T) {
+	if got := responsiveDividerWidth(Options{}); got != 28 {
+		t.Fatalf("fallback divider width=%d want 28", got)
+	}
+	if got := responsiveDividerWidth(Options{ViewportWidth:200}); got != 72 {
+		t.Fatalf("capped divider width=%d want 72", got)
+	}
+	if got := responsiveDividerWidth(Options{ViewportWidth:20}); got != 16 {
+		t.Fatalf("narrow divider width=%d want 16", got)
+	}
+}
+
+func TestResponsiveDividerASCIIUsesDots(t *testing.T) {
+	plain := ansiPattern.ReplaceAllString(renderResponsiveDivider(
+		Options{ViewportWidth:50, ASCIISymbols:true},
+		"",
+	), "")
+	if plain != strings.Repeat(".", 40) {
+		t.Fatalf("ASCII divider=%q want 40 dots", plain)
+	}
+}

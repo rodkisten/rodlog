@@ -267,6 +267,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		SyntaxTheme:     syntaxTheme,
 		ASCIISymbols:    asciiSymbols,
 		Detail:          rodlog.DiagnosticDetail(*detail),
+		ViewportWidth:   viewportColumns(stdout),
  Links: *output=="terminal" && (*links=="always" || (*links=="auto" && isTerminal(stdout) && os.Getenv("TERM")!="dumb")),
  LinkEditor: *linkEditor,
 		Preset:          preset,
@@ -420,7 +421,8 @@ duration = "#565F89"
 cli = "#565F89"
 
 [docker]
-separator = "────────────────────────────────────"
+# Empty means a responsive dotted divider at 80% of the terminal width.
+separator = ""
 
 [docker.colors]
 badge_background = "#1A1B26"

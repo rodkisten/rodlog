@@ -74,6 +74,7 @@ type Options struct {
 	SyntaxTheme     SyntaxTheme
 	ASCIISymbols    bool
 	Detail          DiagnosticDetail
+	ViewportWidth   int
  Links bool
  LinkEditor string
 	Preset          *SemanticPreset

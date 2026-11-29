@@ -320,13 +320,10 @@ func (s *pnpmSession) renderIntro(opts Options) string {
 	parts := append([]string{s.Action}, s.Qualifiers...)
 
 	var out strings.Builder
-	fmt.Fprintf(&out, "  %s %s
-", wrapANSI(info, icons.Definition), wrapANSI("1;"+code, scope))
-	fmt.Fprintf(&out, "    %s
-", wrapANSI(muted, strings.Join(parts, " · ")))
+	fmt.Fprintf(&out, "  %s %s\\n", wrapANSI(info, icons.Definition), wrapANSI("1;"+code, scope))
+	fmt.Fprintf(&out, "    %s\\n", wrapANSI(muted, strings.Join(parts, " · ")))
 	if s.PackagePath != "" {
-		fmt.Fprintf(&out, "    %s
-", wrapANSI("2;"+muted, s.PackagePath))
+		fmt.Fprintf(&out, "    %s\\n", wrapANSI("2;"+muted, s.PackagePath))
 	}
 	return out.String()
 }
@@ -341,8 +338,7 @@ func (s *pnpmSession) renderSummary(opts Options) string {
 	out.WriteString(s.renderIntro(opts))
 
 	if s.CorepackVersion != "" {
-		fmt.Fprintf(&out, "    %s  %-12s %s
-",
+		fmt.Fprintf(&out, "    %s  %-12s %s\\n",
 			wrapANSI(semanticColor(opts.SemanticColors.Info, "36"), "↓"),
 			wrapANSI("2", "corepack"), "pnpm "+s.CorepackVersion)
 	}
@@ -354,30 +350,25 @@ func (s *pnpmSession) renderSummary(opts Options) string {
 	}
 	if s.LockfileCurrent {
 		icons := resolveDiagnosticIcons(opts.DiagnosticIcons, !opts.ASCIISymbols)
-		fmt.Fprintf(&out, "    %s  %-12s %s
-",
+		fmt.Fprintf(&out, "    %s  %-12s %s\\n",
 			wrapANSI(semanticColor(opts.SemanticColors.Success, "32"), icons.Success),
-			wrapANSI("2", "lockfile"),
-			wrapANSI(semanticColor(opts.SemanticColors.Success, "32"), "unchanged"))
+			wrapANSI("2", "lockfile"), wrapANSI(semanticColor(opts.SemanticColors.Success, "32"), "unchanged"))
 	}
 	if s.Deprecated > 0 {
 		icons := resolveDiagnosticIcons(opts.DiagnosticIcons, !opts.ASCIISymbols)
-		fmt.Fprintf(&out, "    %s  %-12s %s
-",
+		fmt.Fprintf(&out, "    %s  %-12s %s\\n",
 			wrapANSI(semanticColor(opts.SemanticColors.Warning, "33"), icons.Warning),
 			wrapANSI("2", "deprecated"), diagnosticCount(s.Deprecated, "dependency"))
 	}
 	for _, warning := range s.NodeWarnings {
 		icons := resolveDiagnosticIcons(opts.DiagnosticIcons, !opts.ASCIISymbols)
-		fmt.Fprintf(&out, "    %s  %-12s %s
-",
+		fmt.Fprintf(&out, "    %s  %-12s %s\\n",
 			wrapANSI(semanticColor(opts.SemanticColors.Warning, "33"), icons.Warning),
 			wrapANSI("2", "node"), truncatePNPMText(warning, 68))
 	}
 	if s.Duration != "" {
 		icons := resolveDiagnosticIcons(opts.DiagnosticIcons, !opts.ASCIISymbols)
-		fmt.Fprintf(&out, "    %s  %-12s %s
-",
+		fmt.Fprintf(&out, "    %s  %-12s %s\\n",
 			wrapANSI(semanticColor(opts.SemanticColors.Success, "32"), icons.Success),
 			wrapANSI("1;"+semanticColor(opts.SemanticColors.Success, "32"), "pnpm"),
 			dimDockerDuration(s.Duration))
@@ -406,8 +397,7 @@ func renderPNPMDeltaRow(out *strings.Builder, label string, first, last int, opt
 	if first != last {
 		value = wrapANSI("2", strconv.Itoa(first)) + " " + wrapANSI("2", "→") + " " + value
 	}
-	fmt.Fprintf(out, "       %-12s %s
-", wrapANSI("2", label), value)
+	fmt.Fprintf(out, "       %-12s %s\\n", wrapANSI("2", label), value)
 }
 
 func truncatePNPMText(value string, maxRunes int) string {

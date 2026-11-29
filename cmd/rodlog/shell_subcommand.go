@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -29,6 +30,21 @@ func subcommandCorrection(args []string, message string) string {
 	}
 	tool := filepath.Base(call.Args[0].Lit())
 	var candidates []string
+	cache := os.Getenv("RODLOG_COMPLETION_CACHE")
+	if cache == "" {
+		if dir, err := os.UserCacheDir(); err == nil {
+			cache = filepath.Join(dir, "rodlog", "completions.json")
+		}
+	}
+	if cache != "" {
+		candidates, _ = loadCompletionCandidates(cache, tool+"::subcommands")
+	}
+	if corrected := nearestCommand(match[1], candidates); corrected != "" {
+		return "Did you mean " + tool + " " + corrected + "? (completion cache; verify support)"
+	}
+	if len(candidates) > 0 {
+		return ""
+	}
 	switch tool {
 	case "pnpm", "npm":
 		candidates = []string{"install", "uninstall", "update", "add", "remove", "run", "exec", "test", "publish", "list", "help", "init", "audit", "build"}

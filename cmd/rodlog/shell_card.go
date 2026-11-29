@@ -60,8 +60,8 @@ func renderShellDiagnostic(d diagnostics.Diagnostic, w io.Writer, source ...stri
 		suggestion := clean(d.Suggestion)
 		if strings.HasPrefix(suggestion, "Did you mean ") {
 			candidate, note, _ := strings.Cut(strings.TrimPrefix(suggestion, "Did you mean "), "?")
-			lines = append(lines, help.Bold(true).Render("✦ DID YOU MEAN?"))
-			lines = append(lines, help.Bold(true).Background(lipgloss.Color("#203027")).Padding(0, 1).Render(candidate))
+			lines = append(lines, help.Render("✦ Did you mean?"))
+			lines = append(lines, help.Background(lipgloss.Color("#203027")).Padding(0, 1).Render(candidate))
 			if strings.TrimSpace(note) != "" {
 				lines = append(lines, muted.Width(max(8, shellCardWidth()-4)).Render(strings.TrimSpace(note)))
 			}

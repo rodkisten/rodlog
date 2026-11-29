@@ -27,6 +27,7 @@ func DefaultConfig() Config {
 type Entry struct {
 	Commands []string `json:"commands"`
 	Flags    []string `json:"flags"`
+	Subcommands []string `json:"subcommands,omitempty"`
 }
 
 type Index map[string][]string
@@ -56,6 +57,7 @@ func asciiLetter(b byte) bool {
 func Parse(r io.Reader) (Entry, error) {
 	var e Entry
 	flags := map[string]bool{}
+	subcommands := map[string]bool{}
 	s := bufio.NewScanner(r)
 	s.Buffer(make([]byte, 4096), 256*1024)
 	for s.Scan() {
@@ -72,11 +74,16 @@ func Parse(r io.Reader) (Entry, error) {
 			continue
 		}
 		scanFlags(s.Bytes(), flags)
+		scanSubcommands(line, subcommands)
 	}
 	for flag := range flags {
 		e.Flags = append(e.Flags, flag)
 	}
 	sort.Strings(e.Flags)
+	for name := range subcommands {
+		e.Subcommands = append(e.Subcommands, name)
+	}
+	sort.Strings(e.Subcommands)
 	return e, s.Err()
 }
 
@@ -165,6 +172,9 @@ func Build(ctx context.Context, paths []string, cfg Config) (Index, error) {
 					flags = []string{}
 				}
 				index[command] = flags
+				if len(entry.Subcommands) > 0 {
+					index[command+"::subcommands"] = entry.Subcommands
+				}
 			}
 		}
 	}

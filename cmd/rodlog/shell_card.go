@@ -27,11 +27,15 @@ func renderShellDiagnostic(d diagnostics.Diagnostic, w io.Writer, source ...stri
 			return c
 		}, s)
 	}
-	heading := "✖ SHELL ERROR"
-	if d.Code == "SH_UNKNOWN_OPTION" {
-		heading = "✖ UNKNOWN OPTION"
+	heading, explanation, advice := friendlyShellError(d)
+	if advice != "" {
+		d.Suggestion = advice
 	}
-	lines := []string{accent.Render(heading), muted.Render(fmt.Sprintf("%s · %s · exit %d", d.Shell, d.Code, d.ExitCode))}
+	banner := accent.Foreground(lipgloss.Color("#FFFFFF")).Background(lipgloss.Color("#B91C1C")).Padding(0, 1)
+	lines := []string{banner.Render("✖ " + heading)}
+	if explanation != "" {
+		lines = append(lines, clean(explanation))
+	}
 	if d.Message != "" {
 		lines = append(lines, clean(d.Message))
 	}
@@ -55,6 +59,7 @@ func renderShellDiagnostic(d diagnostics.Diagnostic, w io.Writer, source ...stri
 	if d.Suggestion != "" {
 		lines = append(lines, help.Render("→ "+clean(d.Suggestion)))
 	}
+	lines = append(lines, muted.Render(fmt.Sprintf("%s · exit %d · %s", d.Shell, d.ExitCode, d.Code)))
 	return r.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("#454A59")).Padding(0, 1).Width(shellCardWidth()).Render(strings.Join(lines, "\n"))
 }
 

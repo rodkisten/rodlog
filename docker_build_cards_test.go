@@ -146,8 +146,8 @@ func TestDockerCustomColors(t *testing.T) {
 		t.Fatalf("custom status color missing: %q", status)
 	}
 	second, ok := steps.format("#9 [build 2/2] RUN echo world\n")
-	if !ok || !strings.Contains(second, "\x1b[38;2;4;5;6m") {
-		t.Fatalf("custom separator color missing between top-level steps: %q", second)
+	if !ok || !strings.Contains(second, "\x1b[2;38;2;4;5;6m") {
+		t.Fatalf("custom faint separator color missing between top-level steps: %q", second)
 	}
 }
 
@@ -204,9 +204,12 @@ func TestEngineDockerHexColors(t *testing.T) {
 	if err := engine.Process(context.Background(), strings.NewReader(input), &output); err != nil {
 		t.Fatal(err)
 	}
+	if strings.Contains(output.String(), "\x1b[38;2;167;139;250m") {
+		t.Fatalf("legacy Docker separator palette must not tint responsive divider: %q", output.String())
+	}
 	for _, expected := range []string{
 		"\x1b[38;2;74;222;128m",
-		"\x1b[38;2;167;139;250m",
+		"\x1b[2;90m",
 	} {
 		if !strings.Contains(output.String(), expected) {
 			t.Errorf("missing configured color %q in %q", expected, output.String())

@@ -70,7 +70,7 @@ func TestThemesAndInitConfigSubcommands(t *testing.T) {
 
 
 func TestColorAlwaysUsesTokyoNightOnNonTTY(t *testing.T) {
-	input := "#7 [build 1/2] RUN pnpm install\n#7 0.1 Progress: resolved 9, reused 8, downloaded 1, added 9\n"
+	input := "#7 [build 1/2] RUN pnpm install\n#7 0.1 Progress: resolved 9, reused 8, downloaded 1, added 9\n#7 0.2 Done in 0.2s\n"
 	var out, errs bytes.Buffer
 	status := run([]string{
 		"--color=always",
@@ -85,7 +85,7 @@ func TestColorAlwaysUsesTokyoNightOnNonTTY(t *testing.T) {
 	for _, want := range []string{
 		"187;154;247m",          // Tokyo Night semantic code/step, bold or plain.
 		"122;162;247m",          // Tokyo Night semantic info.
-		"\x1b[2m0.1s\x1b[0m", // Duration stays faint.
+		"\x1b[2m0.2s\x1b[0m", // Meaningful pnpm duration stays faint.
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("forced color missing %q from non-TTY output: %q", want, got)

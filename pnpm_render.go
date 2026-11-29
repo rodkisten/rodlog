@@ -11,76 +11,11 @@ var (
 	pnpmProgress = regexp.MustCompile(`^Progress:\s+resolved\s+(\d+),\s+reused\s+(\d+),\s+downloaded\s+(\d+),\s+added\s+(\d+)(?:,\s+done)?$`)
 	pnpmPackages = regexp.MustCompile(`^Packages:\s+([+-]\d+).*$`)
 	pnpmDone = regexp.MustCompile(`^Done in\s+([^\s]+)(?:\s+using\s+pnpm)?$`)
-	pnpmScope = regexp.MustCompile(`^Scope:\s+(.+)package rodlog
-
-import (
-	"fmt"
-	"regexp"
-	"strconv"
-	"strings"
-)
-
-var (
-	pnpmProgress = regexp.MustCompile(`^Progress:\s+resolved\s+(\d+),\s+reused\s+(\d+),\s+downloaded\s+(\d+),\s+added\s+(\d+)(?:,\s+done)?$`)
-	pnpmPackages = regexp.MustCompile(`^Packages:\s+([+-]\d+).*$`)
-	pnpmDone = regexp.MustCompile(`^Done in\s+([^\s]+)(?:\s+using\s+pnpm)?$`)
-)
-	pnpmDeprecated = regexp.MustCompile(`^(?:WARN\s+)?(\d+)\s+deprecated subdependencies foundpackage rodlog
-
-import (
-	"fmt"
-	"regexp"
-	"strconv"
-	"strings"
-)
-
-var (
-	pnpmProgress = regexp.MustCompile(`^Progress:\s+resolved\s+(\d+),\s+reused\s+(\d+),\s+downloaded\s+(\d+),\s+added\s+(\d+)(?:,\s+done)?$`)
-	pnpmPackages = regexp.MustCompile(`^Packages:\s+([+-]\d+).*$`)
-	pnpmDone = regexp.MustCompile(`^Done in\s+([^\s]+)(?:\s+using\s+pnpm)?$`)
-)
-	pnpmCorepackDownload = regexp.MustCompile(`^!\s+Corepack is about to download\s+(.*/pnpm-([^/]+)\.tgz)package rodlog
-
-import (
-	"fmt"
-	"regexp"
-	"strconv"
-	"strings"
-)
-
-var (
-	pnpmProgress = regexp.MustCompile(`^Progress:\s+resolved\s+(\d+),\s+reused\s+(\d+),\s+downloaded\s+(\d+),\s+added\s+(\d+)(?:,\s+done)?$`)
-	pnpmPackages = regexp.MustCompile(`^Packages:\s+([+-]\d+).*$`)
-	pnpmDone = regexp.MustCompile(`^Done in\s+([^\s]+)(?:\s+using\s+pnpm)?$`)
-)
-	pnpmLifecycle = regexp.MustCompile(`^>\s+(@[^@\s]+/[^@\s]+|[^@\s]+)@([^\s]+)\s+([^\s]+)\s+(.+)package rodlog
-
-import (
-	"fmt"
-	"regexp"
-	"strconv"
-	"strings"
-)
-
-var (
-	pnpmProgress = regexp.MustCompile(`^Progress:\s+resolved\s+(\d+),\s+reused\s+(\d+),\s+downloaded\s+(\d+),\s+added\s+(\d+)(?:,\s+done)?$`)
-	pnpmPackages = regexp.MustCompile(`^Packages:\s+([+-]\d+).*$`)
-	pnpmDone = regexp.MustCompile(`^Done in\s+([^\s]+)(?:\s+using\s+pnpm)?$`)
-)
-	pnpmNodeDeprecation = regexp.MustCompile(`^\(node:\d+\)\s+\[(DEP\d+)\]\s+DeprecationWarning:\s*(.+)package rodlog
-
-import (
-	"fmt"
-	"regexp"
-	"strconv"
-	"strings"
-)
-
-var (
-	pnpmProgress = regexp.MustCompile(`^Progress:\s+resolved\s+(\d+),\s+reused\s+(\d+),\s+downloaded\s+(\d+),\s+added\s+(\d+)(?:,\s+done)?$`)
-	pnpmPackages = regexp.MustCompile(`^Packages:\s+([+-]\d+).*$`)
-	pnpmDone = regexp.MustCompile(`^Done in\s+([^\s]+)(?:\s+using\s+pnpm)?$`)
-)
+	pnpmScope = regexp.MustCompile(`^Scope:\s+(.+)$`)
+	pnpmDeprecated = regexp.MustCompile(`^(?:WARN\s+)?(\d+)\s+deprecated subdependencies found$`)
+	pnpmCorepackDownload = regexp.MustCompile(`^!\s+Corepack is about to download\s+(.*/pnpm-([^/]+)\.tgz)$`)
+	pnpmLifecycle = regexp.MustCompile(`^>\s+(@[^@\s]+/[^@\s]+|[^@\s]+)@([^\s]+)\s+([^\s]+)\s+(.+)$`)
+	pnpmNodeDeprecation = regexp.MustCompile(`^\(node:\d+\)\s+\[(DEP\d+)\]\s+DeprecationWarning:\s*(.+)$`)
 )
 
 func isPNPMOutput(input string) bool {
@@ -281,8 +216,7 @@ func (s *pnpmSession) absorbCommand(args []string) {
 
 func normalizePNPMScope(scope string) string {
 	scope = strings.TrimSpace(scope)
-	scope = strings.TrimSuffix(scope, "...")
-	return scope
+	return strings.TrimSuffix(scope, "...")
 }
 
 func isPNPMAction(value string) bool {
@@ -332,17 +266,15 @@ func (s *pnpmSession) consume(body string, opts Options) (string, bool) {
 	}
 	if match := pnpmProgress.FindStringSubmatch(line); match != nil {
 		snapshot := pnpmProgressSnapshot{
-			Resolved: atoiPNPM(match[1]),
-			Reused: atoiPNPM(match[2]),
-			Downloaded: atoiPNPM(match[3]),
-			Added: atoiPNPM(match[4]),
+			Resolved: atoiPNPM(match[1]), Reused: atoiPNPM(match[2]),
+			Downloaded: atoiPNPM(match[3]), Added: atoiPNPM(match[4]),
 		}
 		if s.FirstProgress == nil {
-			copy := snapshot
-			s.FirstProgress = &copy
+			first := snapshot
+			s.FirstProgress = &first
 		}
-		copy := snapshot
-		s.LastProgress = &copy
+		last := snapshot
+		s.LastProgress = &last
 		return s.renderIntro(opts), true
 	}
 	if match := pnpmDeprecated.FindStringSubmatch(line); match != nil {
@@ -353,7 +285,6 @@ func (s *pnpmSession) consume(body string, opts Options) (string, bool) {
 		s.Duration = match[1]
 		return s.renderSummary(opts), true
 	}
-
 	return "", false
 }
 
@@ -386,17 +317,16 @@ func (s *pnpmSession) renderIntro(opts Options) string {
 	if scope == "" {
 		scope = "workspace"
 	}
-	parts := []string{s.Action}
-	parts = append(parts, s.Qualifiers...)
+	parts := append([]string{s.Action}, s.Qualifiers...)
 
 	var out strings.Builder
-	fmt.Fprintf(&out, "  %s %s\n",
-		wrapANSI(info, icons.Definition),
-		wrapANSI("1;"+code, scope),
-	)
-	fmt.Fprintf(&out, "    %s\n", wrapANSI(muted, strings.Join(parts, " · ")))
+	fmt.Fprintf(&out, "  %s %s
+", wrapANSI(info, icons.Definition), wrapANSI("1;"+code, scope))
+	fmt.Fprintf(&out, "    %s
+", wrapANSI(muted, strings.Join(parts, " · ")))
 	if s.PackagePath != "" {
-		fmt.Fprintf(&out, "    %s\n", wrapANSI("2;"+muted, s.PackagePath))
+		fmt.Fprintf(&out, "    %s
+", wrapANSI("2;"+muted, s.PackagePath))
 	}
 	return out.String()
 }
@@ -411,11 +341,10 @@ func (s *pnpmSession) renderSummary(opts Options) string {
 	out.WriteString(s.renderIntro(opts))
 
 	if s.CorepackVersion != "" {
-		fmt.Fprintf(&out, "    %s  %-12s %s\n",
+		fmt.Fprintf(&out, "    %s  %-12s %s
+",
 			wrapANSI(semanticColor(opts.SemanticColors.Info, "36"), "↓"),
-			wrapANSI("2", "corepack"),
-			"pnpm "+s.CorepackVersion,
-		)
+			wrapANSI("2", "corepack"), "pnpm "+s.CorepackVersion)
 	}
 	if s.FirstProgress != nil && s.LastProgress != nil {
 		renderPNPMDeltaRow(&out, "resolved", s.FirstProgress.Resolved, s.LastProgress.Resolved, opts, false)
@@ -425,35 +354,33 @@ func (s *pnpmSession) renderSummary(opts Options) string {
 	}
 	if s.LockfileCurrent {
 		icons := resolveDiagnosticIcons(opts.DiagnosticIcons, !opts.ASCIISymbols)
-		fmt.Fprintf(&out, "    %s  %-12s %s\n",
+		fmt.Fprintf(&out, "    %s  %-12s %s
+",
 			wrapANSI(semanticColor(opts.SemanticColors.Success, "32"), icons.Success),
 			wrapANSI("2", "lockfile"),
-			wrapANSI(semanticColor(opts.SemanticColors.Success, "32"), "unchanged"),
-		)
+			wrapANSI(semanticColor(opts.SemanticColors.Success, "32"), "unchanged"))
 	}
 	if s.Deprecated > 0 {
 		icons := resolveDiagnosticIcons(opts.DiagnosticIcons, !opts.ASCIISymbols)
-		fmt.Fprintf(&out, "    %s  %-12s %s\n",
+		fmt.Fprintf(&out, "    %s  %-12s %s
+",
 			wrapANSI(semanticColor(opts.SemanticColors.Warning, "33"), icons.Warning),
-			wrapANSI("2", "deprecated"),
-			diagnosticCount(s.Deprecated, "dependency"),
-		)
+			wrapANSI("2", "deprecated"), diagnosticCount(s.Deprecated, "dependency"))
 	}
 	for _, warning := range s.NodeWarnings {
 		icons := resolveDiagnosticIcons(opts.DiagnosticIcons, !opts.ASCIISymbols)
-		fmt.Fprintf(&out, "    %s  %-12s %s\n",
+		fmt.Fprintf(&out, "    %s  %-12s %s
+",
 			wrapANSI(semanticColor(opts.SemanticColors.Warning, "33"), icons.Warning),
-			wrapANSI("2", "node"),
-			truncatePNPMText(warning, 68),
-		)
+			wrapANSI("2", "node"), truncatePNPMText(warning, 68))
 	}
 	if s.Duration != "" {
 		icons := resolveDiagnosticIcons(opts.DiagnosticIcons, !opts.ASCIISymbols)
-		fmt.Fprintf(&out, "    %s  %-12s %s\n",
+		fmt.Fprintf(&out, "    %s  %-12s %s
+",
 			wrapANSI(semanticColor(opts.SemanticColors.Success, "32"), icons.Success),
 			wrapANSI("1;"+semanticColor(opts.SemanticColors.Success, "32"), "pnpm"),
-			dimDockerDuration(s.Duration),
-		)
+			dimDockerDuration(s.Duration))
 	}
 	return out.String()
 }
@@ -462,7 +389,8 @@ func (s *pnpmSession) flushPending(opts Options) string {
 	if s == nil || s.SummaryEmitted {
 		return ""
 	}
-	hasSummary := s.FirstProgress != nil || s.LockfileCurrent || s.Deprecated > 0 || len(s.NodeWarnings) > 0 || s.CorepackVersion != ""
+	hasSummary := s.FirstProgress != nil || s.LockfileCurrent || s.Deprecated > 0 ||
+		len(s.NodeWarnings) > 0 || s.CorepackVersion != ""
 	if !hasSummary {
 		return s.renderIntro(opts)
 	}
@@ -474,13 +402,12 @@ func renderPNPMDeltaRow(out *strings.Builder, label string, first, last int, opt
 	if success {
 		valueColor = semanticColor(opts.SemanticColors.Success, "32")
 	}
-	value := strconv.Itoa(last)
+	value := wrapANSI(valueColor, strconv.Itoa(last))
 	if first != last {
-		value = wrapANSI("2", strconv.Itoa(first)) + " " + wrapANSI("2", "→") + " " + wrapANSI(valueColor, strconv.Itoa(last))
-	} else {
-		value = wrapANSI(valueColor, strconv.Itoa(last))
+		value = wrapANSI("2", strconv.Itoa(first)) + " " + wrapANSI("2", "→") + " " + value
 	}
-	fmt.Fprintf(out, "       %-12s %s\n", wrapANSI("2", label), value)
+	fmt.Fprintf(out, "       %-12s %s
+", wrapANSI("2", label), value)
 }
 
 func truncatePNPMText(value string, maxRunes int) string {

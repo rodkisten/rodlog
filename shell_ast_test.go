@@ -1,6 +1,6 @@
 package rodlog
 
-import "testing"
+import (\n\t"strings"\n\t"testing"\n)
 
 func TestAnalyzeShell(t *testing.T) {
 	result, err := AnalyzeShell("gcloud run services list\nnpx wrangler deploy\necho $HOME\n", "bash")

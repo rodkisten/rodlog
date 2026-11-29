@@ -42,6 +42,10 @@ func parseHelpChoices(tool, help string) []CommandChoice {
 			continue
 		}
 		name := strings.TrimSuffix(strings.TrimPrefix(parts[0], tool+" "), ":")
+		// Cargo displays aliases as part of the command column (build, b).
+		if tool == "cargo" {
+			name = strings.TrimSpace(strings.SplitN(name, ",", 2)[0])
+		}
 		description := strings.TrimSpace(parts[1])
 		if !helpCommandName.MatchString(name) || description == "" || seen[name] {
 			continue

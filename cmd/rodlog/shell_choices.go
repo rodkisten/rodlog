@@ -34,7 +34,7 @@ func subcommandChoices(args []string, message string) []CommandChoice {
 	}
 	tool := filepath.Base(call.Args[0].Lit())
 	if choices := cachedHelpChoices(tool); len(choices) > 0 {
-		return rankedChoices(choices, call.Args[1].Lit())
+		return rankedChoices(mergeCommandChoices(choices, documentedChoices(tool)), call.Args[1].Lit())
 	}
 	if choices := documentedChoices(tool); len(choices) > 0 {
 		return rankedChoices(choices, call.Args[1].Lit())
@@ -65,6 +65,21 @@ func subcommandChoices(args []string, message string) []CommandChoice {
 		choices = append(choices, choice)
 	}
 	return choices
+}
+
+func mergeCommandChoices(primary, fallback []CommandChoice) []CommandChoice {
+	result := append([]CommandChoice(nil), primary...)
+	seen := make(map[string]bool, len(primary))
+	for _, choice := range primary {
+		seen[choice.Name] = true
+	}
+	for _, choice := range fallback {
+		if !seen[choice.Name] {
+			result = append(result, choice)
+			seen[choice.Name] = true
+		}
+	}
+	return result
 }
 
 func rankedChoices(choices []CommandChoice, typo string) []CommandChoice {

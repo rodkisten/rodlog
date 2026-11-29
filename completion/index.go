@@ -21,7 +21,7 @@ type Config struct {
 }
 
 func DefaultConfig() Config {
-	return Config{Workers: min(runtime.GOMAXPROCS(0), 4), MaxFiles: 4096, MaxFileBytes: 256 * 1024}
+	return Config{Workers: min(runtime.GOMAXPROCS(0), 4), MaxFiles: 4096, MaxFileBytes: 1024 * 1024}
 }
 
 type Entry struct {

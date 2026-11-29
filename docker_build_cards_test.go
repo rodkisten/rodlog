@@ -556,7 +556,7 @@ func TestDockerNestedDiagnosticEmbedsCanonicalInterfaceUnmodified(t *testing.T) 
 		"✖ ERROR", "[TS2322]",
 		"41 |", "42 |", "43 |",
 		"Quick fix: Change value to a string",
-		Src/types.ts,
+		"src/types.ts",
 		"Expected type",
 	} {
 		if !strings.Contains(strings.ToLower(plain), strings.ToLower(want)) {

@@ -54,117 +54,6 @@ var (
 	composeExitErrStyle     = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("9"))
 )
 
-const (
-	defaultStepSeparatorWidth = 36
-	composeMaxServiceWidth    = 24
-)
-
-// Package-level compiled regular expressions.
-// In Go, regexp.MustCompile should ALWAYS be called at package initialization time,
-// never inside functions/methods, because compiling regexes at runtime is expensive.
-var (
-	// --- Docker BuildKit & Classic Builder patterns ---
-
-	// Matches modern BuildKit step headers, including multi-stage and cross-platform builds:
-	// e.g. "#7 [4/4] RUN npm ci" or "#12 [linux/amd64 builder 2/5] COPY . ."
-	buildKitHeader = regexp.MustCompile(`^#(\d+)\s+\[([^\]]+)\]\s+(.+?)(?:\r?\n)?$`)
-
-	// Matches classic Docker builder step headers:
-	// e.g. "Step 1/5 : FROM node:22-alpine"
-	buildKitLegacyHeader = regexp.MustCompile(`^Step\s+(\d+)/(\d+)\s*:\s*(.+?)(?:\r?\n)?$`)
-
-	// Matches BuildKit lifecycle status lines:
-	// e.g. "#7 DONE 1.4s", "#7 CACHED", "#7 ERROR: process ... did not complete"
-	buildKitStatus = regexp.MustCompile(`^#(\d+)\s+(DONE|CACHED|ERROR|FINISHED)([^\r\n]*)(?:\r?\n)?$`)
-
-	// Matches BuildKit progress/log lines belonging to an active step ID:
-	// e.g. "#7 0.452 added 120 packages in 2s" or "#7 sha256:9f86d08..."
-	buildKitChild = regexp.MustCompile(`^#(\d+)\s+(?:(\d+(?:\.\d+)?)\s+)?(.+?)(?:\r?\n)?$`)
-
-	// Matches BuildKit summary error lines at the end of a failed build:
-	// e.g. "STEP 3 ERROR: executor failed running [/bin/sh -c npm test]"
-	buildKitFinalError = regexp.MustCompile(`(?i)^STEP\s+(\d+)\s+ERROR:\s*(.+?)(?:\r?\n)?$`)
-
-	// Matches top-level BuildKit solver errors (e.g. "ERROR: failed to solve: ...").
-	buildKitSolveError = regexp.MustCompile(`^ERROR:\s+(failed to solve:.+?)(?:\r?\n)?$`)
-
-	// Matches legacy Docker builder intermediate markers:
-	// e.g. " ---> Using cache", " ---> Running in a1b2c3d4e5f6", " ---> 9f86d081884c"
-	buildKitLegacyChild = regexp.MustCompile(`^\s*--->\s+(.+?)(?:\r?\n)?$`)
-
-	// Matches final legacy Docker builder completion messages:
-	// e.g. "Successfully built 9f86d081884c" or "Successfully tagged myapp:latest"
-	buildKitLegacySuccess = regexp.MustCompile(`^(Successfully\s+(?:built|tagged))\s+(.+?)(?:\r?\n)?$`)
-
-	// Matches valid Dockerfile instructions (case-insensitive) to prevent false positives
-	// when parsing legacy "Step X/Y :" lines from unrelated tools.
-	buildKitInstruction = regexp.MustCompile(`(?i)^(?:RUN|COPY|ADD|FROM|WORKDIR|ENV|ARG|CMD|ENTRYPOINT|USER|EXPOSE|LABEL|HEALTHCHECK|SHELL|VOLUME|ONBUILD|STOPSIGNAL|MAINTAINER)\b`)
-
-	// Extracts step progress fractions like "2/5" inside bracketed stage descriptors.
-	buildKitFraction = regexp.MustCompile(`(?:^|\s)(\d+)/(\d+)(?:\]|\s|$)`)
-
-	// --- Docker Compose multiplexed log patterns ---
-
-	// Matches Docker Compose v1 (`web_1 | msg`) and v2 (`project-web-1  | msg` or `web-1 │ msg`)
-	// multiplexed container output. Requiring the replica suffix (`-\d+` or `_\d+`) avoids
-	// false positives on arbitrary shell pipelines.
-	dockerComposeLine = regexp.MustCompile(`^([a-zA-Z0-9][a-zA-Z0-9_.-]*[-_]\d+)\s+[|│]\s?(.*?)(?:\r?\n)?$`)
-
-	// Matches Docker Compose v2 lifecycle status lines:
-	// e.g. " ✔ Container myapp-db-1  Healthy", " ⠿ Network myapp_default  Creating"
-	dockerComposeLifecycle = regexp.MustCompile(`^\s*([✔⠿⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏+-])\s+(Container|Network|Volume)\s+(\S+)\s+(\S+)(?:\r?\n)?$`)
-
-	// Matches container exit notices emitted during `docker compose up`:
-	// e.g. "myapp-worker-1 exited with code 0" or "web-1 exited with code 137"
-	dockerComposeExit = regexp.MustCompile(`^([a-zA-Z0-9][a-zA-Z0-9_.-]*[-_]\d+)\s+exited with code\s+(\d+)(?:\r?\n)?$`)
-)
-
-// Curated high-contrast ANSI 256 colors for distinguishing Docker Compose services.
-// Using a package-level slice avoids allocating a new slice on every log line.
-var composePalette = []lipgloss.Color{
-	lipgloss.Color("39"),  // Deep sky blue
-	lipgloss.Color("42"),  // Spring green
-	lipgloss.Color("214"), // Warm amber
-	lipgloss.Color("141"), // Soft violet
-	lipgloss.Color("45"),  // Bright cyan
-	lipgloss.Color("204"), // Coral pink
-	lipgloss.Color("114"), // Sage green
-	lipgloss.Color("220"), // Gold
-}
-
-// Pre-allocated lipgloss styles for consistent, zero-allocation rendering.
-var (
-	dockerFinalErrorStyle = lipgloss.NewStyle().
-				Bold(true).
-				Foreground(lipgloss.Color("9")) // Bright red
-
-	dockerChildLabelStyle = lipgloss.NewStyle().
-				Foreground(lipgloss.Color("63")) // Royal blue/purple
-
-	dockerTreeBranchStyle = lipgloss.NewStyle().
-				Faint(true)
-
-	dockerStatusStepStyle = lipgloss.NewStyle().
-				Faint(true)
-
-	dockerSuccessBadgeStyle = lipgloss.NewStyle().
-				Bold(true).
-				Foreground(lipgloss.Color("10")) // Bright green
-
-	composePipeStyle = lipgloss.NewStyle().
-				Faint(true)
-
-	composeExitOKStyle = lipgloss.NewStyle().
-				Foreground(lipgloss.Color("10")) // Bright green
-
-	composeExitErrStyle = lipgloss.NewStyle().
-				Bold(true).
-				Foreground(lipgloss.Color("9")) // Bright red
-)
-
-// dockerBuildSteps is a stateful parser/formatter (Imperative Shell state tracker)
-// that normalizes BuildKit task IDs, legacy builder outputs, and Docker Compose
-// multiplexed container streams into structured terminal output.
 type dockerBuildSteps struct {
 	numbers        map[string]int
 	children       map[string]int
@@ -181,8 +70,6 @@ type dockerBuildSteps struct {
 	pnpmSessions   map[string]*pnpmSession
 }
 
-// newDockerBuildSteps initializes internal maps so writes never panic on a nil map.
-// In Go, reading from a nil map is safe, but writing to a nil map causes a runtime panic.
 func newDockerBuildSteps() *dockerBuildSteps {
 	return &dockerBuildSteps{
 		numbers:       make(map[string]int),

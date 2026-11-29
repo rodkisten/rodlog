@@ -12,7 +12,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// Mode controls how much transformation rodlog applies to the output stream.
 type Mode string
 
 const (
@@ -21,7 +20,6 @@ const (
 	Transform Mode = "transform"
 )
 
-// Tool identifies the CLI or build system that produced a log stream.
 type Tool string
 
 const (
@@ -39,7 +37,6 @@ const (
 	Generic    Tool = "generic"
 )
 
-// Level represents the semantic severity of a single log event.
 type Level string
 
 type DiagnosticDetail string
@@ -57,7 +54,6 @@ const (
 	Success Level = "success"
 )
 
-// Event represents a single classified line (and optional parsed Diagnostic) in the stream.
 type Event struct {
 	Diagnostic *Diagnostic
 	Sequence   uint64
@@ -123,19 +119,6 @@ var toolPatterns = map[Tool][]string{
 	NodeTest:   {"node --test", "✖ tests ", "ℹ tests ", "✖ failing tests:", "not ok "},
 }
 
-// toolPatterns holds lowercase substring signatures for conservative tool detection.
-var toolPatterns = map[Tool][]string{
-	NPM:        {"npm err!", "npm warn", "npm error", "npm run", "npm notice"},
-	TypeScript: {"error ts", "warning ts", "tsc ", ".tsx(", ".ts(", ".mts(", ".cts(", "found 1 error in", " errors in "},
-	GCloud:     {"gcloud ", "error: (gcloud", "warning: (gcloud", "updated property", "deploying container"},
-	Wrangler:   {"wrangler ", "cloudflare", "workers.dev", "wrangler.toml", "wrangler.jsonc", "✘ [error]", "▲ [warning]"},
-	Docker:     {"docker ", "step 1/", "=> [", "dockerfile:", "exporting layers", "writing image", "error: failed to solve:"},
-	Vitest:     {"vitest ", "vitest run", "❯ ", "test files ", "tests  ", "fail  "},
-	NodeTest:   {"node --test", "✖ tests ", "ℹ tests ", "✖ failing tests:", "not ok "},
-}
-
-// Detect inspects a log line and identifies the emitting tool conservatively.
-// Returns Generic when no strong signature is present.
 func Detect(s string) Tool {
 	if parseRustDiagnostic(s) != nil { return Rust }
 	if isPNPMOutput(s) { return PNPM }
@@ -248,10 +231,6 @@ func (e *Engine) Process(ctx context.Context, src io.Reader, dst io.Writer) erro
 			return readErr
 		}
 	}
-
-	_, err := fmt.Fprintf(sp.dst, "\n\x1b[1mDiagnostics: \x1b[31m%d errors\x1b[0m, \x1b[33m%d warnings\x1b[0m\n",
-		sp.counts[Error], sp.counts[Warning])
-	return err
 }
 
 type streamProcessor struct {

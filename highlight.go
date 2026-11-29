@@ -24,12 +24,6 @@ type highlightSpan struct {
 	priority   int
 }
 
-// diagnosticRules defines ordered semantic token matchers for CLI and CI logs.
-// Priorities (1-15) resolve overlapping matches deterministically:
-//   - 12-15: Critical compiler/runtime error codes & signals
-//   - 9-11:  File locations, stack coordinates, exit codes, HTTP 5xx
-//   - 6-8:   Severity keywords (ERROR, WARN, SUCCESS) & URLs
-//   - 2-5:   Dockerfile instructions, CLI tool names, durations/sizes
 var diagnosticRules = []highlightRule{
 	{
 		expression: regexp.MustCompile(`\b(?:ERESOLVE|ENOENT|EACCES|EPERM|EADDRINUSE|ECONNREFUSED|ETIMEDOUT|ENOMEM|SIGKILL|SIGTERM|OOMKilled|PERMISSION_DENIED|UNAUTHENTICATED|DEADLINE_EXCEEDED)\b`),
@@ -97,18 +91,10 @@ func highlightLine(s string) string {
 	return highlightLineWithColors(s, SemanticColors{})
 }
 
-// highlightLineWithColors highlights `s` using the default `diagnosticRules`
-// mapped through the caller's `SemanticColors` theme.
 func highlightLineWithColors(s string, palette SemanticColors) string {
 	return highlightWithRules(s, palette, diagnosticRules)
 }
 
-// highlightWithRules executes interval-based syntax/semantic highlighting over `s`.
-// Algorithm:
-//  1. Collect all regex match byte ranges [start, end) across all rules.
-//  2. Sort candidates by descending priority (ties broken by earliest start offset).
-//  3. Greedily accept non-overlapping intervals.
-//  4. Sort accepted intervals by ascending start offset and stitch the final string in one pass.
 func highlightWithRules(s string, palette SemanticColors, rules []highlightRule) string {
 	if s == "" || len(rules) == 0 {
 		return s

@@ -75,7 +75,7 @@ func highlightPNPMMode(input string, opts Options, includeTool bool) (string, bo
 	if m := pnpmDone.FindStringSubmatch(line); m != nil {
 		prefix := ""
 		if includeTool { prefix = wrapANSI(success, icons.Success+" pnpm") + "  " }
-		return prefix + wrapANSI(success, icons.Success+" done") + " " + dimDockerDuration(m[1]) + ending, true
+		return prefix + wrapANSI(success, icons.Success+" done") + " " + renderDuration(m[1], opts) + ending, true
 	}
 	if m := pnpmScope.FindStringSubmatch(line); m != nil {
 		return pnpmPrefix(info, opts, includeTool) + wrapANSI(muted, "scope") + " " + m[1] + ending, true
@@ -371,7 +371,7 @@ func (s *pnpmSession) renderSummary(opts Options) string {
 		fmt.Fprintf(&out, "    %s  %-12s %s\n",
 			wrapANSI(semanticColor(opts.SemanticColors.Success, "32"), icons.Success),
 			wrapANSI("1;"+semanticColor(opts.SemanticColors.Success, "32"), "pnpm"),
-			dimDockerDuration(s.Duration))
+			renderDuration(s.Duration, opts))
 	}
 	return out.String()
 }

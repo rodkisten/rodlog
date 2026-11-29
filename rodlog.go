@@ -535,35 +535,44 @@ func Render(ev Event, opts Options) []byte {
 		return []byte(ev.Text)
 	}
 
+	finalize := func(value string) []byte {
+		return []byte(decorateRenderedDurations(value, opts))
+	}
+
 	text := ev.Text
 	hasExistingANSI := ansiPattern.MatchString(text)
 
 	if ev.Diagnostic != nil && opts.Mode == Transform && !hasExistingANSI {
-		return renderLinkedDiagnostic(ev.Diagnostic, opts)
+		return finalize(string(renderLinkedDiagnostic(ev.Diagnostic, opts)))
 	}
 	if hasExistingANSI {
-		return []byte(text)
+		return finalize(text)
 	}
 
 	if opts.Mode == Transform {
 		if table, ok := JSONTable(strings.TrimSpace(text), opts.Color); ok {
-			return []byte(table)
+			return finalize(table)
 		}
 	}
 
 	if ev.Tool == Docker {
 		if colored, ok := highlightDocker(text); ok {
-			return []byte(colored)
+			return finalize(colored)
 		}
 	}
 	if ev.Tool == PNPM {
 		if colored, ok := highlightPNPM(text, opts); ok {
-			return []byte(colored)
+			return finalize(colored)
 		}
 	}
 
 	trimmedRight := strings.TrimRight(text, "\r\n")
 	lineEnding := text[len(trimmedRight):]
+
+	if prefix, command, ok := splitDisplayedCommand(trimmedRight); ok {
+		highlighted := highlightShellCommandAST(command, opts)
+		return finalize(prefix + renderCommandSurface(highlighted, opts) + lineEnding)
+	}
 
 	lang := opts.SyntaxTheme.Lexer
 	if lang == "" {
@@ -571,29 +580,29 @@ func Render(ev Event, opts Options) []byte {
 	}
 	if lang != "" {
 		if colored, err := SyntaxHighlightWithTheme(trimmedRight, lang, opts.SyntaxTheme); err == nil {
-			return []byte(colored + lineEnding)
+			return finalize(colored + lineEnding)
 		}
 	}
 
 	if opts.Preset != nil && isPresetSupportedTool(ev.Tool) {
 		if IsStepLine(text, ev.Tool, *opts.Preset) {
-			return []byte("\x1b[2;3m" + trimmedRight + "\x1b[0m" + lineEnding)
+			return finalize("\x1b[2;3m" + trimmedRight + "\x1b[0m" + lineEnding)
 		}
 		if colored := HighlightWithPreset(text, ev.Tool, *opts.Preset, opts.SemanticColors); colored != text {
-			return []byte(colored)
+			return finalize(colored)
 		}
 	}
 
 	if highlighted := highlightLineWithColors(text, opts.SemanticColors); highlighted != text {
-		return []byte(highlighted)
+		return finalize(highlighted)
 	}
 
 	color := resolveLevelColor(ev.Level, opts.SemanticColors)
 	if color == "" {
-		return []byte(text)
+		return finalize(text)
 	}
 
-	return []byte("\x1b[" + color + "m" + trimmedRight + "\x1b[0m" + lineEnding)
+	return finalize("\x1b[" + color + "m" + trimmedRight + "\x1b[0m" + lineEnding)
 }
 
 func isPresetSupportedTool(tool Tool) bool {

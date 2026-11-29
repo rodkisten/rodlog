@@ -138,7 +138,7 @@ func (s *dockerBuildSteps) format(text string) (string, bool) {
 			if m[2] == "CACHED" { symbol = icons.Info }
 			statusText := s.renderStatus(m[2])
 			stepLabel := wrapANSI("2", fmt.Sprintf("STEP %d", number))
-			duration := dimDockerDurationSuffix(m[3])
+			duration := renderDurationSuffix(m[3], s.opts)
 			prefix := ""
 			if session := s.pnpmSessions[m[1]]; session != nil {
 				prefix = session.flushPending(s.opts)
@@ -301,7 +301,7 @@ func renderDockerNestedStep(number, child int, elapsed string, tool, baseTool To
 	if opts.ASCIISymbols { branch = "+" }
 	prefix := "  " + wrapANSI("2", branch) + " " + wrapANSI("2", fmt.Sprintf("%d.%d", number, child))
 	if elapsed != "" {
-		prefix += "  " + dimDockerDuration(elapsed+"s")
+		prefix += "  " + renderDuration(elapsed+"s", opts)
 	}
 	if tool != Generic && tool != baseTool {
 		prefix += "  " + wrapANSI(semanticColor(opts.SemanticColors.Info, "36"), "◆ "+toolName(tool))
@@ -367,7 +367,7 @@ func renderDockerNestedDiagnostic(number, child int, elapsed string, tool, baseT
 	var meta strings.Builder
 	fmt.Fprintf(&meta, "  %s %s", wrapANSI("2", branch), wrapANSI("2", fmt.Sprintf("%d.%d", number, child)))
 	if elapsed != "" {
-		fmt.Fprintf(&meta, "  %s", dimDockerDuration(elapsed+"s"))
+		fmt.Fprintf(&meta, "  %s", renderDuration(elapsed+"s", opts))
 	}
 	if tool != Generic && tool != baseTool {
 		fmt.Fprintf(&meta, "  %s", wrapANSI(semanticColor(opts.SemanticColors.Info, "36"), "◆ "+toolName(tool)))
@@ -418,7 +418,7 @@ func renderDockerInstruction(command string, opts Options) string {
 			} else {
 				out.WriteString(continuation)
 			}
-			out.WriteString(line)
+			out.WriteString(renderCommandSurface(line, opts))
 			out.WriteByte('\n')
 		}
 		return out.String()
@@ -435,7 +435,7 @@ func renderDockerInstruction(command string, opts Options) string {
 			colored = strings.TrimRight(highlighted, "\r\n")
 		}
 		out.WriteString(prefix)
-		out.WriteString(colored)
+		out.WriteString(renderCommandSurface(colored, opts))
 		out.WriteByte('\n')
 	}
 	return out.String()
@@ -526,23 +526,6 @@ func wrapDockerPlain(text string, width int) []string {
 }
 
 
-func dimDockerDuration(value string) string {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return ""
-	}
-	return wrapANSI("2", value)
-}
-
-func dimDockerDurationSuffix(value string) string {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return ""
-	}
-	return "  " + dimDockerDuration(value)
-}
-
-
 func detectDockerRunTool(command string) Tool {
 	command = strings.TrimSpace(command)
 	if len(command) < 4 || !strings.EqualFold(command[:3], "RUN") || (len(command) > 3 && command[3] != ' ' && command[3] != '\t') {
@@ -594,7 +577,8 @@ func renderDockerNestedBody(tool Tool, body string, opts Options) string {
 		if opts.ASCIISymbols {
 			prompt = ">"
 		}
-		return wrapANSI("2", prompt) + " " + highlightShellCommandAST(command, opts)
+		highlighted := highlightShellCommandAST(command, opts)
+		return wrapANSI("2", prompt) + " " + renderCommandSurface(highlighted, opts)
 	}
 	if tool == Generic {
 		return strings.TrimRight(highlightLine(body), "\r\n")

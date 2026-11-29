@@ -354,8 +354,8 @@ func TestDockerDurationsAreAlwaysDimmed(t *testing.T) {
 	}
 	raw := out.String()
 	for _, duration := range []string{"0.2s", "14.7s"} {
-		if !strings.Contains(raw, "\x1b[2m"+duration+"\x1b[0m") {
-			t.Fatalf("duration %q is not faint:\n%q", duration, raw)
+		if !strings.Contains(raw, "\x1b[2m◷ "+duration+"\x1b[0m") {
+			t.Fatalf("duration %q is not clocked and faint:\n%q", duration, raw)
 		}
 	}
 	if strings.Contains(ansiPattern.ReplaceAllString(raw, ""), "0.146s") {
@@ -790,6 +790,9 @@ func TestDockerRunCommandUsesASTSemanticSyntaxHighlighting(t *testing.T) {
 	}
 	if !strings.Contains(raw, "\x1b[1;7;38;2;10;20;30m RUN \x1b[0m") {
 		t.Fatalf("RUN badge is not visually distinct:\n%q", raw)
+	}
+	if !strings.Contains(raw, "\x1b[2;"+commandSurfaceBackground+"m") {
+		t.Fatalf("command surface background missing:\n%q", raw)
 	}
 	if strings.Contains(plain, "-\n-prod") {
 		t.Fatalf("responsive wrapping split a long flag token:\n%s", plain)

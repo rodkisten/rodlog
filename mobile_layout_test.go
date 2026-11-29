@@ -25,7 +25,7 @@ func TestDockerChildUsesSeparateLines(t *testing.T) {
 	}
 	got, ok := s.format("#7 0.3 npm ERR! code ERESOLVE\n")
 	plain := ansiPattern.ReplaceAllString(got, "")
-	if !ok || !strings.Contains(plain, "ERESOLVE") || !strings.Contains(plain, "├ 1.1") {
+	if !ok || !strings.Contains(plain, "ERESOLVE") || !strings.Contains(plain, "├─ 1.1") {
 		t.Fatalf("child layout: %q", got)
 	}
 }

@@ -77,3 +77,16 @@ func TestVisibleANSITextOffsetsIgnoresControlSequences(t *testing.T) {
 		t.Fatalf("offset map length=%d want %d", len(offsets), len(plain)+1)
 	}
 }
+
+
+func TestDecorateRenderedDurationsIgnoresLiteralEscapedANSIFromDebugOutput(t *testing.T) {
+	input := `dump="\\x1b[1;35mhello\\x1b[0m" finished in 2.3s`
+	got := decorateRenderedDurations(input, Options{})
+	plain := ansiPattern.ReplaceAllString(got, "")
+	if strings.Contains(plain, "◷ 35m") || strings.Contains(plain, "◷ 0m") {
+		t.Fatalf("literal escaped ANSI was mistaken for elapsed time: %q", plain)
+	}
+	if !strings.Contains(plain, "◷ 2.3s") {
+		t.Fatalf("real duration was not decorated: %q", plain)
+	}
+}

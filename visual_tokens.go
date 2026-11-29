@@ -95,6 +95,9 @@ func decorateRenderedDurations(rendered string, opts Options) string {
 		if strings.HasSuffix(visiblePrefix, "◷ ") || strings.HasSuffix(visiblePrefix, "time ") {
 			continue
 		}
+		if insideLiteralANSIEscape(plain, start) {
+			continue
+		}
 
 		rawStart := offsets[start]
 		// Duration tokens are ASCII. Using the raw offset of the final visible
@@ -115,6 +118,31 @@ func decorateRenderedDurations(rendered string, opts Options) string {
 	}
 	out.WriteString(rendered[cursor:])
 	return out.String()
+}
+
+func insideLiteralANSIEscape(text string, offset int) bool {
+	if offset <= 0 || offset > len(text) {
+		return false
+	}
+	prefix := text[:offset]
+	markers := []string{"\\x1b[", "\\u001b[", "\\033["}
+	last := -1
+	markerLen := 0
+	for _, marker := range markers {
+		if index := strings.LastIndex(prefix, marker); index > last {
+			last = index
+			markerLen = len(marker)
+		}
+	}
+	if last < 0 {
+		return false
+	}
+	for _, ch := range prefix[last+markerLen:] {
+		if (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') {
+			return false
+		}
+	}
+	return true
 }
 
 // visibleANSITextOffsets strips CSI/OSC control sequences logically while

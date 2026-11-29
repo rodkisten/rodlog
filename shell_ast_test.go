@@ -48,3 +48,22 @@ func TestHighlightShellCommandASTPreservesQuotedOperators(t *testing.T) {
 		t.Fatalf("quoted operator must not be highlighted as shell syntax: %q", got)
 	}
 }
+
+
+func TestShellExecutionPlanPreservesBinaryConnectorSemantics(t *testing.T) {
+	source := "echo a && echo b || printf c | cat; echo done"
+	plan, err := shellExecutionPlan(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantConnectors := []string{"", "&&", "||", "|", ";"}
+	wantSources := []string{"echo a", "echo b", "printf c", "cat", "echo done"}
+	if len(plan) != len(wantSources) {
+		t.Fatalf("plan=%+v want %d nodes", plan, len(wantSources))
+	}
+	for i := range wantSources {
+		if plan[i].Connector != wantConnectors[i] || plan[i].Source != wantSources[i] {
+			t.Fatalf("node %d=%+v want connector=%q source=%q", i, plan[i], wantConnectors[i], wantSources[i])
+		}
+	}
+}

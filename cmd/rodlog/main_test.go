@@ -134,7 +134,7 @@ func stripANSIForTest(input string) string {
 }
 
 
-func TestLegacyDockerSeparatorColorConfigDoesNotTintResponsiveDivider(t *testing.T) {
+func TestLegacyDockerSeparatorColorConfigDoesNotCreateDefaultDivider(t *testing.T) {
 	dir := t.TempDir()
 	cfg := dir + "/rodlog.toml"
 	if err := os.WriteFile(cfg, []byte(`
@@ -145,7 +145,6 @@ separator = "#7AA2F7"
 `), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("COLUMNS", "50")
 	var out, errs bytes.Buffer
 	input := "#1 [build 1/2] RUN echo one\n#1 DONE 0.1s\n#2 [build 2/2] RUN echo two\n"
 	status := run([]string{
@@ -157,29 +156,32 @@ separator = "#7AA2F7"
 	if status != 0 {
 		t.Fatalf("status=%d err=%q", status, errs.String())
 	}
-	raw := out.String()
-	if strings.Contains(raw, "\x1b[2;38;2;122;162;247m"+strings.Repeat("┄", 40)) {
-		t.Fatalf("legacy blue Docker separator leaked into responsive divider: %q", raw)
+	plain := stripANSIForTest(out.String())
+	if strings.Contains(plain, strings.Repeat("┄", 8)) {
+		t.Fatalf("legacy separator color unexpectedly created a default divider: %q", plain)
 	}
-	if !strings.Contains(raw, "\x1b[2;90m"+strings.Repeat("┄", 40)) {
-		t.Fatalf("responsive divider did not use neutral gray: %q", raw)
+	for _, want := range []string{"● STEP 1", "● STEP 2", "├─", "╰─"} {
+		if !strings.Contains(plain, want) {
+			t.Fatalf("timeline symbol %q missing: %q", want, plain)
+		}
 	}
 }
 
-func TestExplicitDockerDividerColorStillOverridesMuted(t *testing.T) {
-	t.Setenv("COLUMNS", "50")
+func TestExplicitDockerDividerColorStylesExplicitSeparator(t *testing.T) {
 	var out, errs bytes.Buffer
 	input := "#1 [build 1/2] RUN echo one\n#1 DONE 0.1s\n#2 [build 2/2] RUN echo two\n"
 	status := run([]string{
 		"--mode=transform",
 		"--tool=docker",
 		"--color=always",
+		"--docker-separator=++++",
 		"--docker-divider-color=#AABBCC",
 	}, strings.NewReader(input), &out, &errs)
 	if status != 0 {
 		t.Fatalf("status=%d err=%q", status, errs.String())
 	}
-	if !strings.Contains(out.String(), "\x1b[2;38;2;170;187;204m"+strings.Repeat("┄", 40)) {
-		t.Fatalf("explicit divider color override missing: %q", out.String())
+	if !strings.Contains(out.String(), "++++") ||
+		!strings.Contains(out.String(), "\x1b[38;2;170;187;204m") {
+		t.Fatalf("explicit separator color override missing: %q", out.String())
 	}
 }

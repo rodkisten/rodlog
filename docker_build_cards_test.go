@@ -14,15 +14,15 @@ func TestDockerBuildStepCards(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := output.String()
+	plain := ansiPattern.ReplaceAllString(got, "")
 	for _, expected := range []string{"● STEP 1", "● STEP 2", "FROM", "▶", "RUN", "DONE"} {
-		if !strings.Contains(got, expected) {
-			t.Errorf("missing %q in %q", expected, got)
+		if !strings.Contains(plain, expected) {
+			t.Errorf("missing %q in %q", expected, plain)
 		}
 	}
-	if strings.Contains(got, "#9 [builder") {
-		t.Errorf("raw header leaked: %q", got)
+	if strings.Contains(plain, "#9 [builder") {
+		t.Errorf("raw header leaked: %q", plain)
 	}
-	plain := ansiPattern.ReplaceAllString(got, "")
 	if strings.Count(plain, "STEP 2") != 2 {
 		t.Errorf("expected one STEP 2 header plus one status footer: %q", plain)
 	}
@@ -137,6 +137,7 @@ func TestDockerCustomColors(t *testing.T) {
 		Separator:       "38;2;4;5;6",
 	})
 	steps.opts.DockerDividerColor = "38;2;4;5;6"
+	steps.separator = "===="
 	header, ok := steps.format("#8 [build 1/2] RUN echo hello\n")
 	if !ok || !strings.Contains(ansiPattern.ReplaceAllString(header, ""), "STEP 1") {
 		t.Fatalf("timeline header missing: %q", header)
@@ -146,8 +147,8 @@ func TestDockerCustomColors(t *testing.T) {
 		t.Fatalf("custom status color missing: %q", status)
 	}
 	second, ok := steps.format("#9 [build 2/2] RUN echo world\n")
-	if !ok || !strings.Contains(second, "\x1b[2;38;2;4;5;6m") {
-		t.Fatalf("custom faint separator color missing between top-level steps: %q", second)
+	if !ok || !strings.Contains(second, "====") || !strings.Contains(second, "\x1b[38;2;4;5;6m") {
+		t.Fatalf("custom separator/color missing between top-level steps: %q", second)
 	}
 }
 
@@ -207,13 +208,12 @@ func TestEngineDockerHexColors(t *testing.T) {
 	if strings.Contains(output.String(), "\x1b[38;2;167;139;250m") {
 		t.Fatalf("legacy Docker separator palette must not tint responsive divider: %q", output.String())
 	}
-	for _, expected := range []string{
-		"\x1b[38;2;74;222;128m",
-		"\x1b[2;90m",
-	} {
-		if !strings.Contains(output.String(), expected) {
-			t.Errorf("missing configured color %q in %q", expected, output.String())
-		}
+	if !strings.Contains(output.String(), "\x1b[38;2;74;222;128m") {
+		t.Errorf("missing configured DONE color in %q", output.String())
+	}
+	plain := ansiPattern.ReplaceAllString(output.String(), "")
+	if strings.Contains(plain, strings.Repeat("┄", 8)) {
+		t.Fatalf("default timeline unexpectedly rendered a horizontal separator: %q", plain)
 	}
 }
 
@@ -224,7 +224,7 @@ func TestDockerNestedBuildKitOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 	plain := ansiPattern.ReplaceAllString(out.String(), "")
-	for _, expected := range []string{"STEP 1", "load build definition", "├ 1.1", "transferring dockerfile: 615B done", "load metadata", "load .dockerignore", "├ 3.1", "transferring context: 2B done", "STEP 7", "├ 7.1", "npm ERR! code ERESOLVE", "STEP 4 ERROR", "exit code: 1"} {
+	for _, expected := range []string{"STEP 1", "load build definition", "├─  1.1", "transferring dockerfile: 615B done", "load metadata", "load .dockerignore", "├─  3.1", "transferring context: 2B done", "STEP 7", "├─  7.1", "npm ERR! code ERESOLVE", "STEP 4 ERROR", "exit code: 1"} {
 		if !strings.Contains(plain, expected) {
 			t.Errorf("missing %q in output: %s", expected, plain)
 		}
@@ -307,7 +307,7 @@ func TestDockerNestedSymbolsRespectASCII(t *testing.T) {
 			t.Fatalf("unicode symbol %q leaked in ASCII mode: %q", forbidden, plain)
 		}
 	}
-	for _, want := range []string{"> STEP 1", "workspace", "install", "resolved", "1", "9", "pnpm", "1.1s"} {
+	for _, want := range []string{"o STEP 1", "workspace", "install", "resolved", "1", "9", "pnpm", "1.1s"} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("missing ASCII pnpm state %q in %q", want, plain)
 		}
@@ -381,7 +381,7 @@ func TestDockerNestedLayoutIsCompactAndDepthBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	plain := ansiPattern.ReplaceAllString(out.String(), "")
-	for _, want := range []string{"├ 1.1", "◆ tsc", "├─ 1.2", "TS2322"} {
+	for _, want := range []string{"├─  1.1", "◆ tsc", "├─  1.2", "TS2322"} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("missing compact nested fragment %q:\n%s", want, plain)
 		}
@@ -632,7 +632,7 @@ func TestDockerStructuredTransportKeepsSourceFrameFixesAndRelatedInterface(t *te
 	plain := ansiPattern.ReplaceAllString(raw, "")
 
 	for _, want := range []string{
-		"STEP 1", "├─ 1.2", "◆ tsc",
+		"STEP 1", "├─  1.2", "◆ tsc",
 		strings.Repeat("┄", responsiveDividerWidth(Options{})), "✖ ERROR", "[TS2322]",
 		"41 |", "42 |", "43 |",
 		"Quick fix: Change value to a string",

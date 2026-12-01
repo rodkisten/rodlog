@@ -10,7 +10,7 @@ import (
 var (
 	pnpmProgress         = regexp.MustCompile(`^Progress:\s+resolved\s+(\d+),\s+reused\s+(\d+),\s+downloaded\s+(\d+),\s+added\s+(\d+)(?:,\s+done)?$`)
 	pnpmPackages         = regexp.MustCompile(`^Packages:\s+([+-]\d+).*$`)
-	pnpmDone             = regexp.MustCompile(`^Done in\s+([^\s]+)(?:\s+using\s+pnpm)?$`)
+	pnpmDone             = regexp.MustCompile(`^Done in\s+([^\s]+)(?:\s+using\s+pnpm(?:\s+v?[^\s]+)?)?$`)
 	pnpmScope            = regexp.MustCompile(`^Scope:\s+(.+)$`)
 	pnpmDeprecated       = regexp.MustCompile(`^(?:WARN\s+)?(\d+)\s+deprecated subdependencies found$`)
 	pnpmCorepackDownload = regexp.MustCompile(`^!\s+Corepack is about to download\s+(.*/pnpm-([^/]+)\.tgz)$`)
@@ -90,7 +90,7 @@ func highlightPNPMMode(input string, opts Options, includeTool bool) (string, bo
 		return pnpmStatusPrefix(success, icons.Success, includeTool) +
 			wrapANSI(success, icons.Success+" "+line) + ending, true
 	}
-	if strings.Contains(line, "peer dependencies") {
+	if strings.HasPrefix(line, "Issues with peer dependencies found") {
 		return pnpmStatusPrefix(warning, icons.Warning, includeTool) +
 			wrapANSI(warning, icons.Warning+" "+line) + ending, true
 	}
@@ -124,7 +124,7 @@ func pnpmPrefix(color string, opts Options, includeTool bool) string {
 }
 
 func pnpmProgressCount(input string) int {
-	m := pnpmProgress.FindStringSubmatch(strings.TrimSpace(input))
+	m := pnpmProgress.FindStringSubmatch(stripANSITrimmed(input))
 	if m == nil {
 		return 0
 	}

@@ -11,7 +11,7 @@ import (
 func matchChoice(choice CommandChoice, typo string) matching.Result {
  context:=0.5
  switch choice.Source {
- case "help":context=1
+ case "help", "git inventory", "native diagnostic":context=1
  case "completion cache":context=0.9
  case "curated reference":context=0.8
  }

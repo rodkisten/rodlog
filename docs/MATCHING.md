@@ -54,3 +54,7 @@ Commands, flags and subcommands using nearestCommand now share matching.Suggest.
 ## Git candidate isolation
 
 Git uses a conservative known-command allowlist for help and native diagnostic candidates. Untyped Git completion subcommand entries are bypassed, including existing caches; flag completion is unchanged. This intentionally excludes custom aliases and external Git commands until typed inventory is available. Native suggestions are literal validated names and pass the shared typo guard. No command is executed.
+
+## Dynamic Git provider
+
+Git inventory uses `git --list-cmds=main,others,alias` with a 350 ms timeout. Names come from Git; existing metadata supplies descriptions only. Empty or failed discovery falls back to the known-command allowlist. No alias or discovered command is executed. Inventory caching and other providers remain future work.

@@ -297,11 +297,13 @@ func (s *pnpmSession) consume(body string, opts Options) (string, bool) {
 }
 
 func stripANSITrimmed(value string) string {
-	// Plain text needs no escape-sequence parser.
-	if !strings.ContainsAny(value, "\x1b\u0090\u0098\u009b\u009d\u009e\u009f") {
-		return strings.TrimSpace(value)
+	// Scan bytes rather than runes: terminal controls may be raw C1 bytes.
+	for i := 0; i < len(value); i++ {
+		if value[i] < 0x20 || (value[i] >= 0x7f && value[i] <= 0x9f) {
+			return strings.TrimSpace(ansi.Strip(value))
+		}
 	}
-	return strings.TrimSpace(ansi.Strip(value))
+	return strings.TrimSpace(value)
 }
 
 func atoiPNPM(value string) int {

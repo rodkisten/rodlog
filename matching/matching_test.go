@@ -17,4 +17,4 @@ func TestHybrid(t *testing.T){
  if exact.Score!=1||typo.Score<=unrelated.Score{t.Fatalf("unexpected scores: %+v %+v %+v",exact,typo,unrelated)}
  if Score("git",Candidate{Name:"git",Context:99,Frequency:99}).Score!=1{t.Fatal("exact match should remain perfect")}
 }
-func BenchmarkDamerau(b *testing.B){for b.Loop(){DamerauLevenshtein("subcomamnd","subcommand")}}
+func BenchmarkDamerau(b *testing.B){for i:=0;i<b.N;i++{DamerauLevenshtein("subcomamnd","subcommand")}}

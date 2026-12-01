@@ -37,6 +37,9 @@ func subcommandChoices(args []string, message string) []CommandChoice {
 	if tool == "git" {
 		return rankedChoices(gitProviderChoices(choices), call.Args[1].Lit())
 	}
+	if discovered := discoverToolChoices(tool); len(discovered) > 0 {
+		return rankedChoices(mergeCommandChoices(discovered, documentedChoices(tool)), call.Args[1].Lit())
+	}
 	cache := os.Getenv("RODLOG_COMPLETION_CACHE")
 	if cache == "" {
 		if dir, err := os.UserCacheDir(); err == nil {

@@ -62,3 +62,7 @@ Git inventory uses `git --list-cmds=main,others,alias` with a 350 ms timeout. Na
 ## Shared provider transport
 
 Native providers implement inventoryProvider. The shared transport bounds stdout during collection (256 KiB), sets a 350 ms context deadline and a bounded pipe wait. Git is the first consumer. Persistent caching is intentionally deferred until scope keys account for repository-local aliases and PATH changes.
+
+## Additional native providers
+
+Go help, Cargo --list, Docker --help and pnpm --help use the bounded transport. Go and Cargo parse explicit command sections; Docker and pnpm reuse the help parser. Successful discovery bypasses untyped completion entries and merges curated metadata. Failed or unsupported output retains existing fallback. No persistent cache is introduced. Help formats vary by version and locale; fixtures are not live integration tests.

@@ -5,7 +5,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"unicode"
 
@@ -51,9 +50,6 @@ func subcommandChoices(args []string, message string) []CommandChoice {
 	names, _ := loadCompletionCandidates(cache, tool+"::subcommands")
 	var choices []CommandChoice
 	for _, name := range names {
-		if len(choices) >= 6 {
-			break
-		}
 		if name == "" || name != strings.ToLower(name) || strings.ContainsAny(name, " \t\r\n") {
 			continue
 		}
@@ -64,7 +60,7 @@ func subcommandChoices(args []string, message string) []CommandChoice {
 		}
 		choices = append(choices, choice)
 	}
-	return choices
+	return rankedChoices(choices, call.Args[1].Lit())
 }
 
 func mergeCommandChoices(primary, fallback []CommandChoice) []CommandChoice {
@@ -80,24 +76,6 @@ func mergeCommandChoices(primary, fallback []CommandChoice) []CommandChoice {
 		}
 	}
 	return result
-}
-
-func rankedChoices(choices []CommandChoice, typo string) []CommandChoice {
-	result := append([]CommandChoice(nil), choices...)
-	sort.SliceStable(result, func(i, j int) bool {
-		return choiceRank(result[i].Name, typo) < choiceRank(result[j].Name, typo)
-	})
-	return result[:min(6, len(result))]
-}
-
-func choiceRank(name, typo string) int {
-	if name == typo {
-		return 0
-	}
-	if oneEdit(name, typo) {
-		return 1
-	}
-	return 2
 }
 
 func renderSubcommandChoices(w io.Writer, args []string, message string) {

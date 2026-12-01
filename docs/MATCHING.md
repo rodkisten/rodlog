@@ -1,0 +1,40 @@
+# 🦫 Rodlog matching engine
+
+The `matching` Go package implements unrestricted Damerau-Levenshtein edit
+distance, prefix affinity, QWERTY proximity, source confidence and optional
+caller-provided frequency.
+
+## Weights
+
+- Edit similarity: 40%
+- Prefix: 20%
+- Context/source confidence: 20%
+- Keyboard proximity: 10%
+- Optional frequency: 10%
+
+These are initial heuristic weights, not benchmark-derived or learned weights.
+No terminal history is collected or persisted. When frequency is unavailable,
+the signal stays zero. Source confidence is derived from existing help files,
+completion caches and curated references.
+
+## Integration
+
+`cmd/rodlog/shell_matching.go` ranks the subcommands returned by
+`rodlog shell recover-choices TOOL TYPO` using the engine. The JSON
+response format is unchanged (version 1), preserving Rodtui clients.
+Completion-only candidates use the same ranking and are no longer limited
+before sorting.
+
+The automatic single correction remains deliberately conservative until
+confidence and ambiguity thresholds are evaluated. The suggestion engine
+does not execute commands or shell completion scripts.
+
+## Test
+
+```sh
+go test ./...
+go test ./matching -bench=. -benchmem
+```
+
+Future work: tune ranking against a typo corpus, expose score diagnostics
+without breaking the public response and add an opt-in source of frequency.

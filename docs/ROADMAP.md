@@ -9,3 +9,11 @@
 - [x] Docker BuildKit + Docker Compose multiplexed log formatting
 - [ ] Python tracebacks and pytest/unittest adapters
 - [ ] SARIF export and signed release provenance
+
+## Shell diagnostics
+
+- [x] Hybrid Damerau-Levenshtein ranking for subcommand choices
+- [x] Stable source-aware scoring; no shell-history collection
+- [x] Matcher tests, benchmark and documentation
+- [ ] Confidence-based automatic corrections and ambiguity handling
+- [ ] Rodtui/ZLE interactive selection and buffer-only replacement

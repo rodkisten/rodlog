@@ -70,3 +70,7 @@ Go help, Cargo --list, Docker --help and pnpm --help use the bounded transport. 
 ## Inventory cache v1
 
 Successful bounded discovery output is cached for 30 seconds under the user cache directory, isolated by executable path/mtime, arguments, working directory and selected environment variables. Writes use private temporary files and atomic rename. Inline Git config bypasses caching. Set `RODLOG_INVENTORY_CACHE=off` to disable. Config file edits and extension installation can remain stale until TTL expires; cache cleanup and typed argument/flag registry are pending.
+
+## Typed recovery candidates (foundation)
+
+The v1 command choice gains an optional `kind` field. Subcommand discovery labels its results `subcommand`; the enum reserves command, alias, flag, argument and value for future producers. Existing fields remain unchanged. Alias-specific classification and nested argument discovery are not yet implemented. Consumers that reject unknown fields must update before consuming the extended payload.

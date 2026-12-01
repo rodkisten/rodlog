@@ -12,13 +12,15 @@ import (
 )
 
 type CommandChoice struct {
+	Kind CandidateKind `json:"kind,omitempty"`
 	Name string `json:"name"`
 	Description string `json:"description,omitempty"`
 	Argv []string `json:"argv"`
 	Source string `json:"source"`
 }
 
-func subcommandChoices(args []string, message string) []CommandChoice {
+func subcommandChoices(args []string, message string) (result []CommandChoice) {
+	defer func() { for i := range result { result[i].Kind = CandidateSubcommand } }()
 	source := shellCommandArgument(args)
 	if source == "" || len(source) > 16384 {
 		return nil

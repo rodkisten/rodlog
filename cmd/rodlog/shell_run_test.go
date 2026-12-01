@@ -33,7 +33,7 @@ func TestStderrTailBounded(t *testing.T) {
 	var tail stderrTail
 	tail.Write(bytes.Repeat([]byte("a"), 100000))
 	tail.Write([]byte("end"))
-	if len(tail.data) != 65536 || !bytes.HasSuffix(tail.data, []byte("end")) {
+	if tail.dropped != 34467 || len(tail.data) != 65536 || !bytes.HasSuffix(tail.data, []byte("end")) {
 		t.Fatal("incorrect bounded tail")
 	}
 }

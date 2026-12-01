@@ -13,16 +13,19 @@ import (
 
 // stderrTail retains only a bounded suffix while the original stream is forwarded.
 type stderrTail struct {
-	data []byte
+	data    []byte
+	dropped int
 }
 
 func (t *stderrTail) Write(p []byte) (int, error) {
 	const limit = 64 * 1024
 	if len(p) >= limit {
+		t.dropped += len(t.data) + len(p) - limit
 		t.data = append(t.data[:0], p[len(p)-limit:]...)
 		return len(p), nil
 	}
 	if excess := len(t.data) + len(p) - limit; excess > 0 {
+		t.dropped += excess
 		copy(t.data, t.data[excess:])
 		t.data = t.data[:len(t.data)-excess]
 	}
@@ -53,6 +56,9 @@ func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stder
 	err := cmd.Run()
 	if err == nil {
 		if !fullOutput {
+			if tail.dropped > 0 {
+				fmt.Fprintf(stderr, "[rodlog: %d earlier stderr bytes omitted; use RODLOG_SHELL_FULL_OUTPUT=1]\n", tail.dropped)
+			}
 			_, _ = stderr.Write(tail.data)
 		}
 		return 0
@@ -111,6 +117,9 @@ func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stder
 		output := ""
 		if index == len(found)-1 && !fullOutput && len(tail.data) > 0 {
 			output = compactShellOutput(string(tail.data))
+			if tail.dropped > 0 {
+				output = fmt.Sprintf("… %d earlier stderr bytes omitted\n%s", tail.dropped, output)
+			}
 		}
 		fmt.Fprintln(stderr, renderShellDiagnostic(item, stderr, inlineShellSource(args), shellDiagnosticSections(stderr, choices, output)))
 	}

@@ -102,9 +102,22 @@ func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stder
 		}
 	}
 	found := collectShellDiagnostics(shell, lines, status)
-	if capture.file != nil && tail.dropped > 0 && !capture.streaming {
+	if capture.file != nil && tail.dropped > 0 {
 		if _, seekErr := capture.file.Seek(0, io.SeekStart); seekErr == nil {
-			found = scanShellDiagnostics(shell, capture.file, status)
+			early := scanShellDiagnostics(shell, capture.file, status)
+			for _, item := range found {
+				duplicate := false
+				for _, prior := range early {
+					if prior.File == item.File && prior.Line == item.Line && prior.Code == item.Code && prior.Message == item.Message {
+						duplicate = true
+						break
+					}
+				}
+				if !duplicate && len(early) < 32 {
+					early = append(early, item)
+				}
+			}
+			found = early
 		}
 	}
 	if len(found) == 0 {
@@ -186,6 +199,7 @@ type stderrSpool struct {
 const stderrSpoolLimit = 16 * 1024 * 1024
 
 func (s *stderrSpool) Write(p []byte) (int, error) {
+	originalLen := len(p)
 	_, _ = s.tail.Write(p)
 	if s.full || s.streaming {
 		_, _ = s.output.Write(p)
@@ -209,5 +223,5 @@ func (s *stderrSpool) Write(p []byte) (int, error) {
 		_, _ = s.output.Write(p)
 	}
 	s.streaming = true
-	return len(p), nil
+	return originalLen, nil
 }

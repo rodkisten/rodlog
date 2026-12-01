@@ -87,3 +87,27 @@ func TestShellRunReportsMissingCommandAndFile(t *testing.T) {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
 }
+
+func TestStderrTailCompleteLines(t *testing.T) {
+	const limit = 64 * 1024
+	for _, tc := range []struct {
+		name string
+		prefix string
+		want string
+	}{
+		{"boundary", "discard\n", strings.Repeat("x", limit-1)+"\n"},
+		{"fragment", "discard", "complete\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var tail stderrTail
+			if tc.name == "boundary" {
+				_, _ = tail.Write([]byte(tc.prefix + tc.want))
+			} else {
+				_, _ = tail.Write([]byte(tc.prefix + strings.Repeat("x", limit-len(tc.want)-1)+"\n"+tc.want))
+			}
+			if got := string(tail.completeLines()); got != tc.want {
+				t.Fatalf("complete lines mismatch: got %d bytes, want %d", len(got), len(tc.want))
+			}
+		})
+	}
+}

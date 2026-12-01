@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 var (
@@ -28,7 +30,11 @@ var pnpmContextPrefixes = []string{
 }
 
 func isPNPMOutput(input string) bool {
-	line := stripANSITrimmed(input)
+	return isCleanPNPMOutput(stripANSITrimmed(input))
+}
+
+// isCleanPNPMOutput expects a normalized line, avoiding repeated ANSI parsing.
+func isCleanPNPMOutput(line string) bool {
 	if line == "" {
 		return false
 	}
@@ -55,7 +61,7 @@ func highlightPNPMMode(input string, opts Options, includeTool bool) (string, bo
 	trimmedRight := strings.TrimRight(input, "\r\n")
 	ending := input[len(trimmedRight):]
 	line := stripANSITrimmed(trimmedRight)
-	if !isPNPMOutput(line) {
+	if !isCleanPNPMOutput(line) {
 		return "", false
 	}
 
@@ -291,7 +297,11 @@ func (s *pnpmSession) consume(body string, opts Options) (string, bool) {
 }
 
 func stripANSITrimmed(value string) string {
-	return strings.TrimSpace(ansiPattern.ReplaceAllString(value, ""))
+	// Plain text needs no escape-sequence parser.
+	if !strings.ContainsAny(value, "\x1b\u0090\u0098\u009b\u009d\u009e\u009f") {
+		return strings.TrimSpace(value)
+	}
+	return strings.TrimSpace(ansi.Strip(value))
 }
 
 func atoiPNPM(value string) int {

@@ -74,3 +74,16 @@ func TestScanShellDiagnosticsSkipsOversizedLinesAndDuplicates(t *testing.T) {
 		t.Fatalf("unexpected diagnostics: %+v", got)
 	}
 }
+
+func TestShellRunReportsMissingCommandAndFile(t *testing.T) {
+	t.Setenv("RODLOG_SHELL_FULL_OUTPUT", "0")
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("sh unavailable")
+	}
+	var out, errOut bytes.Buffer
+	payload := "missing_tool: command not found\ncat: /missing: No such file or directory\n"
+	code := runShellCommand("sh", []string{"-c", "cat >&2; exit 1"}, strings.NewReader(payload), &out, &errOut)
+	if code != 1 || !strings.Contains(errOut.String(), "SH_COMMAND_NOT_FOUND") || !strings.Contains(errOut.String(), "SH_FILE_NOT_FOUND") {
+		t.Fatalf("code=%d stderr=%q", code, errOut.String())
+	}
+}

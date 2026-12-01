@@ -123,7 +123,7 @@ func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stder
 		}
 	}
 	collector.finishLine()
-	found := collectShellDiagnostics(shell, collector.lines, status)
+	found := collector.set.withStatus(status)
 	if len(found) == 0 {
 		found = append(found, d)
 	}
@@ -161,13 +161,8 @@ func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stder
 // Oversized lines are skipped rather than interpreted as partial diagnostics.
 func scanShellDiagnostics(shell string, source io.Reader, status int) []diagnostics.Diagnostic {
 	reader := bufio.NewReaderSize(source, 64*1024)
-	var result []diagnostics.Diagnostic
-	type key struct {
-		file, code, message string
-		line                int
-	}
-	seen := make(map[key]bool)
-	for len(result) < 32 {
+	var set diagnosticSet
+	for len(set.items) < maxShellDiagnostics {
 		line, prefix, err := reader.ReadLine()
 		if err != nil {
 			break
@@ -178,15 +173,9 @@ func scanShellDiagnostics(shell string, source io.Reader, status int) []diagnost
 			}
 			continue
 		}
-		for _, d := range collectShellDiagnostics(shell, []string{string(line)}, status) {
-			k := key{d.File, d.Code, d.Message, d.Line}
-			if !seen[k] {
-				seen[k] = true
-				result = append(result, d)
-			}
-		}
+		set.add(shell, string(line))
 	}
-	return result
+	return set.withStatus(status)
 }
 
 // stderrSpool bounds disk usage and switches to streaming on overflow.
@@ -240,18 +229,12 @@ type stderrDiagnostics struct {
 	shell     string
 	pending   []byte
 	oversized bool
-	lines     []string
+	set       diagnosticSet
 }
 
 func (c *stderrDiagnostics) finishLine() {
-	if !c.oversized && len(c.pending) > 0 && len(c.lines) < 32 {
-		line := string(c.pending)
-		if len(collectShellDiagnostics(c.shell, []string{line}, 1)) > 0 {
-			candidate := append(c.lines, line)
-			if len(collectShellDiagnostics(c.shell, candidate, 1)) > len(c.lines) {
-				c.lines = candidate
-			}
-		}
+	if !c.oversized && len(c.pending) > 0 {
+		c.set.add(c.shell, string(c.pending))
 	}
 	c.pending = c.pending[:0]
 	c.oversized = false
@@ -259,7 +242,7 @@ func (c *stderrDiagnostics) finishLine() {
 
 func (c *stderrDiagnostics) write(p []byte) {
 	for _, b := range p {
-		if len(c.lines) >= 32 {
+		if len(c.set.items) >= maxShellDiagnostics {
 			return
 		}
 		if b == '\n' {

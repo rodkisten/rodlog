@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"fmt"
 	"io"
 	"os"
@@ -16,22 +17,41 @@ import (
 type stderrTail struct {
 	data    []byte
 	dropped int
+	partial bool
 }
 
 func (t *stderrTail) Write(p []byte) (int, error) {
 	const limit = 64 * 1024
 	if len(p) >= limit {
+		cut := len(p) - limit
+		if cut > 0 {
+			t.partial = p[cut-1] != '\n'
+		} else if len(t.data) > 0 {
+			t.partial = t.data[len(t.data)-1] != '\n'
+		}
 		t.dropped += len(t.data) + len(p) - limit
 		t.data = append(t.data[:0], p[len(p)-limit:]...)
 		return len(p), nil
 	}
 	if excess := len(t.data) + len(p) - limit; excess > 0 {
+		t.partial = t.data[excess-1] != '\n'
 		t.dropped += excess
 		copy(t.data, t.data[excess:])
 		t.data = t.data[:len(t.data)-excess]
 	}
 	t.data = append(t.data, p...)
 	return len(p), nil
+}
+
+// completeLines excludes a leading fragment only when a line was cut.
+func (t *stderrTail) completeLines() []byte {
+	if !t.partial {
+		return t.data
+	}
+	if i := bytes.IndexByte(t.data, '\n'); i >= 0 {
+		return t.data[i+1:]
+	}
+	return nil
 }
 
 func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
@@ -85,7 +105,7 @@ func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stder
 			status = 127
 		}
 	}
-	lines := strings.Split(strings.TrimSpace(string(tail.data)), "\n")
+	lines := strings.Split(strings.TrimSpace(string(tail.completeLines())), "\n")
 	d := diagnostics.Analyze(shell, lines[len(lines)-1], status)
 	for i := len(lines) - 1; i >= 0; i-- {
 		candidate := diagnostics.Analyze(shell, lines[i], status)
@@ -127,7 +147,7 @@ func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stder
 		}
 		output := ""
 		if index == len(found)-1 && !fullOutput && !capture.streaming && len(tail.data) > 0 {
-			output = compactShellOutput(string(tail.data))
+			output = compactShellOutput(string(tail.completeLines()))
 			if tail.dropped > 0 {
 				output = fmt.Sprintf("… %d earlier stderr bytes omitted\n%s", tail.dropped, output)
 			}

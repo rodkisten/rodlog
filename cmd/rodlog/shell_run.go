@@ -49,7 +49,8 @@ func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stder
 	cmd.Stdout = stdout
 	var tail stderrTail
 	fullOutput := os.Getenv("RODLOG_SHELL_FULL_OUTPUT") == "1"
-	capture := &stderrSpool{tail: &tail, output: stderr, full: fullOutput}
+	collector := &stderrDiagnostics{shell: shell}
+	capture := &stderrSpool{tail: &tail, output: stderr, full: fullOutput, collector: collector}
 	if file, createErr := os.CreateTemp("", "rodlog-stderr-*"); createErr == nil {
 		capture.file = file
 		defer os.Remove(file.Name())
@@ -101,25 +102,8 @@ func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stder
 			break
 		}
 	}
-	found := collectShellDiagnostics(shell, lines, status)
-	if capture.file != nil && tail.dropped > 0 {
-		if _, seekErr := capture.file.Seek(0, io.SeekStart); seekErr == nil {
-			early := scanShellDiagnostics(shell, capture.file, status)
-			for _, item := range found {
-				duplicate := false
-				for _, prior := range early {
-					if prior.File == item.File && prior.Line == item.Line && prior.Code == item.Code && prior.Message == item.Message {
-						duplicate = true
-						break
-					}
-				}
-				if !duplicate && len(early) < 32 {
-					early = append(early, item)
-				}
-			}
-			found = early
-		}
-	}
+	collector.finishLine()
+	found := collectShellDiagnostics(shell, collector.lines, status)
 	if len(found) == 0 {
 		found = append(found, d)
 	}
@@ -188,6 +172,7 @@ func scanShellDiagnostics(shell string, source io.Reader, status int) []diagnost
 // stderrSpool bounds disk usage and switches to streaming on overflow.
 // Capture failures must not change the child process exit status.
 type stderrSpool struct {
+	collector *stderrDiagnostics
 	tail      *stderrTail
 	file      *os.File
 	output    io.Writer
@@ -200,6 +185,9 @@ const stderrSpoolLimit = 16 * 1024 * 1024
 
 func (s *stderrSpool) Write(p []byte) (int, error) {
 	originalLen := len(p)
+	if s.collector != nil {
+		s.collector.write(p)
+	}
 	_, _ = s.tail.Write(p)
 	if s.full || s.streaming {
 		_, _ = s.output.Write(p)
@@ -224,4 +212,45 @@ func (s *stderrSpool) Write(p []byte) (int, error) {
 	}
 	s.streaming = true
 	return originalLen, nil
+}
+
+// stderrDiagnostics retains recognized lines across arbitrary write boundaries.
+// The final process status is applied only after the child exits.
+type stderrDiagnostics struct {
+	shell     string
+	pending   []byte
+	oversized bool
+	lines     []string
+}
+
+func (c *stderrDiagnostics) finishLine() {
+	if !c.oversized && len(c.pending) > 0 && len(c.lines) < 32 {
+		line := string(c.pending)
+		if len(collectShellDiagnostics(c.shell, []string{line}, 1)) > 0 {
+			candidate := append(c.lines, line)
+			if len(collectShellDiagnostics(c.shell, candidate, 1)) > len(c.lines) {
+				c.lines = candidate
+			}
+		}
+	}
+	c.pending = c.pending[:0]
+	c.oversized = false
+}
+
+func (c *stderrDiagnostics) write(p []byte) {
+	for _, b := range p {
+		if len(c.lines) >= 32 {
+			return
+		}
+		if b == '\n' {
+			c.finishLine()
+		} else if !c.oversized {
+			if len(c.pending) == 64*1024 {
+				c.oversized = true
+				c.pending = c.pending[:0]
+			} else {
+				c.pending = append(c.pending, b)
+			}
+		}
+	}
 }

@@ -63,10 +63,10 @@ var (
 	dockerPrefix    = regexp.MustCompile(`(?i)^(?:ERROR:\s*)?(?:failed to solve|failed to compute cache key|dockerfile parse error):\s*(.+)$`)
 	dockerLocation  = regexp.MustCompile(`(?i)^Dockerfile:(\d+)(?::(\d+))?\b`)
 	wranglerPrefix  = regexp.MustCompile(`^(?:✘\s*)?\[(ERROR|WARNING)\]\s*(.+)$`)
+	wranglerError   = regexp.MustCompile(`(?i)^(?:✘\s*)?(error|warning):\s*(.+)$`)
 	runnerAssertion = regexp.MustCompile(`(?i)^(?:AssertionError:\s*)?expected\s+(.+?)\s+to\s+(?:deeply\s+)?(?:equal|be)\s+(.+?)\.?$`)
 	vitestFailure   = regexp.MustCompile(`^\s*(?:❯|✖|×)\s+(.+)$`)
 	nodeTestFailure = regexp.MustCompile(`^\s*(?:✖\s+|not ok\s+\d+\s*-\s*)(.+)$`)
-	wranglerError   = regexp.MustCompile(`(?i)^(?:✘\s*)?(?:error|warning):\s*(.+)$`)
 )
 
 func ParseDiagnostic(tool Tool, input string) *Diagnostic {
@@ -74,131 +74,211 @@ func ParseDiagnostic(tool Tool, input string) *Diagnostic {
 	if line == "" {
 		return nil
 	}
+
 	if tool == Auto || tool == Generic {
 		tool = Detect(line)
 	}
-	d := &Diagnostic{Tool: tool, Level: Error}
-	for key, target := range map[string]**int{"RODLOG_CONTEXT_BEFORE": &d.ContextBefore, "RODLOG_CONTEXT_AFTER": &d.ContextAfter} {
-		if n, err := strconv.Atoi(os.Getenv(key)); err == nil {
-			*target = &n
+
+	if tool == Rust {
+		return parseRustDiagnostic(line)
+	}
+
+	d := &Diagnostic{
+		Tool:  tool,
+		Level: Error,
+	}
+	applyContextEnv(d)
+
+	switch tool {
+	case PNPM:
+		return parsePNPMDiagnostic(d, line)
+	case GoCompiler:
+		return parseGoDiagnostic(d, line)
+	case TypeScript:
+		return parseTypeScriptDiagnostic(d, line)
+	case NPM:
+		return parseNPMDiagnostic(d, line)
+	case GCloud:
+		return parseGCloudDiagnostic(d, line)
+	case Docker:
+		return parseDockerDiagnostic(d, line)
+	case Vitest, NodeTest:
+		return parseTestRunnerDiagnostic(d, tool, line)
+	case Wrangler:
+		return parseWranglerDiagnostic(d, line)
+	default:
+		return nil
+	}
+}
+
+func applyContextEnv(d *Diagnostic) {
+	if raw := os.Getenv("RODLOG_CONTEXT_BEFORE"); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil {
+			d.ContextBefore = &n
 		}
 	}
-	switch tool {
-	case Rust:
-		return parseRustDiagnostic(line)
-	case PNPM:
-		if m := pnpmDiagnostic.FindStringSubmatch(line); m != nil {
-			d.Code, d.Message = m[1], m[2]
-			if m[1] == "WARN" {
-				d.Level = Warning
-			}
-			return d
+	if raw := os.Getenv("RODLOG_CONTEXT_AFTER"); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil {
+			d.ContextAfter = &n
 		}
-	case GoCompiler:
-		if m := goDiagnostic.FindStringSubmatch(line); m != nil {
-			d.File, d.Message = m[1], m[4]
+	}
+}
+
+func primarySpan(file string, line, column int) []DiagnosticSpan {
+	return []DiagnosticSpan{{
+		File:    file,
+		Line:    line,
+		Column:  column,
+		Primary: true,
+	}}
+}
+
+func parsePNPMDiagnostic(d *Diagnostic, line string) *Diagnostic {
+	m := pnpmDiagnostic.FindStringSubmatch(line)
+	if m == nil {
+		return nil
+	}
+	d.Code, d.Message = m[1], m[2]
+	if m[1] == "WARN" {
+		d.Level = Warning
+	}
+	return d
+}
+
+func parseGoDiagnostic(d *Diagnostic, line string) *Diagnostic {
+	m := goDiagnostic.FindStringSubmatch(line)
+	if m == nil {
+		return nil
+	}
+	d.File, d.Message = m[1], m[4]
+	d.Line, _ = strconv.Atoi(m[2])
+	d.Column, _ = strconv.Atoi(m[3])
+	d.Spans = primarySpan(d.File, d.Line, d.Column)
+	return d
+}
+
+func parseTypeScriptDiagnostic(d *Diagnostic, line string) *Diagnostic {
+	if strings.HasPrefix(line, "{") {
+		var structured Diagnostic
+		if json.Unmarshal([]byte(line), &structured) == nil &&
+			structured.Tool == TypeScript &&
+			structured.Code != "" &&
+			structured.Message != "" {
+			if d.ContextBefore != nil {
+				structured.ContextBefore = d.ContextBefore
+			}
+			if d.ContextAfter != nil {
+				structured.ContextAfter = d.ContextAfter
+			}
+			return &structured
+		}
+	}
+
+	for _, re := range []*regexp.Regexp{tsLocation, tsColon} {
+		if m := re.FindStringSubmatch(line); m != nil {
+			d.File = m[1]
 			d.Line, _ = strconv.Atoi(m[2])
 			d.Column, _ = strconv.Atoi(m[3])
-			d.Spans = []DiagnosticSpan{{File: d.File, Line: d.Line, Column: d.Column, Primary: true}}
-			return d
-		}
-	case TypeScript:
-		if strings.HasPrefix(line, "{") {
-			var structured Diagnostic
-			if json.Unmarshal([]byte(line), &structured) == nil && structured.Tool == TypeScript && structured.Code != "" && structured.Message != "" {
-				if d.ContextBefore != nil {
-					structured.ContextBefore = d.ContextBefore
-				}
-				if d.ContextAfter != nil {
-					structured.ContextAfter = d.ContextAfter
-				}
-				return &structured
-			}
-		}
-		for _, re := range []*regexp.Regexp{tsLocation, tsColon} {
-			if m := re.FindStringSubmatch(line); m != nil {
-				d.File = m[1]
-				d.Line, _ = strconv.Atoi(m[2])
-				d.Column, _ = strconv.Atoi(m[3])
-				if m[4] == "warning" {
-					d.Level = Warning
-				}
-				d.Code, d.Message = m[5], m[6]
-				d.Spans = []DiagnosticSpan{{File: d.File, Line: d.Line, Column: d.Column, Primary: true}}
-				return d
-			}
-		}
-		if m := tsPlain.FindStringSubmatch(line); m != nil {
-			if m[1] == "warning" {
+			if m[4] == "warning" {
 				d.Level = Warning
 			}
-			d.Code, d.Message = m[2], m[3]
+			d.Code, d.Message = m[5], m[6]
+			d.Spans = primarySpan(d.File, d.Line, d.Column)
 			return d
 		}
-	case NPM:
-		if m := npmPrefix.FindStringSubmatch(line); m != nil {
-			d.Message = strings.TrimSpace(m[2])
-			switch strings.ToLower(m[1]) {
-			case "warn":
-				d.Level = Warning
-			case "notice":
-				d.Level = Info
-			}
-			if d.Message != "" {
-				return d
-			}
+	}
+
+	if m := tsPlain.FindStringSubmatch(line); m != nil {
+		if m[1] == "warning" {
+			d.Level = Warning
 		}
-	case GCloud:
-		if m := gcloudPrefix.FindStringSubmatch(line); m != nil {
-			if m[1] == "WARNING" {
-				d.Level = Warning
-			}
-			d.Message = m[2]
-			return d
+		d.Code, d.Message = m[2], m[3]
+		return d
+	}
+
+	return nil
+}
+
+func parseNPMDiagnostic(d *Diagnostic, line string) *Diagnostic {
+	m := npmPrefix.FindStringSubmatch(line)
+	if m == nil {
+		return nil
+	}
+	d.Message = strings.TrimSpace(m[2])
+	if d.Message == "" {
+		return nil
+	}
+	switch strings.ToLower(m[1]) {
+	case "warn":
+		d.Level = Warning
+	case "notice":
+		d.Level = Info
+	}
+	return d
+}
+
+func parseGCloudDiagnostic(d *Diagnostic, line string) *Diagnostic {
+	m := gcloudPrefix.FindStringSubmatch(line)
+	if m == nil {
+		return nil
+	}
+	if m[1] == "WARNING" {
+		d.Level = Warning
+	}
+	d.Message = m[2]
+	return d
+}
+
+func parseDockerDiagnostic(d *Diagnostic, line string) *Diagnostic {
+	if m := dockerPrefix.FindStringSubmatch(line); m != nil {
+		d.Message = m[1]
+		return d
+	}
+	if m := dockerLocation.FindStringSubmatch(line); m != nil {
+		d.File = "Dockerfile"
+		d.Line, _ = strconv.Atoi(m[1])
+		if m[2] != "" {
+			d.Column, _ = strconv.Atoi(m[2])
 		}
-	case Docker:
-		if m := dockerPrefix.FindStringSubmatch(line); m != nil {
+		d.Message = line
+		return d
+	}
+	return nil
+}
+
+func parseTestRunnerDiagnostic(d *Diagnostic, tool Tool, line string) *Diagnostic {
+	if runnerAssertion.MatchString(line) {
+		d.Message = line
+		return d
+	}
+	if tool == Vitest {
+		if m := vitestFailure.FindStringSubmatch(line); m != nil {
 			d.Message = m[1]
 			return d
 		}
-		if m := dockerLocation.FindStringSubmatch(line); m != nil {
-			d.File = "Dockerfile"
-			d.Line, _ = strconv.Atoi(m[1])
-			if m[2] != "" {
-				d.Column, _ = strconv.Atoi(m[2])
-			}
-			d.Message = line
-			return d
+		return nil
+	}
+	if m := nodeTestFailure.FindStringSubmatch(line); m != nil {
+		d.Message = m[1]
+		return d
+	}
+	return nil
+}
+
+func parseWranglerDiagnostic(d *Diagnostic, line string) *Diagnostic {
+	if m := wranglerPrefix.FindStringSubmatch(line); m != nil {
+		if m[1] == "WARNING" {
+			d.Level = Warning
 		}
-	case Vitest, NodeTest:
-		if m := runnerAssertion.FindStringSubmatch(line); m != nil {
-			d.Message = line
-			return d
+		d.Message = m[2]
+		return d
+	}
+	if m := wranglerError.FindStringSubmatch(line); m != nil {
+		if strings.EqualFold(m[1], "warning") {
+			d.Level = Warning
 		}
-		if tool == Vitest {
-			if m := vitestFailure.FindStringSubmatch(line); m != nil {
-				d.Message = m[1]
-				return d
-			}
-		} else if m := nodeTestFailure.FindStringSubmatch(line); m != nil {
-			d.Message = m[1]
-			return d
-		}
-	case Wrangler:
-		if m := wranglerPrefix.FindStringSubmatch(line); m != nil {
-			if m[1] == "WARNING" {
-				d.Level = Warning
-			}
-			d.Message = m[2]
-			return d
-		}
-		if m := wranglerError.FindStringSubmatch(line); m != nil {
-			if strings.Contains(strings.ToLower(line), "warning:") {
-				d.Level = Warning
-			}
-			d.Message = m[1]
-			return d
-		}
+		d.Message = m[2]
+		return d
 	}
 	return nil
 }

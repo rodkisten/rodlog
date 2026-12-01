@@ -28,6 +28,13 @@ func subcommandCorrection(args []string, message string) string {
 	}
 	tool := filepath.Base(call.Args[0].Lit())
 	var candidates []string
+	for _, choice := range subcommandChoices(args, message) {
+		candidates = append(candidates, choice.Name)
+	}
+	if corrected := nearestCommand(missing, candidates); corrected != "" {
+		return "Did you mean " + tool + " " + corrected + "? (known subcommand; verify before running)"
+	}
+	candidates = nil
 	cache := os.Getenv("RODLOG_COMPLETION_CACHE")
 	if cache == "" {
 		if dir, err := os.UserCacheDir(); err == nil {

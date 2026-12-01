@@ -32,12 +32,7 @@ func subcommandChoices(args []string, message string) []CommandChoice {
 		return nil
 	}
 	tool := filepath.Base(call.Args[0].Lit())
-	if choices := cachedHelpChoices(tool); len(choices) > 0 {
-		return rankedChoices(mergeCommandChoices(choices, documentedChoices(tool)), call.Args[1].Lit())
-	}
-	if choices := documentedChoices(tool); len(choices) > 0 {
-		return rankedChoices(choices, call.Args[1].Lit())
-	}
+	choices := mergeCommandChoices(cachedHelpChoices(tool), documentedChoices(tool))
 	cache := os.Getenv("RODLOG_COMPLETION_CACHE")
 	if cache == "" {
 		if dir, err := os.UserCacheDir(); err == nil {
@@ -45,10 +40,10 @@ func subcommandChoices(args []string, message string) []CommandChoice {
 		}
 	}
 	if cache == "" {
-		return nil
+		return rankedChoices(choices, call.Args[1].Lit())
 	}
 	names, _ := loadCompletionCandidates(cache, tool+"::subcommands")
-	var choices []CommandChoice
+	var discovered []CommandChoice
 	for _, name := range names {
 		if name == "" || name != strings.ToLower(name) || strings.ContainsAny(name, " \t\r\n") {
 			continue
@@ -58,9 +53,9 @@ func subcommandChoices(args []string, message string) []CommandChoice {
 		if len(descriptions) > 0 {
 			choice.Description = descriptions[0]
 		}
-		choices = append(choices, choice)
+		discovered = append(discovered, choice)
 	}
-	return rankedChoices(choices, call.Args[1].Lit())
+	return rankedChoices(mergeCommandChoices(choices, discovered), call.Args[1].Lit())
 }
 
 func mergeCommandChoices(primary, fallback []CommandChoice) []CommandChoice {

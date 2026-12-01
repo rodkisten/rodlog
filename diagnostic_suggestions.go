@@ -3,8 +3,28 @@ package rodlog
 import "strings"
 
 type suggestionRule struct {
-	patterns   []string
+	any        []string // matches if ANY substring is present
+	all        []string // matches only if ALL substrings are present
 	suggestion string
+}
+
+func (r suggestionRule) matches(lowerMsg string) bool {
+	if len(r.all) > 0 {
+		for _, sub := range r.all {
+			if !strings.Contains(lowerMsg, sub) {
+				return false
+			}
+		}
+		if len(r.any) == 0 {
+			return true
+		}
+	}
+	for _, sub := range r.any {
+		if strings.Contains(lowerMsg, sub) {
+			return true
+		}
+	}
+	return false
 }
 
 var codeSuggestions = map[string]string{
@@ -99,405 +119,258 @@ var codeSuggestions = map[string]string{
 var toolSuggestionRules = map[Tool][]suggestionRule{
 	Tool("python"): {
 		{
-			patterns:   []string{"modulenotfounderror", "no module named"},
+			any:        []string{"modulenotfounderror", "no module named"},
 			suggestion: "Activate the right virtual environment or install the missing package.",
 		},
 		{
-			patterns:   []string{"importerror", "cannot import name"},
+			any:        []string{"importerror", "cannot import name"},
 			suggestion: "Check the exported symbol name and watch out for circular imports.",
 		},
 		{
-			patterns:   []string{"indentationerror", "taberror"},
+			any:        []string{"indentationerror", "taberror"},
 			suggestion: "Fix inconsistent indentation and use spaces instead of mixing tabs and spaces.",
 		},
 		{
-			patterns:   []string{"syntaxerror"},
+			any:        []string{"syntaxerror"},
 			suggestion: "Check for missing colons, unmatched parentheses/brackets, or invalid syntax.",
 		},
 		{
-			patterns:   []string{"typeerror"},
+			any:        []string{"typeerror"},
 			suggestion: "Check the argument count and value types passed to the function or operator.",
 		},
 		{
-			patterns:   []string{"attributeerror"},
+			any:        []string{"attributeerror"},
 			suggestion: "Verify the object type and ensure it is not None before accessing attributes.",
 		},
 		{
-			patterns:   []string{"keyerror"},
+			any:        []string{"keyerror"},
 			suggestion: "Check that the key exists in the dictionary or use .get() with a fallback.",
 		},
 		{
-			patterns:   []string{"valueerror"},
+			any:        []string{"valueerror"},
 			suggestion: "Validate input format and value ranges before parsing or unpacking.",
 		},
 		{
-			patterns:   []string{"filenotfounderror"},
+			any:        []string{"filenotfounderror"},
 			suggestion: "Check the file path and current working directory.",
 		},
 		{
-			patterns:   []string{"unboundlocalerror", "nameerror"},
+			any:        []string{"unboundlocalerror", "nameerror"},
 			suggestion: "Define or initialize the variable before referencing it in this scope.",
 		},
 		{
-			patterns:   []string{"recursionerror"},
+			any:        []string{"recursionerror"},
 			suggestion: "Check the base case in your recursive function to prevent infinite recursion.",
 		},
 	},
 	Tool("pytest"): {
 		{
-			patterns:   []string{"assertionerror", "assert "},
+			any:        []string{"assertionerror", "assert "},
 			suggestion: "Compare the left and right values in the failing assert expression.",
 		},
 		{
-			patterns:   []string{"fixture", "not found"},
+			all:        []string{"fixture", "not found"},
 			suggestion: "Check the fixture name, scope, and whether it is defined in conftest.py.",
 		},
 		{
-			patterns:   []string{"error collecting", "collection error"},
+			any:        []string{"error collecting", "collection error"},
 			suggestion: "Fix import or syntax errors in the test file before running pytest.",
 		},
 		{
-			patterns:   []string{"no tests ran", "collected 0 items"},
+			any:        []string{"no tests ran", "collected 0 items"},
 			suggestion: "Check test file names (test_*.py) and function prefixes (test_*).",
 		},
 		{
-			patterns:   []string{"modulenotfounderror", "no module named"},
+			any:        []string{"modulenotfounderror", "no module named"},
 			suggestion: "Run pytest inside the project virtualenv or with python -m pytest.",
 		},
 		{
-			patterns:   []string{"timeout", "timed out"},
+			any:        []string{"timeout", "timed out"},
 			suggestion: "Check for hanging I/O/mocks or increase the pytest timeout.",
 		},
 	},
 	Tool("eslint"): {
 		{
-			patterns:   []string{"parsing error"},
+			any:        []string{"parsing error"},
 			suggestion: "Fix the syntax error or check parser/parserOptions in your ESLint config.",
 		},
 		{
-			patterns:   []string{"couldn't find an eslint.config", "no eslint configuration found", "eslint couldn't find a configuration"},
+			any:        []string{"couldn't find an eslint.config", "no eslint configuration found", "eslint couldn't find a configuration"},
 			suggestion: "Add an eslint.config.js (flat config) or verify the working directory.",
 		},
 		{
-			patterns:   []string{"definition for rule", "was not found"},
+			all:        []string{"definition for rule", "was not found"},
 			suggestion: "Install or register the missing ESLint plugin that provides this rule.",
 		},
 		{
-			patterns:   []string{"unused"},
+			any:        []string{"unused"},
 			suggestion: "Remove the unused code or prefix intentionally unused parameters with _.",
 		},
 	},
 	Tool("prettier"): {
 		{
-			patterns:   []string{"code style issues found", "forgot to run prettier"},
+			any:        []string{"code style issues found", "forgot to run prettier"},
 			suggestion: "Run prettier --write to automatically format the reported files.",
 		},
 		{
-			patterns:   []string{"syntaxerror", "unexpected token"},
+			any:        []string{"syntaxerror", "unexpected token"},
 			suggestion: "Fix the syntax error in the file before running Prettier.",
 		},
 		{
-			patterns:   []string{"no parser could be inferred"},
+			any:        []string{"no parser could be inferred"},
 			suggestion: "Pass --parser explicitly or check the file extension.",
 		},
 		{
-			patterns:   []string{"cannot find package", "cannot find module", "plugin"},
+			any:        []string{"cannot find package", "cannot find module", "plugin"},
 			suggestion: "Install the missing Prettier plugin referenced in your config file.",
 		},
 	},
 	Tool("node"): {
 		{
-			patterns:   []string{"cannot find module", "err_module_not_found"},
+			any:        []string{"cannot find module", "err_module_not_found"},
 			suggestion: "Check the relative import path, file extension, and node_modules installation.",
 		},
 		{
-			patterns:   []string{"require() of es module", "err_require_esm"},
+			any:        []string{"require() of es module", "err_require_esm"},
 			suggestion: "Replace require() with dynamic import() or align ESM/CommonJS module settings.",
 		},
 		{
-			patterns:   []string{"cannot use import statement outside a module"},
+			any:        []string{"cannot use import statement outside a module"},
 			suggestion: "Set \"type\": \"module\" in package.json or rename the file to .mjs.",
 		},
 		{
-			patterns:   []string{"eaddrinuse", "address already in use"},
+			any:        []string{"eaddrinuse", "address already in use"},
 			suggestion: "Stop the process already bound to that port or choose another port.",
 		},
 		{
-			patterns:   []string{"econnrefused", "connection refused"},
+			any:        []string{"econnrefused", "connection refused"},
 			suggestion: "Verify that the target database or upstream service is running.",
 		},
 		{
-			patterns:   []string{"heap out of memory", "allocation failed"},
+			any:        []string{"heap out of memory", "allocation failed"},
 			suggestion: "Check for memory leaks or increase heap size via NODE_OPTIONS=--max-old-space-size.",
 		},
 		{
-			patterns:   []string{"unhandledpromiserejection", "unhandled promise rejection"},
+			any:        []string{"unhandledpromiserejection", "unhandled promise rejection"},
 			suggestion: "Add a try/catch around await or attach a .catch() handler to the Promise.",
 		},
 	},
 	Tool("terraform"): {
 		{
-			patterns:   []string{"plugin reinitialization required", "run \"terraform init\"", "inconsistent dependency lock file"},
+			any:        []string{"plugin reinitialization required", "run \"terraform init\"", "inconsistent dependency lock file"},
 			suggestion: "Run terraform init (or terraform init -upgrade) to install required providers.",
 		},
 		{
-			patterns:   []string{"error acquiring the state lock", "state lock"},
+			any:        []string{"error acquiring the state lock", "state lock"},
 			suggestion: "Wait for other runs to finish or unlock stale locks with terraform force-unlock <ID>.",
 		},
 		{
-			patterns:   []string{"unsupported argument", "an argument named"},
+			any:        []string{"unsupported argument", "an argument named"},
 			suggestion: "Check the attribute name against the provider resource schema version.",
 		},
 		{
-			patterns:   []string{"missing required argument", "is required, but no definition was found"},
+			any:        []string{"missing required argument", "is required, but no definition was found"},
 			suggestion: "Set the required resource argument or variable value.",
 		},
 		{
-			patterns:   []string{"reference to undeclared", "has not been declared"},
+			any:        []string{"reference to undeclared", "has not been declared"},
 			suggestion: "Declare the variable, local, resource, or module output before referencing it.",
 		},
 		{
-			patterns:   []string{"invalid value for variable", "variable validation failed"},
+			any:        []string{"invalid value for variable", "variable validation failed"},
 			suggestion: "Check the variable type and validation constraints in variables.tf / *.tfvars.",
 		},
 		{
-			patterns:   []string{"cycle:"},
+			any:        []string{"cycle:"},
 			suggestion: "Break the circular resource dependency using intermediate data sources or refactored references.",
 		},
 		{
-			patterns:   []string{"unauthorized", "accessdenied", "invalidclienttokenid", "credentials"},
+			any:        []string{"unauthorized", "accessdenied", "invalidclienttokenid", "credentials"},
 			suggestion: "Refresh cloud provider credentials and verify IAM permissions.",
 		},
 	},
 	Wrangler: {
 		{
-			patterns:   []string{"authentication", "not logged in", "api token", "code: 10000"},
+			any:        []string{"authentication", "not logged in", "api token", "code: 10000"},
 			suggestion: "Check wrangler login or CLOUDFLARE_API_TOKEN permissions.",
 		},
 		{
-			patterns:   []string{"wrangler.toml", "wrangler.json"},
+			any:        []string{"wrangler.toml", "wrangler.json"},
 			suggestion: "Check the syntax and required fields (name, main, compatibility_date) in your Wrangler config.",
 		},
 		{
-			patterns:   []string{"binding", "kv namespace", "d1", "r2 bucket", "durable object"},
+			any:        []string{"binding", "kv namespace", "d1", "r2 bucket", "durable object"},
 			suggestion: "Verify that the binding name and resource ID exist in Cloudflare and match your config.",
 		},
 		{
-			patterns:   []string{"size limit", "exceeded", "script too large"},
+			any:        []string{"size limit", "exceeded", "script too large"},
 			suggestion: "Reduce bundle size by trimming large dependencies or splitting static assets.",
 		},
 		{
-			patterns:   []string{"account_id", "multiple accounts"},
+			any:        []string{"account_id", "multiple accounts"},
 			suggestion: "Set account_id in wrangler.toml or CLOUDFLARE_ACCOUNT_ID in your environment.",
 		},
 		{
-			patterns:   []string{"compatibility_date"},
+			any:        []string{"compatibility_date"},
 			suggestion: "Add or update compatibility_date in wrangler.toml (e.g. \"2025-01-01\").",
 		},
 	},
 	Tool("gh"): {
 		{
-			patterns:   []string{"not logged into any github hosts", "gh auth login", "authentication required"},
+			any:        []string{"not logged into any github hosts", "gh auth login", "authentication required"},
 			suggestion: "Run gh auth login or set a valid GH_TOKEN / GITHUB_TOKEN environment variable.",
 		},
 		{
-			patterns:   []string{"http 401", "bad credentials"},
+			any:        []string{"http 401", "bad credentials"},
 			suggestion: "Refresh your GitHub token with gh auth refresh or generate a new PAT.",
 		},
 		{
-			patterns:   []string{"http 403", "resource not accessible", "insufficient scopes", "must have admin rights"},
+			any:        []string{"http 403", "resource not accessible", "insufficient scopes", "must have admin rights"},
 			suggestion: "Check repository permissions or add missing token scopes via gh auth refresh -s <scope>.",
 		},
 		{
-			patterns:   []string{"http 404", "could not resolve to a repository", "not found"},
+			any:        []string{"http 404", "could not resolve to a repository", "not found"},
 			suggestion: "Verify the owner/repo name, branch/PR number, and access permissions.",
 		},
 		{
-			patterns:   []string{"rate limit exceeded", "api rate limit"},
+			any:        []string{"rate limit exceeded", "api rate limit"},
 			suggestion: "Wait for the GitHub API rate limit reset or authenticate with a token for higher limits.",
 		},
 		{
-			patterns:   []string{"no git remotes found", "not a git repository"},
+			any:        []string{"no git remotes found", "not a git repository"},
 			suggestion: "Run gh inside a cloned git repository or pass --repo owner/name explicitly.",
 		},
 		{
-			patterns:   []string{"pull request already exists"},
+			any:        []string{"pull request already exists"},
 			suggestion: "Use gh pr view or gh pr checkout to inspect the existing pull request.",
 		},
 	},
 	GCloud: {
 		{
-			patterns:   []string{"permission denied", "permission_denied", "does not have"},
+			any:        []string{"permission denied", "permission_denied", "does not have"},
 			suggestion: "Check the active gcloud account, project, and IAM role.",
 		},
 		{
-			patterns:   []string{"authentication scopes", "insufficient authentication"},
+			any:        []string{"authentication scopes", "insufficient authentication"},
 			suggestion: "Check the credential scopes and active gcloud configuration.",
 		},
 		{
-			patterns:   []string{"not logged in", "no active account", "reauthentication", "invalid_grant"},
+			any:        []string{"not logged in", "no active account", "reauthentication", "invalid_grant"},
 			suggestion: "Run gcloud auth login (or gcloud auth application-default login) to refresh credentials.",
 		},
 		{
-			patterns:   []string{"api has not been used", "is disabled", "service_disabled"},
+			any:        []string{"api has not been used", "is disabled", "service_disabled"},
 			suggestion: "Enable the required Google Cloud API in the target project.",
 		},
 		{
-			patterns:   []string{"quota exceeded", "resource_exhausted"},
+			any:        []string{"quota exceeded", "resource_exhausted"},
 			suggestion: "Check project quotas in Cloud Console or choose another region.",
 		},
 		{
-			patterns:   []string{"project", "not set"},
+			all:        []string{"project", "not set"},
 			suggestion: "Set a default project with gcloud config set project <PROJECT_ID>.",
 		},
 	},
 	NPM: {
 		{
-			patterns:   []string{"missing script"},
-			suggestion: "Run npm run to list scripts defined in package.json.",
-		},
-		{
-			patterns:   []string{"eresolve", "unable to resolve dependency tree"},
-			suggestion: "Align conflicting peer dependencies or test with --legacy-peer-deps.",
-		},
-		{
-			patterns:   []string{"e404", "404 not found"},
-			suggestion: "Check the package name, version tag, and registry configuration.",
-		},
-		{
-			patterns:   []string{"e401", "e403", "eneedauth"},
-			suggestion: "Run npm login or verify your registry auth token in .npmrc.",
-		},
-		{
-			patterns:   []string{"etimedout", "econnreset", "enotfound", "network"},
-			suggestion: "Check network connectivity, proxy settings, and registry reachability.",
-		},
-		{
-			patterns:   []string{"eacces", "eperm"},
-			suggestion: "Avoid sudo with npm; fix directory ownership or use a Node version manager.",
-		},
-		{
-			patterns:   []string{"enoent", "package.json"},
-			suggestion: "Ensure you are running npm inside a directory containing package.json.",
-		},
-	},
-	PNPM: {
-		{
-			patterns:   []string{"outdated lockfile", "cannot install with \"frozen-lockfile\""},
-			suggestion: "Run pnpm install locally and commit the updated pnpm-lock.yaml.",
-		},
-		{
-			patterns:   []string{"peer dependencies"},
-			suggestion: "Align the peer dependency versions listed in the warning.",
-		},
-		{
-			patterns:   []string{"command not found", "missing script"},
-			suggestion: "Check scripts in package.json or verify the binary is installed in node_modules.",
-		},
-	},
-	Docker: {
-		{
-			patterns:   []string{"failed to solve"},
-			suggestion: "Inspect the failing Dockerfile step and preceding build output.",
-		},
-		{
-			patterns:   []string{"failed to compute cache key", "not found"},
-			suggestion: "Check that COPY/ADD source paths exist inside the build context and are not in .dockerignore.",
-		},
-		{
-			patterns:   []string{"pull access denied", "manifest unknown", "repository does not exist"},
-			suggestion: "Verify the base image name/tag and run docker login if the registry is private.",
-		},
-		{
-			patterns:   []string{"cannot connect to the docker daemon", "is the docker daemon running"},
-			suggestion: "Start the Docker daemon or Docker Desktop and check socket permissions.",
-		},
-		{
-			patterns:   []string{"no space left on device"},
-			suggestion: "Reclaim disk space by removing unused images and build cache (docker system prune).",
-		},
-		{
-			patterns:   []string{"dockerfile parse error", "unknown instruction"},
-			suggestion: "Check Dockerfile instruction spelling and line continuations (\\).",
-		},
-	},
-	GoCompiler: {
-		{
-			patterns:   []string{"imported and not used"},
-			suggestion: "Remove the unused import or use a blank identifier (_) only for side effects.",
-		},
-		{
-			patterns:   []string{"declared and not used"},
-			suggestion: "Use the local variable or replace it with _ if intentionally ignored.",
-		},
-		{
-			patterns:   []string{"undefined:"},
-			suggestion: "Check the identifier spelling, package import, or build tags.",
-		},
-		{
-			patterns:   []string{"cannot use", "in assignment", "as type"},
-			suggestion: "Convert the value explicitly or match the expected variable/parameter type.",
-		},
-		{
-			patterns:   []string{"missing return"},
-			suggestion: "Ensure every code path in the function ends with a return statement.",
-		},
-		{
-			patterns:   []string{"import cycle not allowed"},
-			suggestion: "Extract shared types or helpers into a separate package to break the cycle.",
-		},
-		{
-			patterns:   []string{"cannot take address of", "invalid operation"},
-			suggestion: "Assign the expression to a temporary variable before taking its pointer (&).",
-		},
-	},
-	Vitest: {
-		{
-			patterns:   []string{"expected", "to equal", "to be"},
-			suggestion: "Compare the expected and received values in the failing assertion.",
-		},
-		{
-			patterns:   []string{"timed out", "timeout"},
-			suggestion: "Await pending promises or increase the test timeout if the operation is slow.",
-		},
-		{
-			patterns:   []string{"cannot find module", "failed to resolve import"},
-			suggestion: "Check the import path, mocks, and resolve.alias settings in vitest.config.",
-		},
-		{
-			patterns:   []string{"snapshot"},
-			suggestion: "Review the diff and update snapshots with -u only if the output change is intentional.",
-		},
-	},
-	NodeTest: {
-		{
-			patterns:   []string{"expected", "to equal", "to be"},
-			suggestion: "Compare the expected and actual values in the failing assertion.",
-		},
-		{
-			patterns:   []string{"timed out", "timeout"},
-			suggestion: "Ensure async operations complete or adjust the test timeout option.",
-		},
-	},
-}
-
-// diagnosticSuggestion offers conservative, actionable hints for known codes.
-func diagnosticSuggestion(d *Diagnostic) string {
-	if d == nil {
-		return ""
-	}
-	if hint, ok := codeSuggestions[d.Code]; ok {
-		return hint
-	}
-
-	message := strings.ToLower(d.Message)
-	for _, rule := range toolSuggestionRules[d.Tool] {
-		for _, pattern := range rule.patterns {
-			if strings.Contains(message, pattern) {
-				return rule.suggestion
-			}
-		}
-	}
-
-	return ""
-}
+			any:        []string{"

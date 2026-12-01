@@ -37,3 +37,40 @@ func TestStderrTailBounded(t *testing.T) {
 		t.Fatal("incorrect bounded tail")
 	}
 }
+
+func TestShellRunPreservesLargeSuccessfulStderr(t *testing.T) {
+	t.Setenv("RODLOG_SHELL_FULL_OUTPUT", "0")
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("sh unavailable")
+	}
+	payload := strings.Repeat("warning: sample output\n", 5000)
+	var out, errOut bytes.Buffer
+	code := runShellCommand("sh", []string{"-c", "cat >&2"}, strings.NewReader(payload), &out, &errOut)
+	if code != 0 || out.Len() != 0 || errOut.String() != payload {
+		t.Fatalf("code=%d stdout bytes=%d stderr bytes=%d want=%d", code, out.Len(), errOut.Len(), len(payload))
+	}
+}
+
+func TestShellRunRecoversEarlyDiagnostic(t *testing.T) {
+	t.Setenv("RODLOG_SHELL_FULL_OUTPUT", "0")
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("sh unavailable")
+	}
+	payload := "permission denied\n" + strings.Repeat("ordinary output\n", 5000)
+	var out, errOut bytes.Buffer
+	code := runShellCommand("sh", []string{"-c", "cat >&2; exit 7"}, strings.NewReader(payload), &out, &errOut)
+	if code != 7 || !strings.Contains(errOut.String(), "SH_PERMISSION_DENIED") {
+		t.Fatalf("code=%d stderr=%q", code, errOut.String())
+	}
+}
+
+func TestScanShellDiagnosticsSkipsOversizedLinesAndDuplicates(t *testing.T) {
+	payload := strings.Repeat("x", 100000) + "\n" +
+		"bash: line 1: missing_one: command not found\n" +
+		"bash: line 1: missing_one: command not found\n" +
+		"bash: line 2: missing_two: command not found"
+	got := scanShellDiagnostics("bash", strings.NewReader(payload), 127)
+	if len(got) != 2 || got[0].Line != 1 || got[1].Line != 2 {
+		t.Fatalf("unexpected diagnostics: %+v", got)
+	}
+}

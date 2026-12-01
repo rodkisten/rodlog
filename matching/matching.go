@@ -24,6 +24,7 @@ type Candidate struct {
 	Frequency float64 // 0..1: caller-provided, never inferred
 }
 
+// Result describes a ranked candidate and its case-insensitive edit distance.
 type Result struct {
 	Name     string
 	Score    float64
@@ -32,11 +33,14 @@ type Result struct {
 
 // Score implements a conservative hybrid: weighted Damerau-Levenshtein
 // (40%), prefix (20%), context (20%), keyboard (10%) and frequency (10%).
-// Missing optional signals are neutral, not falsely treated as observed.
+// Missing optional signals contribute zero.
 func Score(query string, candidate Candidate) Result {
 	a := []rune(strings.ToLower(query))
-	b := []rune(strings.ToLower(candidate.Name))
+	return scoreRunes(a, []rune(strings.ToLower(candidate.Name)), candidate, &distanceScratch{})
+}
 
+// scoreRunes accepts normalized inputs and caller-owned scratch storage.
+func scoreRunes(a, b []rune, candidate Candidate, scratch *distanceScratch) Result {
 	maxLen := max(len(a), len(b))
 	if len(a) == 0 || len(b) == 0 || len(a) > maxQueryRunes || len(b) > maxQueryRunes {
 		return Result{
@@ -53,7 +57,7 @@ func Score(query string, candidate Candidate) Result {
 		}
 	}
 
-	distance := damerauLevenshteinRunes(a, b)
+	distance := scratch.distance(a, b)
 	n := float64(maxLen)
 
 	similarity := math.Max(0, 1-float64(distance)/n)
@@ -85,6 +89,18 @@ func DamerauLevenshtein(a, b string) int {
 }
 
 func damerauLevenshteinRunes(x, y []rune) int {
+	var scratch distanceScratch
+	return scratch.distance(x, y)
+}
+
+// distanceScratch owns temporary storage for sequential comparisons.
+// It is not shared across calls or goroutines.
+type distanceScratch struct {
+	cells []int
+	last  map[rune]int
+}
+
+func (s *distanceScratch) distance(x, y []rune) int {
 	n, m := len(x), len(y)
 	if n == 0 {
 		return m
@@ -95,19 +111,29 @@ func damerauLevenshteinRunes(x, y []rune) int {
 
 	inf := n + m
 	stride := m + 2
-	cells := make([]int, (n+2)*stride)
+	size := (n + 2) * stride
+	if cap(s.cells) < size {
+		s.cells = make([]int, size)
+	}
+	// Every cell read by the recurrence is initialized in this call.
+	cells := s.cells[:size]
 
-	cells[(0)*stride+(0)] = inf
+	cells[0] = inf
 	for i := 0; i <= n; i++ {
-		cells[(i+1)*stride+(0)] = inf
-		cells[(i+1)*stride+(1)] = i
+		cells[(i+1)*stride] = inf
+		cells[(i+1)*stride+1] = i
 	}
 	for j := 0; j <= m; j++ {
-		cells[(0)*stride+(j+1)] = inf
-		cells[(1)*stride+(j+1)] = j
+		cells[j+1] = inf
+		cells[stride+j+1] = j
 	}
 
-	last := make(map[rune]int, n)
+	if s.last == nil {
+		s.last = make(map[rune]int, n)
+	} else {
+		clear(s.last)
+	}
+	last := s.last
 	for i := 1; i <= n; i++ {
 		match := 0
 		for j := 1; j <= m; j++ {
@@ -120,18 +146,18 @@ func damerauLevenshteinRunes(x, y []rune) int {
 				match = j
 			}
 
-			transpositionCost := cells[(prev)*stride+(prevInRow)] + (i - prev - 1) + 1 + (j - prevInRow - 1)
-			cells[(i+1)*stride+(j+1)] = min(
-				cells[(i)*stride+(j)]+cost,
-				cells[(i+1)*stride+(j)]+1,
-				cells[(i)*stride+(j+1)]+1,
+			transpositionCost := cells[prev*stride+prevInRow] + (i - prev - 1) + 1 + (j - prevInRow - 1)
+			cells[(i+1)*stride+j+1] = min(
+				cells[i*stride+j]+cost,
+				cells[(i+1)*stride+j]+1,
+				cells[i*stride+j+1]+1,
 				transpositionCost,
 			)
 		}
 		last[x[i-1]] = i
 	}
 
-	return cells[(n+1)*stride+(m+1)]
+	return cells[(n+1)*stride+m+1]
 }
 
 type keyCoord struct {

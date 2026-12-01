@@ -96,19 +96,15 @@ func damerauLevenshteinRunes(x, y []rune) int {
 	inf := n + m
 	stride := m + 2
 	cells := make([]int, (n+2)*stride)
-	d := make([][]int, n+2)
-	for i := range d {
-		d[i] = cells[i*stride : (i+1)*stride]
-	}
 
-	d[0][0] = inf
+	cells[(0)*stride+(0)] = inf
 	for i := 0; i <= n; i++ {
-		d[i+1][0] = inf
-		d[i+1][1] = i
+		cells[(i+1)*stride+(0)] = inf
+		cells[(i+1)*stride+(1)] = i
 	}
 	for j := 0; j <= m; j++ {
-		d[0][j+1] = inf
-		d[1][j+1] = j
+		cells[(0)*stride+(j+1)] = inf
+		cells[(1)*stride+(j+1)] = j
 	}
 
 	last := make(map[rune]int, n)
@@ -124,18 +120,18 @@ func damerauLevenshteinRunes(x, y []rune) int {
 				match = j
 			}
 
-			transpositionCost := d[prev][prevInRow] + (i - prev - 1) + 1 + (j - prevInRow - 1)
-			d[i+1][j+1] = min(
-				d[i][j]+cost,
-				d[i+1][j]+1,
-				d[i][j+1]+1,
+			transpositionCost := cells[(prev)*stride+(prevInRow)] + (i - prev - 1) + 1 + (j - prevInRow - 1)
+			cells[(i+1)*stride+(j+1)] = min(
+				cells[(i)*stride+(j)]+cost,
+				cells[(i+1)*stride+(j)]+1,
+				cells[(i)*stride+(j+1)]+1,
 				transpositionCost,
 			)
 		}
 		last[x[i-1]] = i
 	}
 
-	return d[n+1][m+1]
+	return cells[(n+1)*stride+(m+1)]
 }
 
 type keyCoord struct {

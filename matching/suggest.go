@@ -28,6 +28,9 @@ func Suggest(query string, candidates []string) string {
 		maxEdits = 2
 	}
 
+	// Normalize once and reuse the distance matrix across the catalog.
+	a := []rune(strings.ToLower(query))
+	var scratch distanceScratch
 	best := Result{Score: -1}
 	second := Result{Score: -1}
 	seen := make(map[string]struct{}, len(candidates))
@@ -48,7 +51,7 @@ func Suggest(query string, candidates []string) string {
 		}
 		seen[key] = struct{}{}
 
-		r := Score(query, Candidate{Name: name, Context: 1})
+		r := scoreRunes(a, []rune(key), Candidate{Name: name, Context: 1}, &scratch)
 		if r.Distance == 0 || r.Distance > maxEdits {
 			continue
 		}

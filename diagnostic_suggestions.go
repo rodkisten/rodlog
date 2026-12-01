@@ -67,7 +67,7 @@ var codeSuggestions = map[string]string{
 	"TS6196": "Remove the unused interface or type alias, or export it.",
 
 	// TypeScript: Async, JSX & Scope
-	"TS2774": "Await the Promise before using it in a boolean condition.",
+	"TS2774": "Check whether you meant to call the function instead of testing its existence.",
 	"TS1308": "Mark the enclosing function as async before using await.",
 	"TS2786": "Ensure the component returns a valid JSX element or update React types.",
 	"TS2304": "Import the missing symbol, declare it, or include the right lib in tsconfig.",
@@ -106,8 +106,8 @@ var codeSuggestions = map[string]string{
 	"ENOENT":                     "Verify that the file or directory path exists.",
 
 	// ESLint Common Rule IDs
-	"no-unused-vars":                     "Remove the unused variable or prefix it with _ if intentional.",
-	"@typescript-eslint/no-unused-vars":  "Remove the unused variable or prefix it with _ if intentional.",
+	"no-unused-vars":                     "Remove the unused variable, or use an ignored naming pattern if configured.",
+	"@typescript-eslint/no-unused-vars":  "Remove the unused variable, or use an ignored naming pattern if configured.",
 	"@typescript-eslint/no-explicit-any": "Replace any with a specific type or unknown.",
 	"no-undef":                           "Import or declare the variable, or configure globals in ESLint.",
 	"react-hooks/exhaustive-deps":        "Include all referenced values in the hook dependency array or memoize them.",
@@ -221,7 +221,7 @@ var toolSuggestionRules = map[Tool][]suggestionRule{
 			suggestion: "Pass --parser explicitly or check the file extension.",
 		},
 		{
-			any:        []string{"cannot find package", "cannot find module", "plugin"},
+			any:        []string{"cannot find package", "cannot find module"},
 			suggestion: "Install the missing Prettier plugin referenced in your config file.",
 		},
 	},
@@ -262,7 +262,7 @@ var toolSuggestionRules = map[Tool][]suggestionRule{
 		},
 		{
 			any:        []string{"error acquiring the state lock", "state lock"},
-			suggestion: "Wait for other runs to finish or unlock stale locks with terraform force-unlock <ID>.",
+			suggestion: "Wait for other runs to finish; only force-unlock after confirming the lock is stale and belongs to your failed operation.",
 		},
 		{
 			any:        []string{"unsupported argument", "an argument named"},
@@ -372,5 +372,28 @@ var toolSuggestionRules = map[Tool][]suggestionRule{
 		},
 	},
 	NPM: {
-		{
-			any:        []string{"
+		{any: []string{"missing script"}, suggestion: "Run npm run to list scripts defined in package.json."},
+		{any: []string{"eresolve"}, suggestion: "Inspect conflicting dependency and peer dependency versions."},
+		{any: []string{"e401", "e403"}, suggestion: "Check registry authentication and package permissions."},
+	},
+	Docker: {
+		{any: []string{"failed to solve"}, suggestion: "Inspect the failing Dockerfile step and preceding build output."},
+	},
+}
+
+// diagnosticSuggestion offers conservative, actionable hints for known codes.
+func diagnosticSuggestion(d *Diagnostic) string {
+	if d == nil {
+		return ""
+	}
+	if suggestion := codeSuggestions[d.Code]; suggestion != "" {
+		return suggestion
+	}
+	message := strings.ToLower(d.Message)
+	for _, rule := range toolSuggestionRules[d.Tool] {
+		if rule.matches(message) {
+			return rule.suggestion
+		}
+	}
+	return ""
+}

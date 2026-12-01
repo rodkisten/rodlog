@@ -17,7 +17,9 @@ func collectShellDiagnostics(shell string, lines []string, status int) []diagnos
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
-		d := diagnostics.Analyze(shell, line, status)
+		// Classify line evidence independently of process-wide exit fallbacks.
+		d := diagnostics.Analyze(shell, line, 0)
+		d.ExitCode = status
 		if d.Code == "SH_UNKNOWN" || d.Code == "SH_SILENT_FAILURE" || d.Code == "SH_SIGKILL_POSSIBLE" {
 			continue
 		}

@@ -42,3 +42,7 @@ without breaking the public response and add an opt-in source of frequency.
 ## Candidate discovery
 
 Help, curated references and completion caches are merged before ranking. Git fallback includes checkout, switch, restore and common history operations. Single corrections consult the same ranked inventory first, while retaining the conservative ambiguity guard.
+
+## Ranking performance
+
+Each candidate is scored once per ranking operation. The distance matrix uses contiguous backing storage instead of allocating each row separately. Benchmark results must be measured on the target machine.

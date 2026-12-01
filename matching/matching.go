@@ -56,7 +56,8 @@ func DamerauLevenshtein(a,b string)int{
  if n==0{return m};if m==0{return n}
  inf:=n+m
  d:=make([][]int,n+2)
- for i:=range d{d[i]=make([]int,m+2)}
+ cells:=make([]int,(n+2)*(m+2))
+ for i:=range d{d[i]=cells[i*(m+2):(i+1)*(m+2)]}
  d[0][0]=inf
  for i:=0;i<=n;i++{d[i+1][0]=inf;d[i+1][1]=i}
  for j:=0;j<=m;j++{d[0][j+1]=inf;d[1][j+1]=j}

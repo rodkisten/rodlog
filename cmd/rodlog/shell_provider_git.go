@@ -1,19 +1,14 @@
 package main
 
 import (
-	"context"
-	"os/exec"
 	"strings"
-	"time"
 )
 
 // gitProviderChoices queries Git's own command inventory, not shell completions.
 // A bounded, read-only invocation is used; no discovered command is executed.
 func gitProviderChoices(fallback []CommandChoice) []CommandChoice {
-	ctx, cancel := context.WithTimeout(context.Background(), 350*time.Millisecond)
-	defer cancel()
-	output, err := exec.CommandContext(ctx, "git", "--list-cmds=main,others,alias").Output()
-	if err != nil || len(output) > 256*1024 {
+	output, err := discoverInventory(gitInventoryProvider{})
+	if err != nil {
 		return filterGitChoices(fallback)
 	}
 	return mergeGitInventory(string(output), fallback)

@@ -58,3 +58,7 @@ Git uses a conservative known-command allowlist for help and native diagnostic c
 ## Dynamic Git provider
 
 Git inventory uses `git --list-cmds=main,others,alias` with a 350 ms timeout. Names come from Git; existing metadata supplies descriptions only. Empty or failed discovery falls back to the known-command allowlist. No alias or discovered command is executed. Inventory caching and other providers remain future work.
+
+## Shared provider transport
+
+Native providers implement inventoryProvider. The shared transport bounds stdout during collection (256 KiB), sets a 350 ms context deadline and a bounded pipe wait. Git is the first consumer. Persistent caching is intentionally deferred until scope keys account for repository-local aliases and PATH changes.

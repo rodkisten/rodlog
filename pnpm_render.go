@@ -18,22 +18,28 @@ var (
 	pnpmNodeDeprecation  = regexp.MustCompile(`^\(node:\d+\)\s+\[(DEP\d+)\]\s+DeprecationWarning:\s*(.+)$`)
 )
 
+var pnpmContextPrefixes = []string{
+	"Lockfile is up to date",
+	"Packages are copied from the content-addressable store",
+	"Content-addressable store is at:",
+	"Virtual store is at:",
+	"Issues with peer dependencies found",
+	"Skipped build scripts:",
+}
+
 func isPNPMOutput(input string) bool {
-	line := strings.TrimSpace(ansiPattern.ReplaceAllString(input, ""))
+	line := stripANSITrimmed(input)
 	if line == "" {
 		return false
 	}
-	if pnpmDiagnostic.MatchString(line) || pnpmProgress.MatchString(line) || pnpmPackages.MatchString(line) || pnpmDone.MatchString(line) || pnpmScope.MatchString(line) {
+	if pnpmDiagnostic.MatchString(line) ||
+		pnpmProgress.MatchString(line) ||
+		pnpmPackages.MatchString(line) ||
+		pnpmDone.MatchString(line) ||
+		pnpmScope.MatchString(line) {
 		return true
 	}
-	for _, prefix := range []string{
-		"Lockfile is up to date",
-		"Packages are copied from the content-addressable store",
-		"Content-addressable store is at:",
-		"Virtual store is at:",
-		"Issues with peer dependencies found",
-		"Skipped build scripts:",
-	} {
+	for _, prefix := range pnpmContextPrefixes {
 		if strings.HasPrefix(line, prefix) {
 			return true
 		}
@@ -46,14 +52,15 @@ func highlightPNPM(input string, opts Options) (string, bool) {
 }
 
 func highlightPNPMMode(input string, opts Options, includeTool bool) (string, bool) {
-	colors := opts.SemanticColors
-	icons := resolveDiagnosticIcons(opts.DiagnosticIcons, !opts.ASCIISymbols)
 	trimmedRight := strings.TrimRight(input, "\r\n")
 	ending := input[len(trimmedRight):]
-	line := strings.TrimSpace(ansiPattern.ReplaceAllString(trimmedRight, ""))
+	line := stripANSITrimmed(trimmedRight)
 	if !isPNPMOutput(line) {
 		return "", false
 	}
+
+	colors := opts.SemanticColors
+	icons := resolveDiagnosticIcons(opts.DiagnosticIcons, !opts.ASCIISymbols)
 
 	info := semanticColor(colors.Info, "36")
 	success := semanticColor(colors.Success, "32")
@@ -73,28 +80,19 @@ func highlightPNPMMode(input string, opts Options, includeTool bool) (string, bo
 		return pnpmPrefix(info, opts, includeTool) + wrapANSI(success, "packages "+m[1]) + ending, true
 	}
 	if m := pnpmDone.FindStringSubmatch(line); m != nil {
-		prefix := ""
-		if includeTool {
-			prefix = wrapANSI(success, icons.Success+" pnpm") + "  "
-		}
-		return prefix + wrapANSI(success, icons.Success+" done") + " " + renderDuration(m[1], opts) + ending, true
+		return pnpmStatusPrefix(success, icons.Success, includeTool) +
+			wrapANSI(success, icons.Success+" done") + " " + renderDuration(m[1], opts) + ending, true
 	}
 	if m := pnpmScope.FindStringSubmatch(line); m != nil {
 		return pnpmPrefix(info, opts, includeTool) + wrapANSI(muted, "scope") + " " + m[1] + ending, true
 	}
 	if strings.HasPrefix(line, "Lockfile is up to date") {
-		prefix := ""
-		if includeTool {
-			prefix = wrapANSI(success, icons.Success+" pnpm") + "  "
-		}
-		return prefix + wrapANSI(success, icons.Success+" "+line) + ending, true
+		return pnpmStatusPrefix(success, icons.Success, includeTool) +
+			wrapANSI(success, icons.Success+" "+line) + ending, true
 	}
 	if strings.Contains(line, "peer dependencies") {
-		prefix := ""
-		if includeTool {
-			prefix = wrapANSI(warning, icons.Warning+" pnpm") + "  "
-		}
-		return prefix + wrapANSI(warning, icons.Warning+" "+line) + ending, true
+		return pnpmStatusPrefix(warning, icons.Warning, includeTool) +
+			wrapANSI(warning, icons.Warning+" "+line) + ending, true
 	}
 	if m := pnpmDiagnostic.FindStringSubmatch(line); m != nil {
 		level := warning
@@ -103,14 +101,19 @@ func highlightPNPMMode(input string, opts Options, includeTool bool) (string, bo
 			level = semanticColor(colors.Error, "31")
 			symbol = icons.Error
 		}
-		prefix := ""
-		if includeTool {
-			prefix = wrapANSI(level, symbol+" pnpm") + "  "
-		}
-		return prefix + wrapANSI(level, symbol+" "+m[1]) + "  " + m[2] + ending, true
+		return pnpmStatusPrefix(level, symbol, includeTool) +
+			wrapANSI(level, symbol+" "+m[1]) + "  " + m[2] + ending, true
 	}
+
 	// Store and deployment chatter is useful context but should stay quiet.
 	return pnpmPrefix(info, opts, includeTool) + wrapANSI(muted, line) + ending, true
+}
+
+func pnpmStatusPrefix(color, symbol string, includeTool bool) string {
+	if !includeTool {
+		return ""
+	}
+	return wrapANSI(color, symbol+" pnpm") + "  "
 }
 
 func pnpmPrefix(color string, opts Options, includeTool bool) string {
@@ -125,8 +128,7 @@ func pnpmProgressCount(input string) int {
 	if m == nil {
 		return 0
 	}
-	n, _ := strconv.Atoi(m[1])
-	return n
+	return atoiPNPM(m[1])
 }
 
 func toolLabel(tool Tool, opts Options) string {
@@ -167,24 +169,24 @@ type pnpmSession struct {
 func newPNPMSession(command string) *pnpmSession {
 	s := &pnpmSession{}
 	source := strings.TrimSpace(command)
-	if strings.HasPrefix(strings.ToUpper(source), "RUN ") {
+	if len(source) >= 4 && strings.EqualFold(source[:4], "RUN ") {
 		source = strings.TrimSpace(source[4:])
 	}
 
 	if analysis, err := AnalyzeShell(source, "sh"); err == nil {
-		for _, command := range analysis.Commands {
-			if command.Tool != PNPM {
+		for _, cmd := range analysis.Commands {
+			if cmd.Tool != PNPM {
 				continue
 			}
-			s.absorbCommand(command.Args)
+			s.absorbCommand(cmd.Args)
 			break
 		}
 	}
 
 	if s.Action == "" {
-		for _, action := range []string{"install", "add", "update", "build", "deploy", "test", "run", "exec"} {
-			if regexp.MustCompile(`(?:^|\s)` + regexp.QuoteMeta(action) + `(?:\s|$)`).MatchString(source) {
-				s.Action = action
+		for _, token := range strings.Fields(source) {
+			if isPNPMAction(token) {
+				s.Action = token
 				break
 			}
 		}
@@ -207,14 +209,11 @@ func (s *pnpmSession) absorbCommand(args []string) {
 			s.Scope = normalizePNPMScope(args[i])
 		case strings.HasPrefix(arg, "--filter="):
 			s.Scope = normalizePNPMScope(strings.TrimPrefix(arg, "--filter="))
-		case arg == "--frozen-lockfile":
-			s.addQualifier("frozen-lockfile")
-		case arg == "--ignore-scripts":
-			s.addQualifier("ignore-scripts")
-		case arg == "--offline":
-			s.addQualifier("offline")
-		case arg == "--prefer-offline":
-			s.addQualifier("prefer-offline")
+		case arg == "--frozen-lockfile",
+			arg == "--ignore-scripts",
+			arg == "--offline",
+			arg == "--prefer-offline":
+			s.addQualifier(strings.TrimPrefix(arg, "--"))
 		case isPNPMAction(arg) && s.Action == "":
 			s.Action = arg
 		}
@@ -222,8 +221,7 @@ func (s *pnpmSession) absorbCommand(args []string) {
 }
 
 func normalizePNPMScope(scope string) string {
-	scope = strings.TrimSpace(scope)
-	return strings.TrimSuffix(scope, "...")
+	return strings.TrimSuffix(strings.TrimSpace(scope), "...")
 }
 
 func isPNPMAction(value string) bool {
@@ -236,19 +234,14 @@ func isPNPMAction(value string) bool {
 }
 
 func (s *pnpmSession) addQualifier(value string) {
-	for _, existing := range s.Qualifiers {
-		if existing == value {
-			return
-		}
-	}
-	s.Qualifiers = append(s.Qualifiers, value)
+	s.Qualifiers = appendUniqueString(s.Qualifiers, value)
 }
 
 func (s *pnpmSession) consume(body string, opts Options) (string, bool) {
 	if s == nil {
 		return "", false
 	}
-	line := strings.TrimSpace(ansiPattern.ReplaceAllString(body, ""))
+	line := stripANSITrimmed(body)
 	if line == "" {
 		return "", false
 	}
@@ -273,8 +266,10 @@ func (s *pnpmSession) consume(body string, opts Options) (string, bool) {
 	}
 	if match := pnpmProgress.FindStringSubmatch(line); match != nil {
 		snapshot := pnpmProgressSnapshot{
-			Resolved: atoiPNPM(match[1]), Reused: atoiPNPM(match[2]),
-			Downloaded: atoiPNPM(match[3]), Added: atoiPNPM(match[4]),
+			Resolved:   atoiPNPM(match[1]),
+			Reused:     atoiPNPM(match[2]),
+			Downloaded: atoiPNPM(match[3]),
+			Added:      atoiPNPM(match[4]),
 		}
 		if s.FirstProgress == nil {
 			first := snapshot
@@ -293,6 +288,10 @@ func (s *pnpmSession) consume(body string, opts Options) (string, bool) {
 		return s.renderSummary(opts), true
 	}
 	return "", false
+}
+
+func stripANSITrimmed(value string) string {
+	return strings.TrimSpace(ansiPattern.ReplaceAllString(value, ""))
 }
 
 func atoiPNPM(value string) int {
@@ -324,7 +323,10 @@ func (s *pnpmSession) renderIntro(opts Options) string {
 	if scope == "" {
 		scope = "workspace"
 	}
-	parts := append([]string{s.Action}, s.Qualifiers...)
+
+	parts := make([]string, 0, 1+len(s.Qualifiers))
+	parts = append(parts, s.Action)
+	parts = append(parts, s.Qualifiers...)
 
 	var out strings.Builder
 	fmt.Fprintf(&out, "  %s %s\n", wrapANSI(info, icons.Definition), wrapANSI("1;"+code, scope))
@@ -341,12 +343,17 @@ func (s *pnpmSession) renderSummary(opts Options) string {
 	}
 	s.SummaryEmitted = true
 
+	icons := resolveDiagnosticIcons(opts.DiagnosticIcons, !opts.ASCIISymbols)
+	info := semanticColor(opts.SemanticColors.Info, "36")
+	success := semanticColor(opts.SemanticColors.Success, "32")
+	warning := semanticColor(opts.SemanticColors.Warning, "33")
+
 	var out strings.Builder
 	out.WriteString(s.renderIntro(opts))
 
 	if s.CorepackVersion != "" {
 		fmt.Fprintf(&out, "    %s  %-12s %s\n",
-			wrapANSI(semanticColor(opts.SemanticColors.Info, "36"), "↓"),
+			wrapANSI(info, "↓"),
 			wrapANSI("2", "corepack"), "pnpm "+s.CorepackVersion)
 	}
 	if s.FirstProgress != nil && s.LastProgress != nil {
@@ -356,28 +363,24 @@ func (s *pnpmSession) renderSummary(opts Options) string {
 		renderPNPMDeltaRow(&out, "added", s.FirstProgress.Added, s.LastProgress.Added, opts, true)
 	}
 	if s.LockfileCurrent {
-		icons := resolveDiagnosticIcons(opts.DiagnosticIcons, !opts.ASCIISymbols)
 		fmt.Fprintf(&out, "    %s  %-12s %s\n",
-			wrapANSI(semanticColor(opts.SemanticColors.Success, "32"), icons.Success),
-			wrapANSI("2", "lockfile"), wrapANSI(semanticColor(opts.SemanticColors.Success, "32"), "unchanged"))
+			wrapANSI(success, icons.Success),
+			wrapANSI("2", "lockfile"), wrapANSI(success, "unchanged"))
 	}
 	if s.Deprecated > 0 {
-		icons := resolveDiagnosticIcons(opts.DiagnosticIcons, !opts.ASCIISymbols)
 		fmt.Fprintf(&out, "    %s  %-12s %s\n",
-			wrapANSI(semanticColor(opts.SemanticColors.Warning, "33"), icons.Warning),
+			wrapANSI(warning, icons.Warning),
 			wrapANSI("2", "deprecated"), diagnosticCount(s.Deprecated, "dependency"))
 	}
-	for _, warning := range s.NodeWarnings {
-		icons := resolveDiagnosticIcons(opts.DiagnosticIcons, !opts.ASCIISymbols)
+	for _, nodeWarn := range s.NodeWarnings {
 		fmt.Fprintf(&out, "    %s  %-12s %s\n",
-			wrapANSI(semanticColor(opts.SemanticColors.Warning, "33"), icons.Warning),
-			wrapANSI("2", "node"), truncatePNPMText(warning, 68))
+			wrapANSI(warning, icons.Warning),
+			wrapANSI("2", "node"), truncatePNPMText(nodeWarn, 68))
 	}
 	if s.Duration != "" {
-		icons := resolveDiagnosticIcons(opts.DiagnosticIcons, !opts.ASCIISymbols)
 		fmt.Fprintf(&out, "    %s  %-12s %s\n",
-			wrapANSI(semanticColor(opts.SemanticColors.Success, "32"), icons.Success),
-			wrapANSI("1;"+semanticColor(opts.SemanticColors.Success, "32"), "pnpm"),
+			wrapANSI(success, icons.Success),
+			wrapANSI("1;"+success, "pnpm"),
 			renderDuration(s.Duration, opts))
 	}
 	return out.String()
@@ -387,8 +390,11 @@ func (s *pnpmSession) flushPending(opts Options) string {
 	if s == nil || s.SummaryEmitted {
 		return ""
 	}
-	hasSummary := s.FirstProgress != nil || s.LockfileCurrent || s.Deprecated > 0 ||
-		len(s.NodeWarnings) > 0 || s.CorepackVersion != ""
+	hasSummary := s.FirstProgress != nil ||
+		s.LockfileCurrent ||
+		s.Deprecated > 0 ||
+		len(s.NodeWarnings) > 0 ||
+		s.CorepackVersion != ""
 	if !hasSummary {
 		return s.renderIntro(opts)
 	}

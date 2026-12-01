@@ -28,6 +28,15 @@ func diagnosticCount(n int, noun string) string {
 }
 
 func osc8Link(targetURL, label string) string {
+	label = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, label)
+	if strings.IndexFunc(targetURL, unicode.IsControl) >= 0 {
+		return label
+	}
 	return "\x1b]8;;" + targetURL + "\x1b\\" + label + "\x1b]8;;\x1b\\"
 }
 
@@ -39,6 +48,12 @@ func fileHyperlinkLabel(file, label string, line, column int, opts Options) stri
 	if label == "" {
 		label = file
 	}
+	label = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, label)
 	if line > 0 {
 		label += fmt.Sprintf(":%d", line)
 		if column > 0 {
@@ -205,6 +220,9 @@ func diagnosticDocURL(tool Tool, code string) string {
 }
 
 func replaceDiagnosticCodeLink(rendered string, d *Diagnostic) string {
+	if d == nil {
+		return rendered
+	}
 	docURL := diagnosticDocURL(d.Tool, d.Code)
 	if docURL == "" {
 		return rendered

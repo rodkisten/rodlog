@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/x/ansi"
 )
 
 type DiagnosticTextChange struct {
@@ -70,7 +69,7 @@ var (
 )
 
 func ParseDiagnostic(tool Tool, input string) *Diagnostic {
-	line := strings.TrimSpace(ansi.Strip(input))
+	line := stripANSITrimmed(input)
 	if line == "" {
 		return nil
 	}

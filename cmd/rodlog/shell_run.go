@@ -105,27 +105,10 @@ func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stder
 			status = 127
 		}
 	}
-	lines := strings.Split(strings.TrimSpace(string(tail.completeLines())), "\n")
-	d := diagnostics.Analyze(shell, lines[len(lines)-1], status)
-	for i := len(lines) - 1; i >= 0; i-- {
-		candidate := diagnostics.Analyze(shell, lines[i], status)
-		if candidate.Code != "SH_UNKNOWN" && candidate.Code != "SH_SILENT_FAILURE" {
-			d = candidate
-			break
-		}
-	}
-	// Prefer the actual option error over subsequent usage descriptions.
-	for _, line := range lines {
-		candidate := diagnostics.Analyze(shell, line, status)
-		if candidate.Code == "SH_UNKNOWN_OPTION" {
-			d = candidate
-			break
-		}
-	}
 	collector.finishLine()
 	found := collector.set.withStatus(status)
 	if len(found) == 0 {
-		found = append(found, d)
+		found = append(found, fallbackShellDiagnostic(shell, tail.completeLines(), status))
 	}
 	if len(found) > 1 {
 		fmt.Fprintf(stderr, "\n%d distinct errors detected (process exit %d)\n", len(found), status)
@@ -155,6 +138,28 @@ func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stder
 		fmt.Fprintln(stderr, renderShellDiagnostic(item, stderr, inlineShellSource(args), shellDiagnosticSections(stderr, choices, output)))
 	}
 	return status
+}
+
+// fallbackShellDiagnostic is only needed when the stream yielded no recognized errors.
+func fallbackShellDiagnostic(shell string, tail []byte, status int) diagnostics.Diagnostic {
+	lines := strings.Split(strings.TrimSpace(string(tail)), "\n")
+	d := diagnostics.Analyze(shell, lines[len(lines)-1], status)
+	for i := len(lines) - 1; i >= 0; i-- {
+		candidate := diagnostics.Analyze(shell, lines[i], status)
+		if candidate.Code != "SH_UNKNOWN" && candidate.Code != "SH_SILENT_FAILURE" {
+			d = candidate
+			break
+		}
+	}
+	// Prefer the actual option error over subsequent usage descriptions.
+	for _, line := range lines {
+		candidate := diagnostics.Analyze(shell, line, status)
+		if candidate.Code == "SH_UNKNOWN_OPTION" {
+			d = candidate
+			break
+		}
+	}
+	return d
 }
 
 // scanShellDiagnostics reads bounded lines from the complete stderr spool.
@@ -240,20 +245,36 @@ func (c *stderrDiagnostics) finishLine() {
 	c.oversized = false
 }
 
+const maxStderrLineBytes = 64 * 1024
+
+// write consumes newline-delimited chunks without retaining the caller's buffer.
+// An oversized line is discarded until its next delimiter, never classified in fragments.
 func (c *stderrDiagnostics) write(p []byte) {
-	for _, b := range p {
-		if len(c.set.items) >= maxShellDiagnostics {
+	for len(p) > 0 && len(c.set.items) < maxShellDiagnostics {
+		i := bytes.IndexByte(p, '\n')
+		if i < 0 {
+			c.appendFragment(p)
 			return
 		}
-		if b == '\n' {
+		if !c.oversized && len(c.pending) == 0 && i <= maxStderrLineBytes {
+			// Complete lines need no intermediate pending-buffer copy.
+			c.set.add(c.shell, string(p[:i]))
+		} else {
+			c.appendFragment(p[:i])
 			c.finishLine()
-		} else if !c.oversized {
-			if len(c.pending) == 64*1024 {
-				c.oversized = true
-				c.pending = c.pending[:0]
-			} else {
-				c.pending = append(c.pending, b)
-			}
 		}
+		p = p[i+1:]
 	}
+}
+
+func (c *stderrDiagnostics) appendFragment(p []byte) {
+	if c.oversized {
+		return
+	}
+	if len(p) > maxStderrLineBytes-len(c.pending) {
+		c.oversized = true
+		c.pending = c.pending[:0]
+		return
+	}
+	c.pending = append(c.pending, p...)
 }

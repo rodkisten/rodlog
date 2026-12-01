@@ -66,3 +66,7 @@ Native providers implement inventoryProvider. The shared transport bounds stdout
 ## Additional native providers
 
 Go help, Cargo --list, Docker --help and pnpm --help use the bounded transport. Go and Cargo parse explicit command sections; Docker and pnpm reuse the help parser. Successful discovery bypasses untyped completion entries and merges curated metadata. Failed or unsupported output retains existing fallback. No persistent cache is introduced. Help formats vary by version and locale; fixtures are not live integration tests.
+
+## Inventory cache v1
+
+Successful bounded discovery output is cached for 30 seconds under the user cache directory, isolated by executable path/mtime, arguments, working directory and selected environment variables. Writes use private temporary files and atomic rename. Inline Git config bypasses caching. Set `RODLOG_INVENTORY_CACHE=off` to disable. Config file edits and extension installation can remain stale until TTL expires; cache cleanup and typed argument/flag registry are pending.

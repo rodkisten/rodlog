@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
 	"io"
 	"os"
@@ -107,6 +108,11 @@ func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stder
 		}
 	}
 	found := collectShellDiagnostics(shell, lines, status)
+	if spool != nil && tail.dropped > 0 {
+		if _, seekErr := spool.Seek(0, io.SeekStart); seekErr == nil {
+			found = scanShellDiagnostics(shell, spool, status)
+		}
+	}
 	if len(found) == 0 {
 		found = append(found, d)
 	}
@@ -138,4 +144,36 @@ func runShellCommand(shell string, args []string, stdin io.Reader, stdout, stder
 		fmt.Fprintln(stderr, renderShellDiagnostic(item, stderr, inlineShellSource(args), shellDiagnosticSections(stderr, choices, output)))
 	}
 	return status
+}
+
+// scanShellDiagnostics reads bounded lines from the complete stderr spool.
+// Oversized lines are skipped rather than interpreted as partial diagnostics.
+func scanShellDiagnostics(shell string, source io.Reader, status int) []diagnostics.Diagnostic {
+	reader := bufio.NewReaderSize(source, 64*1024)
+	var result []diagnostics.Diagnostic
+	type key struct {
+		file, code, message string
+		line                int
+	}
+	seen := make(map[key]bool)
+	for len(result) < 32 {
+		line, prefix, err := reader.ReadLine()
+		if err != nil {
+			break
+		}
+		if prefix {
+			for prefix && err == nil {
+				_, prefix, err = reader.ReadLine()
+			}
+			continue
+		}
+		for _, d := range collectShellDiagnostics(shell, []string{string(line)}, status) {
+			k := key{d.File, d.Code, d.Message, d.Line}
+			if !seen[k] {
+				seen[k] = true
+				result = append(result, d)
+			}
+		}
+	}
+	return result
 }

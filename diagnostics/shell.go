@@ -17,7 +17,7 @@ type Diagnostic struct {
 	Suggestion string `json:"suggestion,omitempty"`
 }
 
-var quotedCommand = regexp.MustCompile(`(?i)(?:unknown )?command ["'\x60]([^"'\x60]+)["'\x60](?: not found)?`)
+var quotedCommand = regexp.MustCompile(`(?i)command ["'\x60]([^"'\x60]+)["'\x60] not found`)
 
 var bashLocation = regexp.MustCompile(`^(.+): line ([0-9]+): (.*)$`)
 var shellLocation = regexp.MustCompile(`^(.+):([0-9]+):[ ]*(.*)$`)
@@ -134,7 +134,7 @@ var diagnosticRules = []errorRule{
 	},
 	{
 		code:       "SH_ARRAY_BOUNDS",
-		suggestion: "Verify array indexing (0-based in Bash/POSIX, 1-based in Zsh/Fish) and bounds.",
+		suggestion: "Verify array indexing (0-based in Bash, normally 1-based in Zsh/Fish) and bounds.",
 		match: func(_, lower string, _ int) bool {
 			return containsAny(lower, "bad array subscript", "index out of bounds", "subscript out of range")
 		},
@@ -159,7 +159,7 @@ var diagnosticRules = []errorRule{
 		code:       "SH_FILE_NOT_FOUND",
 		suggestion: "Check the path, current working directory, and whether the file or its parent directory exists.",
 		match: func(_, lower string, _ int) bool {
-			return containsAny(lower, "no such file or directory", "cannot open", "cannot stat", "cannot access")
+			return containsAny(lower, "no such file or directory")
 		},
 	},
 	{
@@ -236,9 +236,9 @@ var diagnosticRules = []errorRule{
 	},
 	{
 		code:       "SH_NOCLOBBER",
-		suggestion: "Use '>|' to force overwriting or remove the destination file first.",
+		suggestion: "Choose a new destination, or explicitly allow overwriting after verifying the existing file.",
 		match: func(_, lower string, _ int) bool {
-			return containsAny(lower, "cannot overwrite existing file", "file exists")
+			return containsAny(lower, "cannot overwrite existing file")
 		},
 	},
 	{
@@ -331,7 +331,7 @@ var diagnosticRules = []errorRule{
 	},
 	{
 		code:       "SH_SIGNAL_EXIT",
-		suggestion: "Process was terminated by an external OS signal (128 + signal number).",
+		suggestion: "Check whether the exit status encodes a signal (128 + signal number) or was returned explicitly.",
 		match: func(_, _ string, exitCode int) bool {
 			return exitCode > 128 && exitCode < 165
 		},

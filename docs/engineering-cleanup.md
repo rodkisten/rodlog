@@ -14,7 +14,7 @@ The cleanup phase prioritizes correctness, readability and measured performance 
 ## Work log
 
 - [x] Establish cleanup standards and roadmap.
-- [ ] Establish a green build baseline and check formatting, vet and race tests.
+- [x] Establish a green build baseline with tests, vet and race tests (reported by maintainer); formatting audit remains pending.
 - [ ] Inventory parsers, diagnostic classification, rendering and matching duplication.
 - [ ] Consolidate matching normalization and reusable scratch storage with equivalence tests.
 - [ ] Profile incremental stderr collection and remove repeated classification.
@@ -31,8 +31,10 @@ The cleanup phase prioritizes correctness, readability and measured performance 
 - [x] Replace shifting stderr suffix with a circular buffer.
 - [x] Separate stderr capture components into cohesive files.
 - [x] Add fuzz targets for suffix correctness and chunk invariance.
-- [ ] Run fuzz campaigns, record benchmark comparisons and confirm CI.
-- [ ] Add matching scratch equivalence tests and parser fuzz targets.
+- [x] Run initial stderr fuzz campaigns: tail 5,227 executions; collector 1,986 executions; both PASS, reported by maintainer on 2026-12-01.
+- [ ] Investigate fuzz throughput stalls, record benchmark comparisons and confirm CI.
+- [x] Add matching scratch equivalence and distance property fuzz target.
+- [ ] Execute matching fuzz campaign and add parser fuzz targets.
 
 ## Verification
 
@@ -40,24 +42,9 @@ The cleanup phase prioritizes correctness, readability and measured performance 
 go test ./...
 go vet ./...
 go test -race ./...
-go test ./cmd/rodlog -run '^go test ./matching -run '^$' -bench . -benchmem -count=5
-```
-
-Record the Go version, platform and commit when comparing benchmark results. Use CPU and heap profiles to identify actual hotspots. Do not treat a committed test as a passing test.
- -fuzz '^FuzzStderrTailgo test ./matching -run '^$' -bench . -benchmem -count=5
-```
-
-Record the Go version, platform and commit when comparing benchmark results. Use CPU and heap profiles to identify actual hotspots. Do not treat a committed test as a passing test.
- -fuzztime=30s
-go test ./cmd/rodlog -run '^go test ./matching -run '^$' -bench . -benchmem -count=5
-```
-
-Record the Go version, platform and commit when comparing benchmark results. Use CPU and heap profiles to identify actual hotspots. Do not treat a committed test as a passing test.
- -fuzz '^FuzzStderrCollectorgo test ./matching -run '^$' -bench . -benchmem -count=5
-```
-
-Record the Go version, platform and commit when comparing benchmark results. Use CPU and heap profiles to identify actual hotspots. Do not treat a committed test as a passing test.
- -fuzztime=30s
+go test ./cmd/rodlog -run '^$' -fuzz '^FuzzStderrTail$' -fuzztime=30s -parallel=2
+go test ./cmd/rodlog -run '^$' -fuzz '^FuzzStderrCollector$' -fuzztime=30s -parallel=2
+go test ./matching -run '^$' -fuzz '^FuzzDistanceScratch$' -fuzztime=30s -parallel=2
 go test ./matching -run '^$' -bench . -benchmem -count=5
 ```
 

@@ -111,3 +111,33 @@ func TestStderrTailCompleteLines(t *testing.T) {
 		})
 	}
 }
+
+func TestStderrDiagnosticsChunkBoundaries(t *testing.T) {
+	payload := []byte("permission denied\n" +
+		strings.Repeat("x", maxStderrLineBytes+1) + " permission denied\n" +
+		"permission denied\ncat: /missing: No such file or directory")
+	for _, size := range []int{1, 7, 4096, len(payload)} {
+		c := stderrDiagnostics{shell: "sh"}
+		for offset := 0; offset < len(payload); offset += size {
+			c.write(payload[offset:min(offset+size, len(payload))])
+		}
+		c.finishLine()
+		got := c.set.withStatus(7)
+		if len(got) != 2 || got[0].Code != "SH_PERMISSION_DENIED" ||
+			got[1].Code != "SH_FILE_NOT_FOUND" || got[1].ExitCode != 7 {
+			t.Fatalf("chunk size %d: unexpected diagnostics: %+v", size, got)
+		}
+	}
+}
+
+func BenchmarkStderrDiagnostics(b *testing.B) {
+	payload := []byte(strings.Repeat("ordinary output\n", 1024) + "permission denied\n")
+	b.SetBytes(int64(len(payload)))
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		c := stderrDiagnostics{shell: "sh"}
+		c.write(payload)
+		c.finishLine()
+	}
+}

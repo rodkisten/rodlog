@@ -20,7 +20,7 @@ type CommandChoice struct {
 }
 
 func subcommandChoices(args []string, message string) (result []CommandChoice) {
-	defer func() { for i := range result { result[i].Kind = CandidateSubcommand } }()
+	defer func() { for i := range result { if result[i].Kind == "" { result[i].Kind = CandidateSubcommand } } }()
 	source := shellCommandArgument(args)
 	if source == "" || len(source) > 16384 {
 		return nil

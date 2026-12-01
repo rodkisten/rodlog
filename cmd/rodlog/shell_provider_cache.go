@@ -75,4 +75,21 @@ func writeInventoryCache(key string,data []byte) {
 	_,err=f.Write(raw)
 	closeErr:=f.Close()
 	if err==nil && closeErr==nil { _=os.Rename(f.Name(),path) }
+	pruneInventoryCache(dir,time.Now())
+}
+
+// Limit work per write and remove only old regular files owned by this cache format.
+func pruneInventoryCache(dir string, now time.Time) {
+ f,err:=os.Open(dir)
+ if err!=nil { return }
+ defer f.Close()
+ entries,_:=f.ReadDir(128)
+ for _, entry:=range entries {
+  name:=entry.Name()
+  if len(name)!=69 || filepath.Ext(name)!=".json" { continue }
+  if _,err:=hex.DecodeString(name[:64]);err!=nil { continue }
+  info,err:=entry.Info()
+  if err!=nil || !info.Mode().IsRegular() || now.Sub(info.ModTime())<24*time.Hour { continue }
+  _=os.Remove(filepath.Join(dir,name))
+ }
 }

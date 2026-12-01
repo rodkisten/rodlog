@@ -74,3 +74,7 @@ Successful bounded discovery output is cached for 30 seconds under the user cach
 ## Typed recovery candidates (foundation)
 
 The v1 command choice gains an optional `kind` field. Subcommand discovery labels its results `subcommand`; the enum reserves command, alias, flag, argument and value for future producers. Existing fields remain unchanged. Alias-specific classification and nested argument discovery are not yet implemented. Consumers that reject unknown fields must update before consuming the extended payload.
+
+## Alias classification and cache housekeeping
+
+Git aliases are classified using a separate bounded native alias inventory. Failed discovery leaves candidates as subcommands. Cache writes opportunistically inspect up to 128 directory entries and remove regular SHA-256-named JSON files older than 24 hours; this is best-effort, not a full sweep. The 30-second validity TTL is unchanged.

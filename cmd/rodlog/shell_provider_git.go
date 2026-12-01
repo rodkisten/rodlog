@@ -11,7 +11,10 @@ func gitProviderChoices(fallback []CommandChoice) []CommandChoice {
 	if err != nil {
 		return filterGitChoices(fallback)
 	}
-	return mergeGitInventory(string(output), fallback)
+	choices := mergeGitInventory(string(output), fallback)
+	aliases, err := discoverInventory(toolInventoryProvider{"git", []string{"--list-cmds=alias"}})
+	if err == nil { classifyGitAliases(choices, string(aliases)) }
+	return choices
 }
 
 func mergeGitInventory(output string, fallback []CommandChoice) []CommandChoice {
@@ -39,4 +42,12 @@ func mergeGitInventory(output string, fallback []CommandChoice) []CommandChoice 
 		return filterGitChoices(fallback)
 	}
 	return result
+}
+
+func classifyGitAliases(choices []CommandChoice, output string) {
+ aliases := make(map[string]bool)
+ for _, name := range strings.Fields(output) { aliases[name] = true }
+ for i := range choices {
+  if aliases[choices[i].Name] { choices[i].Kind = CandidateAlias }
+ }
 }

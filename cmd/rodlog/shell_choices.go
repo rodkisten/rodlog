@@ -33,6 +33,10 @@ func subcommandChoices(args []string, message string) []CommandChoice {
 	}
 	tool := filepath.Base(call.Args[0].Lit())
 	choices := mergeCommandChoices(cachedHelpChoices(tool), documentedChoices(tool))
+	choices = mergeCommandChoices(nativeSubcommandChoices(tool, message), choices)
+	if tool == "git" {
+		return rankedChoices(filterGitChoices(choices), call.Args[1].Lit())
+	}
 	cache := os.Getenv("RODLOG_COMPLETION_CACHE")
 	if cache == "" {
 		if dir, err := os.UserCacheDir(); err == nil {

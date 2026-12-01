@@ -50,3 +50,7 @@ Each candidate is scored once per ranking operation. The distance matrix uses co
 ## Single correction policy
 
 Commands, flags and subcommands using nearestCommand now share matching.Suggest. Exact matches suppress correction; duplicates are ignored. Minimum score .46, minimum lead .12, at most one edit for short words and two for words of seven or more runes. These are heuristic scores, not calibrated probabilities. No automatic execution is introduced.
+
+## Git candidate isolation
+
+Git uses a conservative known-command allowlist for help and native diagnostic candidates. Untyped Git completion subcommand entries are bypassed, including existing caches; flag completion is unchanged. This intentionally excludes custom aliases and external Git commands until typed inventory is available. Native suggestions are literal validated names and pass the shared typo guard. No command is executed.

@@ -27,6 +27,9 @@ func subcommandCorrection(args []string, message string) string {
 		return ""
 	}
 	tool := filepath.Base(call.Args[0].Lit())
+	if corrected := nativeSubcommandCorrection(tool, missing, message); corrected != "" {
+		return "Did you mean " + tool + " " + corrected + "? (native diagnostic; verify before running)"
+	}
 	var candidates []string
 	for _, choice := range subcommandChoices(args, message) {
 		candidates = append(candidates, choice.Name)
@@ -41,7 +44,7 @@ func subcommandCorrection(args []string, message string) string {
 			cache = filepath.Join(dir, "rodlog", "completions.json")
 		}
 	}
-	if cache != "" {
+	if cache != "" && tool != "git" {
 		candidates, _ = loadCompletionCandidates(cache, tool+"::subcommands")
 	}
 	if corrected := nearestCommand(missing, candidates); corrected != "" {

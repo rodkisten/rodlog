@@ -33,7 +33,7 @@ func TestStderrTailBounded(t *testing.T) {
 	var tail stderrTail
 	tail.Write(bytes.Repeat([]byte("a"), 100000))
 	tail.Write([]byte("end"))
-	if tail.dropped != 34467 || len(tail.data) != 65536 || !bytes.HasSuffix(tail.data, []byte("end")) {
+	if tail.dropped != 34467 || len(tail.data) != 65536 || !bytes.HasSuffix(tail.orderedBytes(), []byte("end")) {
 		t.Fatal("incorrect bounded tail")
 	}
 }
@@ -139,5 +139,36 @@ func BenchmarkStderrDiagnostics(b *testing.B) {
 		c := stderrDiagnostics{shell: "sh"}
 		c.write(payload)
 		c.finishLine()
+	}
+}
+
+func TestStderrTailRingMatchesSuffix(t *testing.T) {
+	payload := []byte(strings.Repeat("0123456789\n", 20000))
+	for _, size := range []int{1, 17, 4096, stderrTailLimit, stderrTailLimit + 1} {
+		var tail stderrTail
+		for offset := 0; offset < len(payload); offset += size {
+			end := min(offset+size, len(payload))
+			n, err := tail.Write(payload[offset:end])
+			if err != nil || n != end-offset {
+				t.Fatalf("chunk %d: invalid writer result", size)
+			}
+		}
+		cut := len(payload) - stderrTailLimit
+		if !bytes.Equal(tail.orderedBytes(), payload[cut:]) ||
+			tail.dropped != cut || tail.partial != (payload[cut-1] != '\n') {
+			t.Fatalf("chunk %d: incorrect retained suffix", size)
+		}
+	}
+}
+
+func BenchmarkStderrTailWrite(b *testing.B) {
+	payload := bytes.Repeat([]byte("x"), 1024)
+	var tail stderrTail
+	_, _ = tail.Write(make([]byte, stderrTailLimit))
+	b.SetBytes(int64(len(payload)))
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_, _ = tail.Write(payload)
 	}
 }

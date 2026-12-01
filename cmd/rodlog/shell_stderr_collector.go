@@ -1,32 +1,34 @@
 package main
 
 import (
-	"bufio"
 	"bytes"
 	"io"
 
 	"github.com/rodkisten/rodlog/diagnostics"
 )
 
-// scanShellDiagnostics reads bounded lines from the complete stderr spool.
-// Oversized lines are skipped rather than interpreted as partial diagnostics.
+// scanShellDiagnostics reuses the streaming collector for replayed input.
+// A read error discards the unfinished fragment, but preserves complete lines.
 func scanShellDiagnostics(shell string, source io.Reader, status int) []diagnostics.Diagnostic {
-	reader := bufio.NewReaderSize(source, 64*1024)
-	var set diagnosticSet
-	for len(set.items) < maxShellDiagnostics {
-		line, prefix, err := reader.ReadLine()
+	collector := stderrDiagnostics{shell: shell}
+	var buffer [32 * 1024]byte
+	for len(collector.set.items) < maxShellDiagnostics {
+		n, err := source.Read(buffer[:])
+		if n > 0 {
+			collector.write(buffer[:n])
+		}
 		if err != nil {
+			if err == io.EOF {
+				collector.finishLine()
+			}
 			break
 		}
-		if prefix {
-			for prefix && err == nil {
-				_, prefix, err = reader.ReadLine()
-			}
-			continue
+		if n == 0 {
+			// Avoid spinning on a reader that makes no progress.
+			break
 		}
-		set.add(shell, string(line))
 	}
-	return set.withStatus(status)
+	return collector.set.withStatus(status)
 }
 
 // stderrDiagnostics retains recognized lines across arbitrary write boundaries.

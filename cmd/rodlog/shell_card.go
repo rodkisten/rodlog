@@ -11,6 +11,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/rodkisten/rodlog/diagnostics"
+	"github.com/rodkisten/rodlog/matching"
 )
 
 // renderShellDiagnostic uses a writer-specific renderer to respect redirected output.
@@ -119,25 +120,9 @@ func executableNames() []string {
 	return names
 }
 
-// nearestCommand ranks single edits and adjacent transpositions conservatively.
+// nearestCommand uses the shared matcher and abstains on ambiguous corrections.
 func nearestCommand(name string, candidates []string) string {
-	if len(name) < 3 || len(name) > 128 {
-		return ""
-	}
-	best := ""
-	for _, candidate := range candidates {
-		if candidate == name {
-			return ""
-		}
-		if len(candidate) > 128 || !oneEdit(name, candidate) {
-			continue
-		}
-		if best != "" && best != candidate {
-			return ""
-		}
-		best = candidate
-	}
-	return best
+	return matching.Suggest(name, candidates)
 }
 
 func oneEdit(a, b string) bool {

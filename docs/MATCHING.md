@@ -46,3 +46,7 @@ Help, curated references and completion caches are merged before ranking. Git fa
 ## Ranking performance
 
 Each candidate is scored once per ranking operation. The distance matrix uses contiguous backing storage instead of allocating each row separately. Benchmark results must be measured on the target machine.
+
+## Single correction policy
+
+Commands, flags and subcommands using nearestCommand now share matching.Suggest. Exact matches suppress correction; duplicates are ignored. Minimum score .46, minimum lead .12, at most one edit for short words and two for words of seven or more runes. These are heuristic scores, not calibrated probabilities. No automatic execution is introduced.

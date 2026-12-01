@@ -80,7 +80,11 @@ func ParseDiagnostic(tool Tool, input string) *Diagnostic {
 	}
 
 	if tool == Rust {
-		return parseRustDiagnostic(line)
+		d := parseRustDiagnostic(line)
+		if d != nil {
+			applyContextEnv(d)
+		}
+		return d
 	}
 
 	d := &Diagnostic{
@@ -113,12 +117,12 @@ func ParseDiagnostic(tool Tool, input string) *Diagnostic {
 
 func applyContextEnv(d *Diagnostic) {
 	if raw := os.Getenv("RODLOG_CONTEXT_BEFORE"); raw != "" {
-		if n, err := strconv.Atoi(raw); err == nil {
+		if n, err := strconv.Atoi(raw); err == nil && n >= 0 {
 			d.ContextBefore = &n
 		}
 	}
 	if raw := os.Getenv("RODLOG_CONTEXT_AFTER"); raw != "" {
-		if n, err := strconv.Atoi(raw); err == nil {
+		if n, err := strconv.Atoi(raw); err == nil && n >= 0 {
 			d.ContextAfter = &n
 		}
 	}
@@ -139,7 +143,7 @@ func parsePNPMDiagnostic(d *Diagnostic, line string) *Diagnostic {
 		return nil
 	}
 	d.Code, d.Message = m[1], m[2]
-	if m[1] == "WARN" {
+	if strings.HasPrefix(m[1], "WARN") {
 		d.Level = Warning
 	}
 	return d

@@ -69,3 +69,7 @@ Joined standalone tokens now consider Git, pnpm, Docker, Cargo and Go using thei
 ## Joined tokens with arguments and nested paths
 
 For a simple command with a missing first executable token, joined recovery may replace only that token and preserve all trailing source bytes, including quoting and flags. Existing executables, assignments, redirections, background and compound commands remain excluded. A bounded seed catalog recognizes exact concatenated nested Git and Docker paths, including remote rename and compose up. This catalog is not yet dynamically discovered; fuzzy nested paths remain pending.
+
+## Permanent kitchen sink
+
+`rodlog shell kitchen-sink [--json] [--failed]` runs 63 preflight cases without executing the source commands or opening a selector. Exit 1 means divergence; exit 2 means invalid options. Timings are in-process and not comparable directly to the original shell loop (which included process startup). Results depend on installed tools and PATH. Baseline from the VPS: 61/63, 20.71 ms mean, 1304.91 ms total. The nested typo case is now classified as partial recovery, not proof of a complete correction. gitcomkt remains an expected recovery regression target.

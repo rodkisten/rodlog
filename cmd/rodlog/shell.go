@@ -11,6 +11,9 @@ import (
 
 // runShell exposes opt-in diagnostics without changing the default log pipeline.
 func runShell(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	if len(args) == 2 && args[0] == "recover-explain" {
+		return runRecoveryExplain(args[1], stdout)
+	}
 	if len(args) == 2 && args[0] == "recover-check" {
 		return recoveryCheck(args[1])
 	}

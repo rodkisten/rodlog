@@ -53,3 +53,7 @@ Single-candidate recovery omits --filter; multiple candidates retain search. Bot
 ## Short keyboard slips
 
 Short words of four to six characters may admit two edits only when an adjacent transposition followed by one neighboring QWERTY key substitution explains the typo. Existing score and ambiguity margins remain unchanged. Example: pnmo -> pnpm in an isolated catalog; competing PATH names can still cause abstention. This is a heuristic, not a learned model.
+
+## Explain executable recovery
+
+Run `rodlog shell recover-explain pnpo` for JSON containing the inventory size, selected candidate, overall decision and up to 20 ranked candidates with scores, edit distances and eligibility reasons. Eligible candidates are shown first. Length-filtered names are omitted. No candidate is executed. The overall no_confident_match reason covers both ambiguity and lack of eligible candidates. This diagnostic does not inspect ZLE aliases or functions.

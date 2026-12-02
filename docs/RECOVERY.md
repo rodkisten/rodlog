@@ -81,3 +81,7 @@ For a simple command with a missing first executable token, joined recovery may 
 ## Combined candidates and nested typo recovery
 
 Joined candidates precede standalone executable alternatives instead of being suppressed by them. The bounded nested catalog also supports two simultaneous one-edit typos in literal command paths, preserving whitespace and arguments. Ambiguous paths abstain. Valid parent commands are not reinterpreted by this new rule. The gitcomkt regression remains open.
+
+## Bounded joined Git ambiguity
+
+When the conservative single-choice matcher abstains, joined Git recovery may offer up to six two-edit suffix candidates sharing the first two suffix bytes, for suffixes at least five bytes long. The interactive selector still requires confirmation. Global matcher thresholds are unchanged. This contextual fallback is intended to address the gitcomkt regression without a literal typo exception.

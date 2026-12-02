@@ -56,14 +56,14 @@ func executableRecoveryChoices(source string) []string {
 
 // joinedGitRecovery uses the authoritative Git inventory and only considers
 // a three-letter Git prefix. No guessed executable is launched.
-func joinedGitRecovery(name string) string {
- if len(name)<6 || len(name)>128 {return ""}
- if _,err:=exec.LookPath("git");err!=nil {return ""}
+func joinedGitRecovery(name string) []string {
+ if len(name)<6 || len(name)>128 {return nil}
+ if _,err:=exec.LookPath("git");err!=nil {return nil}
  prefix,suffix:=name[:3],name[3:]
- if matching.DamerauLevenshtein(prefix,"git")>1 {return ""}
+ if matching.DamerauLevenshtein(prefix,"git")>1 {return nil}
  output,err:=discoverInventory(gitInventoryProvider{})
- if err!=nil {return ""}
- return joinedGitCandidate(suffix,strings.Fields(string(output)))
+ if err!=nil {return nil}
+ return joinedGitCandidates(suffix,strings.Fields(string(output)))
 }
 
 func joinedGitCandidate(suffix string,names []string) string {
@@ -84,4 +84,22 @@ func joinedGitCandidate(suffix string,names []string) string {
  }
  if best!="" {return "git "+best}
  return ""
+}
+
+// Preserve the conservative single-choice helper; interactive recovery can
+// expose bounded ambiguity when an exact tool prefix supplies context.
+func joinedGitCandidates(suffix string,names []string) []string {
+ if candidate:=joinedGitCandidate(suffix,names);candidate!="" {return []string{candidate}}
+ if len(suffix)<5 {return nil}
+ var safe []string
+ for _,name:=range names {
+  if recoveryWord.MatchString(name)&&!strings.Contains(name,"--") {safe=append(safe,name)}
+ }
+ var out []string
+ for _,row:=range matching.Explain(suffix,safe) {
+  if row.Distance!=2 || !strings.HasPrefix(row.Name,suffix[:2]) {continue}
+  out=append(out,"git "+row.Name)
+  if len(out)==6 {break}
+ }
+ return out
 }

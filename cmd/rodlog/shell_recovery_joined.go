@@ -17,7 +17,7 @@ func joinedToolRecovery(name string) []string {
   suffix:=name[n:]
   if nested:=joinedNestedCandidate(tool,suffix);nested!="" {out=append(out,nested);continue}
   if tool=="git" {
-   if candidate:=joinedGitRecovery(name);candidate!="" {out=append(out,candidate)}
+   out=append(out,joinedGitRecovery(name)...)
    continue
   }
   choices:=mergeCommandChoices(discoverToolChoices(tool),documentedChoices(tool))

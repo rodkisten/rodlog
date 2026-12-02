@@ -47,8 +47,9 @@ func executableRecoveryChoices(source string) []string {
   if best-row.Score>=0.12 || len(choices)>=6 {continue}
   choices=append(choices,source[:a]+row.Name+source[b:])
  }
- if len(choices)>0 {return choices}
- for _,corrected:=range joinedToolRecovery(name) {choices=append(choices,source[:a]+corrected+source[b:])}
+ var joined []string
+ for _,corrected:=range joinedToolRecovery(name) {joined=append(joined,source[:a]+corrected+source[b:])}
+ choices=append(joined,choices...)
  if len(choices)>0 {return choices}
  return nil
 }

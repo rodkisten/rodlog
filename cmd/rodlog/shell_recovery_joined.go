@@ -37,7 +37,11 @@ func joinedToolCandidate(suffix string,names []string) string {
 
 // Known nested paths are a bounded seed catalog, not arbitrary help execution.
 func joinedNestedCandidate(tool,suffix string) string {
- paths:=map[string][]string{"git":{"remote rename","remote add","remote remove","remote show","worktree add","worktree list","stash pop","stash list"},"docker":{"compose up","compose down","compose ps","compose logs","compose build","container ls","image ls"}}
+ paths:=nestedRecoveryPaths()
  for _,path:=range paths[tool] {if strings.ReplaceAll(path," ","")==suffix {return tool+" "+path}}
  return ""
+}
+
+func nestedRecoveryPaths() map[string][]string {
+ return map[string][]string{"git":{"remote rename","remote add","remote remove","remote show","worktree add","worktree list","stash pop","stash list"},"docker":{"compose up","compose down","compose ps","compose logs","compose build","container ls","image ls"}}
 }

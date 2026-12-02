@@ -3,6 +3,7 @@ package main
 import (
  "io"
  "strings"
+ "github.com/rodkisten/rodlog/matching"
 
  "mvdan.cc/sh/v3/syntax"
 )
@@ -28,6 +29,7 @@ func recoveryBufferSpan(source string) (tool, typo string, start, end int, ok bo
 
 // recoveryBufferChoices is shared by the interactive selector and dry-run tests.
 func recoveryBufferChoices(source string) []string {
+ if nested:=nestedBufferRecovery(source);nested!="" {return []string{nested}}
  if recoveryCheck(source)!=0 {return nil}
  if choices:=executableRecoveryChoices(source);len(choices)>0 {return choices}
  tool,typo,start,end,ok:=recoveryBufferSpan(source)
@@ -58,4 +60,28 @@ func runRecoveryBuffer(source string,stdout,stderr io.Writer) int {
  if code!=0 {return code}
  if _,err:=io.WriteString(stdout,choices[index]);err!=nil {return 1}
  return 0
+}
+
+func nestedBufferRecovery(source string) string {
+ tool,first,a,b,ok:=recoveryBufferSpan(source)
+ if !ok {return ""}
+ file,err:=syntax.NewParser().Parse(strings.NewReader(source),"")
+ if err!=nil {return ""}
+ call:=file.Stmts[0].Cmd.(*syntax.CallExpr)
+ if len(call.Args)<3 {return ""}
+ word:=call.Args[2]
+ second:=word.Lit()
+ c,d:=int(word.Pos().Offset()),int(word.End().Offset())
+ if !recoveryWord.MatchString(second)||c<b||d>len(source)||c>=d||source[c:d]!=second {return ""}
+ // Only correct two erroneous tokens together; never reinterpret a valid parent argument.
+ var best string
+ for _,path:=range nestedRecoveryPaths()[tool] {
+  parts:=strings.Fields(path)
+  if len(parts)!=2 || first==parts[0] || second==parts[1] {continue}
+  if matching.DamerauLevenshtein(first,parts[0])!=1 || matching.DamerauLevenshtein(second,parts[1])!=1 {continue}
+  candidate:=source[:a]+parts[0]+source[b:c]+parts[1]+source[d:]
+  if best!="" && best!=candidate {return ""}
+  best=candidate
+ }
+ return best
 }

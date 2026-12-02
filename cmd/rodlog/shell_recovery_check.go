@@ -7,6 +7,7 @@ import (
 
 // Only authoritative native inventories may trigger pre-execution recovery.
 func recoveryCheck(source string) int {
+ if nestedBufferRecovery(source)!="" {return 0}
  if len(executableRecoveryChoices(source))>0 {return 0}
  tool,typo,_,_,ok:=recoveryBufferSpan(source)
  if !ok || resolveRecoveryTool(tool)!="git" {return 3}

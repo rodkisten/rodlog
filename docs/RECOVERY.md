@@ -77,3 +77,7 @@ For a simple command with a missing first executable token, joined recovery may 
 ## Exact suggestion verification
 
 `rodlog shell recover-preview SOURCE` returns JSON containing the same corrected buffers offered by the interactive selector, without launching it. The kitchen sink now checks that the expected full correction occurs among the offered choices for every positive case. Partial nested recovery is deliberately a failing regression target until the complete correction is offered. Timing includes preview work and is not comparable with preflight-only measurements. No suggested command is executed.
+
+## Combined candidates and nested typo recovery
+
+Joined candidates precede standalone executable alternatives instead of being suppressed by them. The bounded nested catalog also supports two simultaneous one-edit typos in literal command paths, preserving whitespace and arguments. Ambiguous paths abstain. Valid parent commands are not reinterpreted by this new rule. The gitcomkt regression remains open.

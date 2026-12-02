@@ -61,3 +61,7 @@ Run `rodlog shell recover-explain pnpo` for JSON containing the inventory size, 
 ## Ambiguous and joined executable recovery
 
 Standalone missing executables now present up to six eligible candidates within the existing score margin. Exact matches still suppress recovery. If no executable candidate is eligible, a joined Git command may be split using a three-letter prefix within one edit of git and the native Git inventory. A unique two-edit suffix of at least five characters is allowed after this contextual prefix. Examples: gitcommit, gitcomkt, gotcommit. This first implementation is Git-specific and accepts standalone tokens only. Multi-token contextual ambiguity remains pending.
+
+## Registered-provider joined recovery
+
+Joined standalone tokens now consider Git, pnpm, Docker, Cargo and Go using their existing discovery and documented catalogs. Only installed registered tools are queried; prefix distance is limited to one edit and suffix matching uses exact or conservative fuzzy matches. Existing executable candidates retain priority. Nested subcommands and trailing arguments remain unsupported by this path.

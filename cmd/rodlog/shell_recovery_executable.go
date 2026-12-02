@@ -42,7 +42,8 @@ func executableRecoveryChoices(source string) []string {
   choices=append(choices,source[:a]+row.Name+source[b:])
  }
  if len(choices)>0 {return choices}
- if corrected:=joinedGitRecovery(name);corrected!="" {return []string{source[:a]+corrected+source[b:]}}
+ for _,corrected:=range joinedToolRecovery(name) {choices=append(choices,source[:a]+corrected+source[b:])}
+ if len(choices)>0 {return choices}
  return nil
 }
 

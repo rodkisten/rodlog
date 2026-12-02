@@ -28,9 +28,12 @@ func recoveryBufferSpan(source string) (tool, typo string, start, end int, ok bo
 }
 
 func runRecoveryBuffer(source string, stdout, stderr io.Writer) int {
- if corrected,ok:=executableRecovery(source);ok {
-  if _,code:=selectRecoveryLabel([]string{strings.TrimSpace(corrected)},stderr);code!=0 {return code}
-  if _,err:=io.WriteString(stdout,corrected);err!=nil {return 1}
+ if choices:=executableRecoveryChoices(source);len(choices)>0 {
+  labels:=make([]string,len(choices))
+  for i,choice:=range choices {labels[i]=strings.TrimSpace(choice)}
+  index,code:=selectRecoveryLabel(labels,stderr)
+  if code!=0 {return code}
+  if _,err:=io.WriteString(stdout,choices[index]);err!=nil {return 1}
   return 0
  }
  tool,typo,start,end,ok:=recoveryBufferSpan(source)

@@ -57,3 +57,7 @@ Short words of four to six characters may admit two edits only when an adjacent 
 ## Explain executable recovery
 
 Run `rodlog shell recover-explain pnpo` for JSON containing the inventory size, selected candidate, overall decision and up to 20 ranked candidates with scores, edit distances and eligibility reasons. Eligible candidates are shown first. Length-filtered names are omitted. No candidate is executed. The overall no_confident_match reason covers both ambiguity and lack of eligible candidates. This diagnostic does not inspect ZLE aliases or functions.
+
+## Ambiguous and joined executable recovery
+
+Standalone missing executables now present up to six eligible candidates within the existing score margin. Exact matches still suppress recovery. If no executable candidate is eligible, a joined Git command may be split using a three-letter prefix within one edit of git and the native Git inventory. A unique two-edit suffix of at least five characters is allowed after this contextual prefix. Examples: gitcommit, gitcomkt, gotcommit. This first implementation is Git-specific and accepts standalone tokens only. Multi-token contextual ambiguity remains pending.

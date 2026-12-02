@@ -85,3 +85,7 @@ Joined candidates precede standalone executable alternatives instead of being su
 ## Bounded joined Git ambiguity
 
 When the conservative single-choice matcher abstains, joined Git recovery may offer up to six two-edit suffix candidates sharing the first two suffix bytes, for suffixes at least five bytes long. The interactive selector still requires confirmation. Global matcher thresholds are unchanged. This contextual fallback is intended to address the gitcomkt regression without a literal typo exception.
+
+## Turbo phase 1
+
+Confirmed VPS baseline: 63/63, 802.14 ms total, 12.73 ms mean. Preview no longer calls the full preflight before repeating executable and nested discovery; the native Git eligibility gate remains in place. Kitchen sink still independently verifies preflight and preview, and now reports nearest-rank p50/p95/p99 over all cases, including when --failed is used. JSON adds p50_ms, p95_ms and p99_ms. Persistent PATH caching is not yet implemented.

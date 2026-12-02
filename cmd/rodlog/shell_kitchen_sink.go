@@ -6,6 +6,8 @@ import (
  "io"
  "time"
  "slices"
+ "sort"
+ "math"
 )
 
 type recoveryCase struct { Group, Source string; Want int }
@@ -41,6 +43,7 @@ func runKitchenSink(args []string,stdout,stderr io.Writer) int {
  cases:=recoveryCases()
  failures:=0
  var total float64
+ var durations []float64
  for _,c:=range cases {
   start:=time.Now()
   got:=recoveryCheck(c.Source)
@@ -50,14 +53,18 @@ func runKitchenSink(args []string,stdout,stderr io.Writer) int {
   passed:=got==c.Want && (expected=="" || slices.Contains(choices,expected))
   ms:=float64(time.Since(start))/float64(time.Millisecond)
   total+=ms
+  durations=append(durations,ms)
   if !passed {failures++}
   if !failedOnly || !passed {rows=append(rows,recoveryResult{c.Group,c.Source,c.Want,got,ms,expected,choices,passed})}
  }
+ sort.Float64s(durations)
+ p50,p95,p99:=recoveryPercentile(durations,0.50),recoveryPercentile(durations,0.95),recoveryPercentile(durations,0.99)
  if asJSON {
-  if err:=json.NewEncoder(stdout).Encode(map[string]any{"total":len(cases),"passed":len(cases)-failures,"failed":failures,"total_ms":total,"mean_ms":total/float64(len(cases)),"results":rows});err!=nil{return 1}
+  if err:=json.NewEncoder(stdout).Encode(map[string]any{"total":len(cases),"passed":len(cases)-failures,"failed":failures,"total_ms":total,"mean_ms":total/float64(len(cases)),"p50_ms":p50,"p95_ms":p95,"p99_ms":p99,"results":rows});err!=nil{return 1}
  } else {
   for _,r:=range rows {mark:="✓";if !r.Passed {mark="✗"};fmt.Fprintf(stdout,"%s %-12s %-40q %8.2f ms [%d/%d]\n",mark,r.Group,r.Source,r.MS,r.Got,r.Want);if !r.Passed && r.Expected!="" {fmt.Fprintf(stdout,"  expected: %q; choices: %q\n",r.Expected,r.Choices)}}
   fmt.Fprintf(stdout,"Rodlog · Kitchen Sink: %d/%d passed · %.2f ms total · %.2f ms mean\n",len(cases)-failures,len(cases),total,total/float64(len(cases)))
+  fmt.Fprintf(stdout,"Latency · p50 %.2f ms · p95 %.2f ms · p99 %.2f ms\n",p50,p95,p99)
  }
  if failures>0{return 1};return 0
 }
@@ -76,4 +83,12 @@ func recoveryExpected(source string) string {
  "dockercomposeup -d":"docker compose up -d","gitremoterename origin upstream":"git remote rename origin upstream",
  "git remtoe renmae":"git remote rename",
  }[source]
+}
+
+ // recoveryPercentile uses nearest rank on sorted samples.
+func recoveryPercentile(sorted []float64,p float64) float64 {
+ if len(sorted)==0 {return 0}
+ i:=int(math.Ceil(p*float64(len(sorted))))-1
+ if i<0 {i=0};if i>=len(sorted){i=len(sorted)-1}
+ return sorted[i]
 }

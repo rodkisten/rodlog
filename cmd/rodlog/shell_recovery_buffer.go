@@ -30,13 +30,14 @@ func recoveryBufferSpan(source string) (tool, typo string, start, end int, ok bo
 // recoveryBufferChoices is shared by the interactive selector and dry-run tests.
 func recoveryBufferChoices(source string) []string {
  if nested:=nestedBufferRecovery(source);nested!="" {return []string{nested}}
- if recoveryCheck(source)!=0 {return nil}
  if choices:=executableRecoveryChoices(source);len(choices)>0 {return choices}
  tool,typo,start,end,ok:=recoveryBufferSpan(source)
  if !ok {return nil}
  original:=tool
  tool=resolveRecoveryTool(tool)
- if tool=="" {return nil}
+ if tool!="git" {return nil}
+ output,err:=discoverInventory(gitInventoryProvider{})
+ if err!=nil || !shouldRecover(typo,strings.Fields(string(output))) {return nil}
  var out []string
  for _,choice:=range subcommandChoices([]string{"-c",tool+" "+typo},"") {
   if len(choice.Argv)!=2 || choice.Argv[0]!=tool || !recoveryWord.MatchString(choice.Argv[1]) {continue}

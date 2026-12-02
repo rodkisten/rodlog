@@ -52,7 +52,7 @@ func Suggest(query string, candidates []string) string {
 		seen[key] = struct{}{}
 
 		r := scoreRunes(a, []rune(key), Candidate{Name: name, Context: 1}, &scratch)
-		if r.Distance == 0 || r.Distance > maxEdits {
+		if r.Distance == 0 || (r.Distance > maxEdits && !(r.Distance == 2 && shortKeyboardSlip(a, []rune(key)))) {
 			continue
 		}
 
@@ -73,4 +73,19 @@ func Suggest(query string, candidates []string) string {
 	}
 
 	return best.Name
+}
+
+// shortKeyboardSlip admits a narrow two-edit pattern: a transposition plus
+// one neighboring-key substitution. Preserve the normal score and margin.
+func shortKeyboardSlip(a,b []rune) bool {
+ if len(a)<4 || len(a)>6 || len(a)!=len(b) {return false}
+ trial:=append([]rune(nil),a...)
+ for i:=0;i+1<len(trial);i++ {
+  if trial[i]==trial[i+1] {continue}
+  trial[i],trial[i+1]=trial[i+1],trial[i]
+  match:=keyboardSimilarity(trial,b)==1
+  trial[i],trial[i+1]=trial[i+1],trial[i]
+  if match {return true}
+ }
+ return false
 }

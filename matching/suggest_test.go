@@ -23,3 +23,10 @@ func TestSuggest(t *testing.T) {
 		}
 	}
 }
+
+func TestShortKeyboardSlip(t *testing.T) {
+ for _,tc:=range []struct{a,b string;want bool}{
+ {"pnmo","pnpm",true},{"abcd","abxy",false},{"xyz","zyx",false},{"pnmp","pnpm",false},
+ } {if got:=shortKeyboardSlip([]rune(tc.a),[]rune(tc.b));got!=tc.want {t.Errorf("%s -> %s: %v",tc.a,tc.b,got)}}
+ if got:=Suggest("pnmo",[]string{"pnpm","git"});got!="pnpm" {t.Errorf("got %q",got)}
+}

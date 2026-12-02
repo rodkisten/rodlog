@@ -49,3 +49,7 @@ Autosuggestions may wrap accept-line after installation. Do not recapture that c
 ## Compact selector
 
 Single-candidate recovery omits --filter; multiple candidates retain search. Both use the same validated JSON selection contract. This does not yet guarantee terminal cleanup. Manual observations confirmed gti and pnmp suggestions, while pnmo abstained; the latter remains a calibration case rather than a reason to relax all short-word thresholds.
+
+## Short keyboard slips
+
+Short words of four to six characters may admit two edits only when an adjacent transposition followed by one neighboring QWERTY key substitution explains the typo. Existing score and ambiguity margins remain unchanged. Example: pnmo -> pnpm in an isolated catalog; competing PATH names can still cause abstention. This is a heuristic, not a learned model.

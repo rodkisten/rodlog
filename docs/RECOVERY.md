@@ -37,3 +37,7 @@ Only simple literal commands with at least two tokens are supported by buffer re
 ## Validation
 
 Run go test ./... -count=1. Source scripts/rodlog-zle.zsh after existing widgets and call rodlog-enable-enter-recovery. Test valid git status, typo git chekotu develop, and double typo got stsh. Cancel must preserve the original buffer. Disable using rodlog-disable-enter-recovery.
+
+## Standalone executable recovery
+
+A single literal missing executable can now be corrected through the same validated Rodtui selection. Existing commands and complex syntax are rejected. The ZLE wrapper invalidates its display before opening the external UI; terminal cleanup still needs interactive verification. Multi-token Smart Enter remains Git-specific.

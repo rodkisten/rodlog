@@ -28,6 +28,11 @@ func recoveryBufferSpan(source string) (tool, typo string, start, end int, ok bo
 }
 
 func runRecoveryBuffer(source string, stdout, stderr io.Writer) int {
+ if corrected,ok:=executableRecovery(source);ok {
+  if _,code:=selectRecoveryLabel([]string{strings.TrimSpace(corrected)},stderr);code!=0 {return code}
+  if _,err:=io.WriteString(stdout,corrected);err!=nil {return 1}
+  return 0
+ }
  tool,typo,start,end,ok:=recoveryBufferSpan(source)
  if !ok {fmt.Fprintln(stderr,"expected a simple literal command");return 2}
  original:=tool

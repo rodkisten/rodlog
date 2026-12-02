@@ -14,6 +14,8 @@ _rodlog_accept_line() {
   # Respeita aliases, funções e comandos internos existentes.
   if [[ -n $first && $first != *[^a-zA-Z0-9_.-]* ]] && (( ! $+aliases[$first] && ! $+functions[$first] && ! $+builtins[$first] && ! $+reswords[$first] && $+commands[rodlog] && $+commands[rodtui] )) && { [[ $first == git ]] || (( ! $+commands[$first] )); }; then
     if command rodlog shell recover-check "$BUFFER"; then
+      # Invalida a área de edição antes de abrir a interface externa.
+      zle -I
       # Cancelar preserva o buffer; nunca executa a correção automaticamente.
       if corrected=$(command rodlog shell recover-buffer "$BUFFER"); then
         BUFFER=$corrected

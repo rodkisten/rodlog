@@ -39,15 +39,21 @@ func selectRecoveryChoice(tool, typo string, stderr io.Writer) (CommandChoice, i
   labels=append(labels,strings.Join(choice.Argv," "))
  }
  if len(safe)==0 {return CommandChoice{},1}
+ index,code:=selectRecoveryLabel(labels,stderr)
+ if code!=0 {return CommandChoice{},code}
+ return safe[index],0
+}
+
+func selectRecoveryLabel(labels []string,stderr io.Writer) (int,int) {
  path,err:=exec.LookPath("rodtui")
- if err!=nil {fmt.Fprintln(stderr,"rodtui unavailable; use recover-choices");return CommandChoice{},1}
+ if err!=nil {fmt.Fprintln(stderr,"rodtui unavailable; use recover-choices");return -1,1}
  cmd:=exec.Command(path,"choose","--filter","--title","Rodlog · Did you mean?","--theme","rod","--border","rounded","--output","json")
  cmd.Stdin=strings.NewReader(strings.Join(labels,"\n")+"\n")
  cmd.Stderr=stderr
  var output bytes.Buffer
  cmd.Stdout=&output
- if err:=cmd.Run();err!=nil {return CommandChoice{},1}
+ if err:=cmd.Run();err!=nil {return -1,1}
  index,err:=decodeRodtuiSelection(output.Bytes(),labels)
- if err!=nil {fmt.Fprintln(stderr,err);return CommandChoice{},1}
- return safe[index],0
+ if err!=nil {fmt.Fprintln(stderr,err);return -1,1}
+ return index,0
 }

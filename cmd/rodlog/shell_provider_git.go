@@ -25,7 +25,7 @@ func mergeGitInventory(output string, fallback []CommandChoice) []CommandChoice 
 	seen := make(map[string]bool)
 	var result []CommandChoice
 	for _, name := range strings.Fields(output) {
-		if !recoveryWord.MatchString(name) || seen[name] {
+		if !recoveryWord.MatchString(name) || strings.Contains(name, "--") || seen[name] {
 			continue
 		}
 		seen[name] = true

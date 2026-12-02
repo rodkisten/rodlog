@@ -82,3 +82,20 @@ Git aliases are classified using a separate bounded native alias inventory. Fail
 ## Optional Rodtui selection
 
 `rodlog shell recover-select git chekotu` launches the installed Rodtui choose component and emits the original selected candidate as JSON. The adapter checks both index and label, accepts only literal two-token candidates, and never executes a selection. Cancellation or unavailable Rodtui returns nonzero; `recover-choices` remains available. ZLE insertion and nested paths are not yet connected.
+
+## Zsh buffer recovery
+
+Use `rodlog shell recover-buffer 'git chekotu develop'` to select a correction and receive the original command with only the literal subcommand span replaced. Complex shell syntax, redirections and multiline input are rejected. The opt-in ZLE widget below can be sourced in interactive Zsh; no key is bound automatically.
+
+```zsh
+rodlog-recover-widget() {
+  local corrected
+  corrected=$(rodlog shell recover-buffer "$BUFFER") || { zle redisplay; return 0; }
+  BUFFER=$corrected
+  CURSOR=$#BUFFER
+  zle redisplay
+}
+zle -N rodlog-recover-widget
+# Choose a free binding, for example:
+# bindkey '^Xr' rodlog-recover-widget
+```

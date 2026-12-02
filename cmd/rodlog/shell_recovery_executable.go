@@ -23,12 +23,18 @@ func executableRecoveryChoices(source string) []string {
  stmt:=file.Stmts[0]
  if stmt.Background || len(stmt.Redirs)!=0 {return nil}
  call,ok:=stmt.Cmd.(*syntax.CallExpr)
- if !ok || len(call.Assigns)!=0 || len(call.Args)!=1 {return nil}
+ if !ok || len(call.Assigns)!=0 || len(call.Args)==0 {return nil}
  word:=call.Args[0]
  name:=word.Lit()
  a,b:=int(word.Pos().Offset()),int(word.End().Offset())
- if !recoveryWord.MatchString(name) || a<0 || b>len(source) || a>=b || source[a:b]!=name || strings.TrimSpace(source[b:])!="" {return nil}
+ if !recoveryWord.MatchString(name) || a<0 || b>len(source) || a>=b || source[a:b]!=name {return nil}
  if _,err:=exec.LookPath(name);err==nil {return nil}
+ if len(call.Args)>1 {
+  var joined []string
+  for _,corrected:=range joinedToolRecovery(name) {joined=append(joined,source[:a]+corrected+source[b:])}
+  return joined
+ }
+ if strings.TrimSpace(source[b:])!="" {return nil}
  names:=pathExecutableNames(os.Getenv("PATH"))
  rows:=matching.Explain(name,names)
  var choices []string

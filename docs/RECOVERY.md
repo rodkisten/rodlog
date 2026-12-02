@@ -65,3 +65,7 @@ Standalone missing executables now present up to six eligible candidates within 
 ## Registered-provider joined recovery
 
 Joined standalone tokens now consider Git, pnpm, Docker, Cargo and Go using their existing discovery and documented catalogs. Only installed registered tools are queried; prefix distance is limited to one edit and suffix matching uses exact or conservative fuzzy matches. Existing executable candidates retain priority. Nested subcommands and trailing arguments remain unsupported by this path.
+
+## Joined tokens with arguments and nested paths
+
+For a simple command with a missing first executable token, joined recovery may replace only that token and preserve all trailing source bytes, including quoting and flags. Existing executables, assignments, redirections, background and compound commands remain excluded. A bounded seed catalog recognizes exact concatenated nested Git and Docker paths, including remote rename and compose up. This catalog is not yet dynamically discovered; fuzzy nested paths remain pending.

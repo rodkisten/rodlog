@@ -15,6 +15,7 @@ func joinedToolRecovery(name string) []string {
   if len(name)<n+2 || matching.DamerauLevenshtein(name[:n],tool)>1 {continue}
   if _,err:=exec.LookPath(tool);err!=nil {continue}
   suffix:=name[n:]
+  if nested:=joinedNestedCandidate(tool,suffix);nested!="" {out=append(out,nested);continue}
   if tool=="git" {
    if candidate:=joinedGitRecovery(name);candidate!="" {out=append(out,candidate)}
    continue
@@ -32,4 +33,11 @@ func joinedToolRecovery(name string) []string {
 func joinedToolCandidate(suffix string,names []string) string {
  for _,name:=range names {if name==suffix && !strings.Contains(name,"--") {return name}}
  return matching.Suggest(suffix,names)
+}
+
+// Known nested paths are a bounded seed catalog, not arbitrary help execution.
+func joinedNestedCandidate(tool,suffix string) string {
+ paths:=map[string][]string{"git":{"remote rename","remote add","remote remove","remote show","worktree add","worktree list","stash pop","stash list"},"docker":{"compose up","compose down","compose ps","compose logs","compose build","container ls","image ls"}}
+ for _,path:=range paths[tool] {if strings.ReplaceAll(path," ","")==suffix {return tool+" "+path}}
+ return ""
 }

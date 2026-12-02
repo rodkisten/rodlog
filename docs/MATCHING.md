@@ -78,3 +78,7 @@ The v1 command choice gains an optional `kind` field. Subcommand discovery label
 ## Alias classification and cache housekeeping
 
 Git aliases are classified using a separate bounded native alias inventory. Failed discovery leaves candidates as subcommands. Cache writes opportunistically inspect up to 128 directory entries and remove regular SHA-256-named JSON files older than 24 hours; this is best-effort, not a full sweep. The 30-second validity TTL is unchanged.
+
+## Optional Rodtui selection
+
+`rodlog shell recover-select git chekotu` launches the installed Rodtui choose component and emits the original selected candidate as JSON. The adapter checks both index and label, accepts only literal two-token candidates, and never executes a selection. Cancellation or unavailable Rodtui returns nonzero; `recover-choices` remains available. ZLE insertion and nested paths are not yet connected.

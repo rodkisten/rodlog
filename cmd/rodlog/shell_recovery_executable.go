@@ -2,6 +2,7 @@ package main
 
 import (
  "strings"
+ "os"
  "os/exec"
  "github.com/rodkisten/rodlog/matching"
  "mvdan.cc/sh/v3/syntax"

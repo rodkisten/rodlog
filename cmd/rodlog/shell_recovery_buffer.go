@@ -1,7 +1,6 @@
 package main
 
 import (
- "fmt"
  "io"
  "strings"
 
@@ -27,29 +26,36 @@ func recoveryBufferSpan(source string) (tool, typo string, start, end int, ok bo
  return
 }
 
-func runRecoveryBuffer(source string, stdout, stderr io.Writer) int {
- if choices:=executableRecoveryChoices(source);len(choices)>0 {
-  labels:=make([]string,len(choices))
-  for i,choice:=range choices {labels[i]=strings.TrimSpace(choice)}
-  index,code:=selectRecoveryLabel(labels,stderr)
-  if code!=0 {return code}
-  if _,err:=io.WriteString(stdout,choices[index]);err!=nil {return 1}
-  return 0
- }
+// recoveryBufferChoices is shared by the interactive selector and dry-run tests.
+func recoveryBufferChoices(source string) []string {
+ if recoveryCheck(source)!=0 {return nil}
+ if choices:=executableRecoveryChoices(source);len(choices)>0 {return choices}
  tool,typo,start,end,ok:=recoveryBufferSpan(source)
- if !ok {fmt.Fprintln(stderr,"expected a simple literal command");return 2}
+ if !ok {return nil}
  original:=tool
  tool=resolveRecoveryTool(tool)
- if tool=="" {return 3}
- choice,code:=selectRecoveryChoice(tool,typo,stderr)
- if code!=0 {return code}
- corrected:=source[:start]+choice.Argv[1]+source[end:]
- if original!=tool {
-  offset:=len(source)-len(strings.TrimLeft(source," \t"))
-  if !strings.HasPrefix(source[offset:],original) {return 2}
-  corrected=corrected[:offset]+tool+corrected[offset+len(original):]
+ if tool=="" {return nil}
+ var out []string
+ for _,choice:=range subcommandChoices([]string{"-c",tool+" "+typo},"") {
+  if len(choice.Argv)!=2 || choice.Argv[0]!=tool || !recoveryWord.MatchString(choice.Argv[1]) {continue}
+  corrected:=source[:start]+choice.Argv[1]+source[end:]
+  if original!=tool {
+   offset:=len(source)-len(strings.TrimLeft(source," \t"))
+   if !strings.HasPrefix(source[offset:],original) {continue}
+   corrected=corrected[:offset]+tool+corrected[offset+len(original):]
+  }
+  out=append(out,corrected)
  }
- if _,err:=io.WriteString(stdout,corrected);err!=nil {return 1}
- return 0
+ return out
 }
 
+func runRecoveryBuffer(source string,stdout,stderr io.Writer) int {
+ choices:=recoveryBufferChoices(source)
+ if len(choices)==0 {return 3}
+ labels:=make([]string,len(choices))
+ for i,choice:=range choices {labels[i]=strings.TrimSpace(choice)}
+ index,code:=selectRecoveryLabel(labels,stderr)
+ if code!=0 {return code}
+ if _,err:=io.WriteString(stdout,choices[index]);err!=nil {return 1}
+ return 0
+}

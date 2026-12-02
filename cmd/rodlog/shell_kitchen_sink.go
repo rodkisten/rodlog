@@ -5,6 +5,7 @@ import (
  "fmt"
  "io"
  "time"
+ "slices"
 )
 
 type recoveryCase struct { Group, Source string; Want int }
@@ -14,6 +15,9 @@ type recoveryResult struct {
  Want int `json:"want"`
  Got int `json:"got"`
  MS float64 `json:"ms"`
+ Expected string `json:"expected,omitempty"`
+ Choices []string `json:"choices,omitempty"`
+ Passed bool `json:"passed"`
 }
 func recoveryCases() []recoveryCase {
  var cases []recoveryCase
@@ -40,16 +44,36 @@ func runKitchenSink(args []string,stdout,stderr io.Writer) int {
  for _,c:=range cases {
   start:=time.Now()
   got:=recoveryCheck(c.Source)
+  expected:=recoveryExpected(c.Source)
+  var choices []string
+  if got==0 && expected!="" {choices=recoveryBufferChoices(c.Source)}
+  passed:=got==c.Want && (expected=="" || slices.Contains(choices,expected))
   ms:=float64(time.Since(start))/float64(time.Millisecond)
   total+=ms
-  if got!=c.Want {failures++}
-  if !failedOnly || got!=c.Want {rows=append(rows,recoveryResult{c.Group,c.Source,c.Want,got,ms})}
+  if !passed {failures++}
+  if !failedOnly || !passed {rows=append(rows,recoveryResult{c.Group,c.Source,c.Want,got,ms,expected,choices,passed})}
  }
  if asJSON {
   if err:=json.NewEncoder(stdout).Encode(map[string]any{"total":len(cases),"passed":len(cases)-failures,"failed":failures,"total_ms":total,"mean_ms":total/float64(len(cases)),"results":rows});err!=nil{return 1}
  } else {
-  for _,r:=range rows {mark:="✓";if r.Got!=r.Want {mark="✗"};fmt.Fprintf(stdout,"%s %-12s %-40q %8.2f ms [%d/%d]\n",mark,r.Group,r.Source,r.MS,r.Got,r.Want)}
+  for _,r:=range rows {mark:="✓";if !r.Passed {mark="✗"};fmt.Fprintf(stdout,"%s %-12s %-40q %8.2f ms [%d/%d]\n",mark,r.Group,r.Source,r.MS,r.Got,r.Want);if !r.Passed && r.Expected!="" {fmt.Fprintf(stdout,"  expected: %q; choices: %q\n",r.Expected,r.Choices)}}
   fmt.Fprintf(stdout,"Rodlog · Kitchen Sink: %d/%d passed · %.2f ms total · %.2f ms mean\n",len(cases)-failures,len(cases),total,total/float64(len(cases)))
  }
  if failures>0{return 1};return 0
+}
+
+func recoveryExpected(source string) string {
+ return map[string]string{
+ "gti":"git","got":"git","pnmp":"pnpm","pnmo":"pnpm","pnpo":"pnpm","pmpm":"pnpm","eecho":"echo",
+ "git stauts":"git status","git chekout":"git checkout","git comit":"git commit","git stsh":"git stash","git brnch":"git branch",
+ "gitcommit":"git commit","gitcomkt":"git commit","gotcommit":"git commit","gitstatus":"git status","gitstsh":"git stash",
+ "pnpminstall":"pnpm install","pnpminstal":"pnpm install","pnmpinstall":"pnpm install","pnlminstall":"pnpm install",
+ "dockerps":"docker ps","dockerrun":"docker run","cargobuid":"cargo build","cargotest":"cargo test","gotest":"go test",
+ "dockercomposeup":"docker compose up","dockercomposedown":"docker compose down","dockercomposelogs":"docker compose logs",
+ "gitremoterename":"git remote rename","gitremoteadd":"git remote add","gitworktreeadd":"git worktree add","gitstashpop":"git stash pop",
+ `gitcommit -m "minha mensagem"`:`git commit -m "minha mensagem"`,
+ "gitstatus --short":"git status --short","pnpminstall --frozen-lockfile":"pnpm install --frozen-lockfile",
+ "dockercomposeup -d":"docker compose up -d","gitremoterename origin upstream":"git remote rename origin upstream",
+ "git remtoe renmae":"git remote rename",
+ }[source]
 }

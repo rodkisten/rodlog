@@ -73,3 +73,7 @@ For a simple command with a missing first executable token, joined recovery may 
 ## Permanent kitchen sink
 
 `rodlog shell kitchen-sink [--json] [--failed]` runs 63 preflight cases without executing the source commands or opening a selector. Exit 1 means divergence; exit 2 means invalid options. Timings are in-process and not comparable directly to the original shell loop (which included process startup). Results depend on installed tools and PATH. Baseline from the VPS: 61/63, 20.71 ms mean, 1304.91 ms total. The nested typo case is now classified as partial recovery, not proof of a complete correction. gitcomkt remains an expected recovery regression target.
+
+## Exact suggestion verification
+
+`rodlog shell recover-preview SOURCE` returns JSON containing the same corrected buffers offered by the interactive selector, without launching it. The kitchen sink now checks that the expected full correction occurs among the offered choices for every positive case. Partial nested recovery is deliberately a failing regression target until the complete correction is offered. Timing includes preview work and is not comparable with preflight-only measurements. No suggested command is executed.

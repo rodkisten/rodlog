@@ -101,3 +101,7 @@ VPS baseline: 63/63 in all modes; PATH disabled 9.67 ms mean, cold 4.33 ms, warm
 ## Terminal dashboard
 
 Kitchen sink now renders a compact Unicode summary by default, including when piped to copy. Use --plain for the previous text summary or --json for unchanged machine-readable output. ANSI status color is restricted to terminal output. Confirmed Warp baseline: 63/63, warm mean 2.33 ms, p99 5.84 ms.
+
+## Rodtui dashboard adapter
+
+Use `rodlog shell kitchen-sink --tui` in a terminal to render the summary and latency-ranked scenarios through the documented Rodtui layout text/list widgets. `--failed` filters the scenario list; `--json` and `--plain` retain their existing behavior. Missing Rodtui, non-terminal output or renderer errors fall back to the existing dashboard. The adapter passes structured JSON as argv without shell evaluation. Rich chart widgets and interactive detail inspection are pending runtime verification.

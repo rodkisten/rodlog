@@ -38,8 +38,8 @@ func recoveryCases() []recoveryCase {
 }
 func runKitchenSink(args []string,stdout,stderr io.Writer) int {
  before:=recoveryMetricSnapshot()
- asJSON,failedOnly,plain:=false,false,false
- for _,arg:=range args {switch arg {case "--json":asJSON=true;case "--failed":failedOnly=true;case "--plain":plain=true;default:fmt.Fprintln(stderr,"usage: rodlog shell kitchen-sink [--json] [--failed] [--plain]");return 2}}
+ asJSON,failedOnly,plain,tui:=false,false,false,false
+ for _,arg:=range args {switch arg {case "--json":asJSON=true;case "--failed":failedOnly=true;case "--plain":plain=true;case "--tui":tui=true;default:fmt.Fprintln(stderr,"usage: rodlog shell kitchen-sink [--json] [--failed] [--plain] [--tui]");return 2}}
  rows:=make([]recoveryResult,0)
  cases:=recoveryCases()
  failures:=0
@@ -65,6 +65,7 @@ func runKitchenSink(args []string,stdout,stderr io.Writer) int {
  if asJSON {
   if err:=json.NewEncoder(stdout).Encode(map[string]any{"total":len(cases),"passed":len(cases)-failures,"failed":failures,"total_ms":total,"mean_ms":total/float64(len(cases)),"p50_ms":p50,"p95_ms":p95,"p99_ms":p99,"metrics":metrics,"results":rows});err!=nil{return 1}
  } else {
+  if tui && !plain {if renderKitchenRodtui(stdout,stderr,len(cases),failures,total,p50,p95,p99,metrics,rows)==nil {if failures>0{return 1};return 0};fmt.Fprintln(stderr,"Rodtui unavailable; using terminal dashboard")}
   for _,r:=range rows {mark:="✓";if !r.Passed {mark="✗"};fmt.Fprintf(stdout,"%s %-12s %-40q %8.2f ms [%d/%d]\n",mark,r.Group,r.Source,r.MS,r.Got,r.Want);if !r.Passed && r.Expected!="" {fmt.Fprintf(stdout,"  expected: %q; choices: %q\n",r.Expected,r.Choices)}}
   if !plain {renderKitchenDashboard(stdout,len(cases),failures,total,p50,p95,p99,metrics);if failures>0{return 1};return 0}
   fmt.Fprintf(stdout,"Rodlog · Kitchen Sink: %d/%d passed · %.2f ms total · %.2f ms mean\n",len(cases)-failures,len(cases),total,total/float64(len(cases)))

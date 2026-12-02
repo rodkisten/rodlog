@@ -3,11 +3,20 @@
 rodlog-enable-enter-recovery() {
   [[ -o interactive ]] || return 1
   [[ ${widgets[accept-line]-} == user:_rodlog_accept_line ]] && return 0
+  # Nunca recaptura a cadeia após a primeira instalação nesta sessão.
+  (( ${_rodlog_enter_installed:-0} )) && return 0
   zle -A accept-line _rodlog_previous_accept_line
+  typeset -g _rodlog_enter_installed=1
   zle -N accept-line _rodlog_accept_line
 }
 
 _rodlog_accept_line() {
+  # Protege contra ciclos introduzidos por wrappers externos.
+  if (( ${_rodlog_enter_active:-0} )); then
+    zle .accept-line
+    return $?
+  fi
+  local -i _rodlog_enter_active=1
   local corrected first
   # Identifica somente o primeiro token literal, sem avaliar expansões.
   first=${BUFFER%%[[:space:]]*}
@@ -34,4 +43,5 @@ rodlog-disable-enter-recovery() {
   [[ ${widgets[accept-line]-} == user:_rodlog_accept_line ]] || return 1
   zle -A _rodlog_previous_accept_line accept-line
   zle -D _rodlog_previous_accept_line
+  unset _rodlog_enter_installed
 }

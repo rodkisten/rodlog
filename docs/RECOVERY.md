@@ -41,3 +41,7 @@ Run go test ./... -count=1. Source scripts/rodlog-zle.zsh after existing widgets
 ## Standalone executable recovery
 
 A single literal missing executable can now be corrected through the same validated Rodtui selection. Existing commands and complex syntax are rejected. The ZLE wrapper invalidates its display before opening the external UI; terminal cleanup still needs interactive verification. Multi-token Smart Enter remains Git-specific.
+
+## ZLE wrapper recursion
+
+Autosuggestions may wrap accept-line after installation. Do not recapture that chain on repeated sourcing. A dynamically scoped reentrancy guard falls back to native .accept-line on recursive entry. Restart the shell to discard chains captured by older versions. This fallback bypasses custom wrappers only during recursion.

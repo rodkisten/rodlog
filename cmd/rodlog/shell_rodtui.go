@@ -47,7 +47,7 @@ func selectRecoveryChoice(tool, typo string, stderr io.Writer) (CommandChoice, i
 func selectRecoveryLabel(labels []string,stderr io.Writer) (int,int) {
  path,err:=exec.LookPath("rodtui")
  if err!=nil {fmt.Fprintln(stderr,"rodtui unavailable; use recover-choices");return -1,1}
- cmd:=exec.Command(path,"choose","--filter","--title","Rodlog · Did you mean?","--theme","rod","--border","rounded","--output","json")
+ cmd:=exec.Command(path,recoverySelectorArgs(len(labels))...)
  cmd.Stdin=strings.NewReader(strings.Join(labels,"\n")+"\n")
  cmd.Stderr=stderr
  var output bytes.Buffer
@@ -56,4 +56,11 @@ func selectRecoveryLabel(labels []string,stderr io.Writer) (int,int) {
  index,err:=decodeRodtuiSelection(output.Bytes(),labels)
  if err!=nil {fmt.Fprintln(stderr,err);return -1,1}
  return index,0
+}
+
+// Single candidates need confirmation, not a search field.
+func recoverySelectorArgs(count int) []string {
+ args:=[]string{"choose","--title","Rodlog · Did you mean?","--theme","rod","--border","rounded","--output","json"}
+ if count>1 {args=append(args,"--filter")}
+ return args
 }

@@ -45,3 +45,7 @@ A single literal missing executable can now be corrected through the same valida
 ## ZLE wrapper recursion
 
 Autosuggestions may wrap accept-line after installation. Do not recapture that chain on repeated sourcing. A dynamically scoped reentrancy guard falls back to native .accept-line on recursive entry. Restart the shell to discard chains captured by older versions. This fallback bypasses custom wrappers only during recursion.
+
+## Compact selector
+
+Single-candidate recovery omits --filter; multiple candidates retain search. Both use the same validated JSON selection contract. This does not yet guarantee terminal cleanup. Manual observations confirmed gti and pnmp suggestions, while pnmo abstained; the latter remains a calibration case rather than a reason to relax all short-word thresholds.

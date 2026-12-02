@@ -97,3 +97,7 @@ Baseline after phase 1: 63/63, 654.06 ms total, 10.38 ms mean, p50 7.84 ms, p95 
 ## Warp phase 1
 
 VPS baseline: 63/63 in all modes; PATH disabled 9.67 ms mean, cold 4.33 ms, warm 2.67 ms. Native provider inventories now have a bounded process-local cache (64 entries, original disk creation timestamp, existing 30-second TTL and bypass rules). Kitchen sink reports L1/L2 hits, misses and cumulative nanoseconds for PATH and provider discovery. Metrics are aggregate, not per-provider, and include lookup overhead. JSON adds metrics. No AST optimization yet.
+
+## Terminal dashboard
+
+Kitchen sink now renders a compact Unicode summary by default, including when piped to copy. Use --plain for the previous text summary or --json for unchanged machine-readable output. ANSI status color is restricted to terminal output. Confirmed Warp baseline: 63/63, warm mean 2.33 ms, p99 5.84 ms.

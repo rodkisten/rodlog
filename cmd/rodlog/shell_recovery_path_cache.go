@@ -47,13 +47,15 @@ func validPathRecord(r pathCacheRecord,key string,now time.Time) bool {
  return true
 }
 func pathExecutableNames(path string) []string {
- if os.Getenv("RODLOG_PATH_CACHE")=="0" {return scanPathExecutableNames(path)}
+ started:=time.Now()
+ defer func(){recoveryMetrics.pathNS.Add(uint64(time.Since(started)))}()
+ if os.Getenv("RODLOG_PATH_CACHE")=="0" {recoveryMetrics.pathMiss.Add(1);return scanPathExecutableNames(path)}
  key:=pathFingerprint(path)
  if key=="" {return scanPathExecutableNames(path)}
  pathCacheMemory.Lock()
  defer pathCacheMemory.Unlock()
  now:=time.Now()
- if validPathRecord(pathCacheMemory.record,key,now) {return append([]string(nil),pathCacheMemory.record.Names...)}
+ if validPathRecord(pathCacheMemory.record,key,now) {recoveryMetrics.pathMemory.Add(1);return append([]string(nil),pathCacheMemory.record.Names...)}
  root,err:=os.UserCacheDir()
  filename:=""
  if err==nil {
@@ -68,10 +70,11 @@ func pathExecutableNames(path string) []string {
     var record pathCacheRecord
     e=json.NewDecoder(io.LimitReader(f,pathCacheLimit)).Decode(&record)
     f.Close()
-    if e==nil && validPathRecord(record,key,now) {pathCacheMemory.record=record;return append([]string(nil),record.Names...)}
+    if e==nil && validPathRecord(record,key,now) {recoveryMetrics.pathDisk.Add(1);pathCacheMemory.record=record;return append([]string(nil),record.Names...)}
    }
   }
  }
+ recoveryMetrics.pathMiss.Add(1)
  names:=scanPathExecutableNames(path)
  if len(names)==0 || pathFingerprint(path)!=key {return names}
  record:=pathCacheRecord{key,time.Now(),append([]string(nil),names...)}

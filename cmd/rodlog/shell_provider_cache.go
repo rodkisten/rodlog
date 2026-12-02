@@ -59,7 +59,8 @@ func readInventoryCache(key string) []byte {
 	if json.Unmarshal(raw,&entry)!=nil || entry.Version!=inventoryCacheVersion || len(entry.Data)>inventoryLimit { return nil }
 	age:=time.Since(entry.Created)
 	if age<0 || age>inventoryCacheTTL { return nil }
-	return entry.Data
+	rememberInventory(key,entry.Data,entry.Created)
+ return entry.Data
 }
 
 func writeInventoryCache(key string,data []byte) {

@@ -93,3 +93,7 @@ Confirmed VPS baseline: 63/63, 802.14 ms total, 12.73 ms mean. Preview no longer
 ## Turbo phase 2: PATH inventory cache
 
 Baseline after phase 1: 63/63, 654.06 ms total, 10.38 ms mean, p50 7.84 ms, p95 26.21 ms, p99 65.61 ms. PATH inventory is cached in memory and in the private user cache directory (rodlog/path/inventory.json). A fingerprint includes PATH, absolute directories and directory metadata. TTL is 15 seconds; permission-only changes and symlink target changes may remain stale until expiry. LookPath still validates selected executables. Writes use a private temporary file and atomic rename; invalid or oversized cache records are ignored. Set RODLOG_PATH_CACHE=0 to bypass both caches. One disk record bounds storage; alternating PATH configurations may cause misses. Cache hit/miss metrics are not yet exposed.
+
+## Warp phase 1
+
+VPS baseline: 63/63 in all modes; PATH disabled 9.67 ms mean, cold 4.33 ms, warm 2.67 ms. Native provider inventories now have a bounded process-local cache (64 entries, original disk creation timestamp, existing 30-second TTL and bypass rules). Kitchen sink reports L1/L2 hits, misses and cumulative nanoseconds for PATH and provider discovery. Metrics are aggregate, not per-provider, and include lookup overhead. JSON adds metrics. No AST optimization yet.

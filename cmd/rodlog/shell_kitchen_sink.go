@@ -37,6 +37,7 @@ func recoveryCases() []recoveryCase {
  return cases
 }
 func runKitchenSink(args []string,stdout,stderr io.Writer) int {
+ before:=recoveryMetricSnapshot()
  asJSON,failedOnly:=false,false
  for _,arg:=range args {switch arg {case "--json":asJSON=true;case "--failed":failedOnly=true;default:fmt.Fprintln(stderr,"usage: rodlog shell kitchen-sink [--json] [--failed]");return 2}}
  rows:=make([]recoveryResult,0)
@@ -59,12 +60,15 @@ func runKitchenSink(args []string,stdout,stderr io.Writer) int {
  }
  sort.Float64s(durations)
  p50,p95,p99:=recoveryPercentile(durations,0.50),recoveryPercentile(durations,0.95),recoveryPercentile(durations,0.99)
+ metrics:=recoveryMetricSnapshot()
+ for key,value:=range before {metrics[key]-=value}
  if asJSON {
-  if err:=json.NewEncoder(stdout).Encode(map[string]any{"total":len(cases),"passed":len(cases)-failures,"failed":failures,"total_ms":total,"mean_ms":total/float64(len(cases)),"p50_ms":p50,"p95_ms":p95,"p99_ms":p99,"results":rows});err!=nil{return 1}
+  if err:=json.NewEncoder(stdout).Encode(map[string]any{"total":len(cases),"passed":len(cases)-failures,"failed":failures,"total_ms":total,"mean_ms":total/float64(len(cases)),"p50_ms":p50,"p95_ms":p95,"p99_ms":p99,"metrics":metrics,"results":rows});err!=nil{return 1}
  } else {
   for _,r:=range rows {mark:="✓";if !r.Passed {mark="✗"};fmt.Fprintf(stdout,"%s %-12s %-40q %8.2f ms [%d/%d]\n",mark,r.Group,r.Source,r.MS,r.Got,r.Want);if !r.Passed && r.Expected!="" {fmt.Fprintf(stdout,"  expected: %q; choices: %q\n",r.Expected,r.Choices)}}
   fmt.Fprintf(stdout,"Rodlog · Kitchen Sink: %d/%d passed · %.2f ms total · %.2f ms mean\n",len(cases)-failures,len(cases),total,total/float64(len(cases)))
   fmt.Fprintf(stdout,"Latency · p50 %.2f ms · p95 %.2f ms · p99 %.2f ms\n",p50,p95,p99)
+  for _,name:=range []string{"path","provider"} {fmt.Fprintf(stdout,"Cache %s · L1 %d · L2 %d · miss %d · %.2f ms\n",name,metrics[name+"_memory_hits"],metrics[name+"_disk_hits"],metrics[name+"_misses"],float64(metrics[name+"_ns"])/1e6)}
  }
  if failures>0{return 1};return 0
 }

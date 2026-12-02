@@ -28,8 +28,12 @@ func (b *boundedInventory) Write(p []byte) (int,error) {
 }
 
 func discoverInventory(provider inventoryProvider) ([]byte,error) {
-	key := inventoryCacheKey(provider)
-	if data := readInventoryCache(key); len(data)>0 { return data,nil }
+	started := time.Now()
+ defer func(){recoveryMetrics.providerNS.Add(uint64(time.Since(started)))}()
+ key := inventoryCacheKey(provider)
+ if data:=readMemoryInventory(key);len(data)>0 {recoveryMetrics.providerMemory.Add(1);return data,nil}
+ if data := readInventoryCache(key); len(data)>0 { recoveryMetrics.providerDisk.Add(1); return data,nil }
+ recoveryMetrics.providerMiss.Add(1)
 	ctx,cancel := context.WithTimeout(context.Background(),inventoryTimeout)
 	defer cancel()
 	name,args := provider.command()
@@ -39,5 +43,6 @@ func discoverInventory(provider inventoryProvider) ([]byte,error) {
 	cmd.Stdout = &output
 	if err := cmd.Run(); err != nil { return nil,err }
 	writeInventoryCache(key,output.Bytes())
+ rememberInventory(key,output.Bytes(),time.Now())
 	return output.Bytes(),nil
 }

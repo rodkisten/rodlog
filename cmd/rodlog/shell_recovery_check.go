@@ -8,7 +8,7 @@ import (
 // Only authoritative native inventories may trigger pre-execution recovery.
 func recoveryCheck(source string) int {
  tool,typo,_,_,ok:=recoveryBufferSpan(source)
- if !ok || tool!="git" {return 3}
+ if !ok || resolveRecoveryTool(tool)!="git" {return 3}
  output,err:=discoverInventory(gitInventoryProvider{})
  if err!=nil || len(output)==0 {return 3}
  if !shouldRecover(typo,strings.Fields(string(output))) {return 3}

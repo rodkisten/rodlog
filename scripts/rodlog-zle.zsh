@@ -8,9 +8,11 @@ rodlog-enable-enter-recovery() {
 }
 
 _rodlog_accept_line() {
-  local corrected
-  # Apenas Git nesta primeira versão; evita processos nos demais comandos.
-  if [[ $BUFFER == git\ * ]] && (( $+commands[rodlog] && $+commands[rodtui] )); then
+  local corrected first
+  # Identifica somente o primeiro token literal, sem avaliar expansões.
+  first=${BUFFER%%[[:space:]]*}
+  # Respeita aliases e funções existentes; limita a recuperação a Git.
+  if [[ $first == git || $first == got || $first == gti || $first == igt ]] && (( ! $+aliases[$first] && ! $+functions[$first] && $+commands[rodlog] && $+commands[rodtui] )); then
     if command rodlog shell recover-check "$BUFFER"; then
       # Cancelar preserva o buffer; nunca executa a correção automaticamente.
       if corrected=$(command rodlog shell recover-buffer "$BUFFER"); then

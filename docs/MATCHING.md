@@ -99,3 +99,7 @@ zle -N rodlog-recover-widget
 # Choose a free binding, for example:
 # bindkey '^Xr' rodlog-recover-widget
 ```
+
+## Enter recovery (opt-in)
+
+Source `scripts/rodlog-zle.zsh` after existing ZLE configuration and call `rodlog-enable-enter-recovery`. The wrapper preserves the existing accept-line widget. Only literal Git commands are checked against the native inventory in this initial version. Exact matches and uncertain suggestions pass through; selecting a correction edits the buffer without execution. Cancel leaves the buffer unchanged. `rodlog-disable-enter-recovery` restores the previous widget. Native discovery can incur latency on cache misses; other tools are intentionally not intercepted yet.

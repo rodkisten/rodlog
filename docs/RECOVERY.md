@@ -1,0 +1,39 @@
+# Rodlog recovery architecture
+
+## Evolution
+
+| Stage | Commit | Outcome |
+|---|---|---|
+| Hybrid matcher | cf097eb | Weighted Damerau-Levenshtein, prefix, context, keyboard and optional frequency |
+| Discovery | da53cf7 | Merge curated and completion catalogs |
+| Allocation optimization | aa7ffd1 | Contiguous matrix and score once |
+| Conservative suggestions | da724c8 | Exact-match and ambiguity guards |
+| Git isolation | 93a3ebb | Avoid completion field contamination |
+| Native Git | 366553d | Native inventory |
+| Provider transport | a7fc5f1 | Bounded process and output |
+| More providers | 9eaf28f | Go, Cargo, Docker, pnpm |
+| Cache | 33f7aca | Scoped 30-second inventory cache |
+| Typed candidates | 7551ace | Additive JSON v1 kind |
+| Alias and cleanup | b6b186f | Git aliases and stale cache pruning |
+| Rodtui | 6b33161 | Validated index and value selection |
+| Buffer recovery | b3f670c | AST source span replacement |
+| Smart Enter | fc457f5 | Opt-in ZLE wrapper |
+| Double recovery | 11e868d | Executable and subcommand correction |
+
+## Runtime
+
+ZLE accept-line -> recover-check -> recover-buffer -> Rodtui choose -> validated selection -> edited buffer. A subsequent Enter executes through the original widget. No selected command is executed by Rodlog.
+
+The JSON v1 contract remains additive. The matcher uses heuristic weights, not calibrated probabilities. See MATCHING.md for thresholds, provider bounds and cache policy.
+
+## Evidence
+
+User-reported local Go tests passed across six packages after double recovery. Interactive Rodtui output confirmed index/value selection and the corrected buffer git stash for got stsh. The Smart Enter Git correction was observed in screenshots. These are manual observations, not automated end-to-end coverage.
+
+## Current limits
+
+Only simple literal commands with at least two tokens are supported by buffer recovery. Smart Enter currently requires Git and a confident subcommand typo. Dynamic PATH discovery replaces hardcoded executable typo names, but does not yet enable standalone command recovery or nested commands. Aliases/functions are protected by the Zsh wrapper, not visible to the Go process. PATH scan caching, typed flags, Orb notification coordination and terminal cleanup remain open.
+
+## Validation
+
+Run go test ./... -count=1. Source scripts/rodlog-zle.zsh after existing widgets and call rodlog-enable-enter-recovery. Test valid git status, typo git chekotu develop, and double typo got stsh. Cancel must preserve the original buffer. Disable using rodlog-disable-enter-recovery.

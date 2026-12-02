@@ -3,7 +3,6 @@ package main
 import (
  "fmt"
  "io"
- "os/exec"
  "strings"
 
  "mvdan.cc/sh/v3/syntax"
@@ -46,11 +45,3 @@ func runRecoveryBuffer(source string, stdout, stderr io.Writer) int {
  return 0
 }
 
-// resolveRecoveryTool never replaces an existing executable. The initial
-// executable typo registry is intentionally limited to Git.
-func resolveRecoveryTool(tool string) string {
- if _,err:=exec.LookPath(tool);err==nil {return tool}
- if tool!="got" && tool!="gti" && tool!="igt" {return ""}
- if _,err:=exec.LookPath("git");err!=nil {return ""}
- return "git"
-}

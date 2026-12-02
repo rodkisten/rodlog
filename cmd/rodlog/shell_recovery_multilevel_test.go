@@ -1,15 +1,22 @@
 package main
 
 import (
- "os/exec"
+ "os"
+ "path/filepath"
  "testing"
 )
 
 func TestResolveRecoveryTool(t *testing.T) {
- if _,err:=exec.LookPath("git");err!=nil {t.Skip("git unavailable")}
- for _,name:=range []string{"got","gti","igt"} {
-  if _,err:=exec.LookPath(name);err==nil {continue}
-  if got:=resolveRecoveryTool(name);got!="git" {t.Fatalf("%s: %s",name,got)}
+ dir:=t.TempDir()
+ t.Setenv("PATH",dir)
+ for _,name:=range []string{"git","pnpm"} {
+  if err:=os.WriteFile(filepath.Join(dir,name),[]byte("fixture"),0700);err!=nil {t.Fatal(err)}
  }
- if resolveRecoveryTool("rodlog-nonexistent-xyz")!="" {t.Fatal("unexpected correction")}
+ for _,tc:=range []struct{input,want string}{{"got","git"},{"gti","git"},{"igt","git"},{"pnmp","pnpm"},{"git","git"},{"rodlog-nonexistent-xyz",""}} {
+  if got:=resolveRecoveryTool(tc.input);got!=tc.want {t.Errorf("%s: got %q want %q",tc.input,got,tc.want)}
+ }
+ if err:=os.WriteFile(filepath.Join(dir,"got"),[]byte("fixture"),0700);err!=nil {t.Fatal(err)}
+ if got:=resolveRecoveryTool("got");got!="got" {t.Fatal("existing executable replaced")}
+ if err:=os.WriteFile(filepath.Join(dir,"plain"),nil,0600);err!=nil {t.Fatal(err)}
+ for _,name:=range pathExecutableNames(dir) {if name=="plain" {t.Fatal("nonexecutable included")}}
 }

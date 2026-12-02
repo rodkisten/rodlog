@@ -107,3 +107,9 @@ Source `scripts/rodlog-zle.zsh` after existing ZLE configuration and call `rodlo
 ## Two-token recovery
 
 Smart Enter also recognizes the explicit Git executable typo set `got`, `gti`, `igt` when no executable, alias or function shadows it. A confident subcommand typo is still required. The selected correction replaces both literal tokens, preserving remaining source. This is a bounded first step, not general PATH fuzzy matching.
+
+## Dynamic executable discovery
+
+Missing executable names are matched against executable regular files in PATH, including symlinks to executable files. Existing executable names are never rewritten. The scan is bounded to 16,384 directory entries and abstains if the bound is exceeded. No discovered executable is launched during enumeration. Smart Enter still requires a confident Git subcommand correction; other providers and standalone executable recovery are not yet enabled. The Zsh wrapper bypasses existing aliases, functions, builtins and reserved words. PATH scans are not cached yet.
+
+See [RECOVERY.md](RECOVERY.md) for the implementation history and current limitations.

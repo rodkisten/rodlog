@@ -89,3 +89,7 @@ When the conservative single-choice matcher abstains, joined Git recovery may of
 ## Turbo phase 1
 
 Confirmed VPS baseline: 63/63, 802.14 ms total, 12.73 ms mean. Preview no longer calls the full preflight before repeating executable and nested discovery; the native Git eligibility gate remains in place. Kitchen sink still independently verifies preflight and preview, and now reports nearest-rank p50/p95/p99 over all cases, including when --failed is used. JSON adds p50_ms, p95_ms and p99_ms. Persistent PATH caching is not yet implemented.
+
+## Turbo phase 2: PATH inventory cache
+
+Baseline after phase 1: 63/63, 654.06 ms total, 10.38 ms mean, p50 7.84 ms, p95 26.21 ms, p99 65.61 ms. PATH inventory is cached in memory and in the private user cache directory (rodlog/path/inventory.json). A fingerprint includes PATH, absolute directories and directory metadata. TTL is 15 seconds; permission-only changes and symlink target changes may remain stale until expiry. LookPath still validates selected executables. Writes use a private temporary file and atomic rename; invalid or oversized cache records are ignored. Set RODLOG_PATH_CACHE=0 to bypass both caches. One disk record bounds storage; alternating PATH configurations may cause misses. Cache hit/miss metrics are not yet exposed.

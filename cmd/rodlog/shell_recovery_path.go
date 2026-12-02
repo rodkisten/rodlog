@@ -11,7 +11,7 @@ import (
 
 // Discover executable names without running them. Abort on an incomplete scan
 // rather than infer confidence from a truncated inventory.
-func pathExecutableNames(path string) []string {
+func scanPathExecutableNames(path string) []string {
  seen:=make(map[string]bool)
  var names []string
  count:=0

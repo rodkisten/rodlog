@@ -105,3 +105,7 @@ Kitchen sink now renders a compact Unicode summary by default, including when pi
 ## Rodtui dashboard adapter
 
 Use `rodlog shell kitchen-sink --tui` in a terminal to render the summary and latency-ranked scenarios through the documented Rodtui layout text/list widgets. `--failed` filters the scenario list; `--json` and `--plain` retain their existing behavior. Missing Rodtui, non-terminal output or renderer errors fall back to the existing dashboard. The adapter passes structured JSON as argv without shell evaluation. Rich chart widgets and interactive detail inspection are pending runtime verification.
+
+## Native Rodtui widgets
+
+The dashboard now consumes existing Rodtui rounded panels, semantic status, styled text, progress and table widgets. Summary and cache metrics are static rather than selectable lists. The scenario table is ranked by latency. Requires a Rodtui build supporting the documented LAYOUT-WIDGETS and LAYOUT-STYLE contracts; older builds fall back to text. Detail inspector remains pending.

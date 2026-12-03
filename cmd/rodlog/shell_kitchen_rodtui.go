@@ -15,22 +15,31 @@ func kitchenRodtuiArgs(total,failed int,ms,p50,p95,p99 float64,m map[string]uint
   data,_:=json.Marshal(widget)
   args=append(args,"--widget",size+":"+string(data))
  }
- add("2",map[string]any{"type":"text","text":"RODLOG / WARP DRIVE"})
- items:=[]string{fmt.Sprintf("Tests: %d/%d passed | %d failed",total-failed,total,failed),fmt.Sprintf("Mean %.2f ms | Total %.2f ms",ms/float64(total),ms),fmt.Sprintf("p50 %.2f | p95 %.2f | p99 %.2f ms",p50,p95,p99)}
+ type node = map[string]any
+ text:=func(value,color string)node{return node{"type":"text","text":value,"style":node{"fg":color}}}
+ child:=func(size int,n node)node{return node{"size":node{"fixed":size},"node":n}}
+ panel:=func(title string,children ...node)node{return node{"type":"panel","title":title,"border":"rounded","child":node{"type":"column","children":children}}}
+ state:="success";if failed>0{state="error"}
+ add("6",panel("RODLOG / WARP DRIVE",
+ child(1,node{"type":"status","label":fmt.Sprintf("%d/%d passed | %d failed",total-failed,total,failed),"state":state}),
+ child(1,text(fmt.Sprintf("Mean %.2f ms | Total %.2f ms",ms/float64(total),ms),"#89B4FA")),
+ child(1,text(fmt.Sprintf("p50 %.2f | p95 %.2f | p99 %.2f",p50,p95,p99),"#F9E2AF"))))
+ caches:=[]node{}
  for _,name:=range []string{"path","provider"}{
   l1,l2,miss:=m[name+"_memory_hits"],m[name+"_disk_hits"],m[name+"_misses"]
-  items=append(items,fmt.Sprintf("%s: L1 %d | L2 %d | Miss %d | %.2f ms",name,l1,l2,miss,float64(m[name+"_ns"])/1e6))
+  percent:=uint64(0);if n:=l1+l2+miss;n>0{percent=100*(l1+l2)/n}
+  caches=append(caches,child(1,node{"type":"progress","percent":percent,"label":fmt.Sprintf("%s %d%%",name,percent),"style":node{"fg":"#A6E3A1"}}),child(1,text(fmt.Sprintf("L1 %d  L2 %d  Miss %d  %.2f ms",l1,l2,miss,float64(m[name+"_ns"])/1e6),"#89B4FA")))
  }
- add("7",map[string]any{"type":"list","items":items})
+ add("7",panel("CACHE TELEMETRY",caches...))
  ranked:=append([]recoveryResult(nil),rows...)
  sort.SliceStable(ranked,func(i,j int)bool{return ranked[i].MS>ranked[j].MS})
- details:=[]string{}
+ details:=[][]string{}
  for _,r:=range ranked{
-  mark:="✓";if !r.Passed{mark="✗"}
-  details=append(details,fmt.Sprintf("%s %.2f ms | %s",mark,r.MS,r.Source))
+  mark:="OK";if !r.Passed{mark="FAIL"}
+  details=append(details,[]string{mark,fmt.Sprintf("%.2f",r.MS),r.Source})
  }
- if len(details)==0{details=append(details,"No scenarios in current filter")}
- add("*",map[string]any{"type":"list","items":details})
+ if len(details)==0{details=append(details,[]string{"-","-","No scenarios in filter"})}
+ add("*",node{"type":"panel","title":"SCENARIOS / SLOWEST FIRST","border":"rounded","child":node{"type":"table","headers":[]string{"Status","ms","Command"},"rows":details}})
  return args
 }
 func renderKitchenRodtui(stdout,stderr io.Writer,total,failed int,ms,p50,p95,p99 float64,m map[string]uint64,rows []recoveryResult) error {

@@ -7,6 +7,7 @@ import (
  "os"
  "os/exec"
  "sort"
+ "strings"
 )
 
 func kitchenRodtuiArgs(total,failed int,ms,p50,p95,p99 float64,m map[string]uint64,rows []recoveryResult) []string {
@@ -34,12 +35,16 @@ func kitchenRodtuiArgs(total,failed int,ms,p50,p95,p99 float64,m map[string]uint
  ranked:=append([]recoveryResult(nil),rows...)
  sort.SliceStable(ranked,func(i,j int)bool{return ranked[i].MS>ranked[j].MS})
  details:=[][]string{}
+ inspector:=[]string{}
  for _,r:=range ranked{
   mark:="OK";if !r.Passed{mark="FAIL"}
   details=append(details,[]string{mark,fmt.Sprintf("%.2f",r.MS),r.Source})
+  expected:=r.Expected;if expected==""{expected="No correction expected"}
+  choices:=strings.Join(r.Choices,"\n");if choices==""{choices="(none)"}
+  inspector=append(inspector,fmt.Sprintf("Status: %s | %.2f ms\nGroup: %s\n\nInput:\n%s\n\nExpected:\n%s\n\nCandidates:\n%s\n\nCheck: expected %d, got %d",mark,r.MS,r.Group,r.Source,expected,choices,r.Want,r.Got))
  }
- if len(details)==0{details=append(details,[]string{"-","-","No scenarios in filter"})}
- add("*",node{"type":"panel","title":"SCENARIOS / SLOWEST FIRST","border":"rounded","child":node{"type":"table","headers":[]string{"Status","ms","Command"},"widths":[]node{{"fixed":6},{"fixed":7},{"fill":1}},"rows":details}})
+ if len(details)==0{details=append(details,[]string{"-","-","No scenarios in filter"});inspector=append(inspector,"No scenarios in current filter")}
+ add("*",node{"type":"panel","title":"SCENARIOS / SLOWEST FIRST","border":"rounded","child":node{"type":"table","headers":[]string{"Status","ms","Command"},"widths":[]node{{"fixed":6},{"fixed":7},{"fill":1}},"rows":details,"details":inspector}})
  return args
 }
 func renderKitchenRodtui(stdout,stderr io.Writer,total,failed int,ms,p50,p95,p99 float64,m map[string]uint64,rows []recoveryResult) error {

@@ -109,3 +109,7 @@ Use `rodlog shell kitchen-sink --tui` in a terminal to render the summary and la
 ## Native Rodtui widgets
 
 The dashboard now consumes existing Rodtui rounded panels, semantic status, styled text, progress and table widgets. Summary and cache metrics are static rather than selectable lists. The scenario table is ranked by latency. Requires a Rodtui build supporting the documented LAYOUT-WIDGETS and LAYOUT-STYLE contracts; older builds fall back to text. Detail inspector remains pending.
+
+## Scenario inspector
+
+Enter on a scenario row opens a native Rodtui modal with the recorded group, input, expected recovery, actual candidates, elapsed time and check codes. Esc closes it. No commands are executed. Requires Rodtui row details support; older builds use the textual fallback.

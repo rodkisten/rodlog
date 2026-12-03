@@ -113,3 +113,7 @@ The dashboard now consumes existing Rodtui rounded panels, semantic status, styl
 ## Scenario inspector
 
 Enter on a scenario row opens a native Rodtui modal with the recorded group, input, expected recovery, actual candidates, elapsed time and check codes. Esc closes it. No commands are executed. Requires Rodtui row details support; older builds use the textual fallback.
+
+### Semantic dashboard palette
+
+Scenario cells use semantic pass/fail colors, latency thresholds (10 ms amber, 30 ms red), muted headers and a background-only selection. These thresholds are presentation hints, not test failure criteria. Requires Rodtui semantic table styling.

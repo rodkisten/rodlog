@@ -55,6 +55,7 @@ const (
 )
 
 type Event struct {
+	DiagnosticOccurrence int `json:"diagnosticOccurrence,omitempty"`
 	Semantic *BuildEvent `json:"semantic,omitempty"`
 	Diagnostic *Diagnostic
 	Sequence   uint64
@@ -259,7 +260,7 @@ type streamProcessor struct {
 	currentTool Tool
 
 	counts    map[Level]int
-	seen      map[string]bool
+	seen      map[string]int
 	grouped   map[string]map[Level]int
 	lastGroup string
 
@@ -289,7 +290,7 @@ func newStreamProcessor(opts Options, renderer Renderer, dst io.Writer) *streamP
 		dst:         dst,
 		currentTool: Generic,
 		counts:      map[Level]int{Error: 0, Warning: 0},
-		seen:        make(map[string]bool),
+		seen:        make(map[string]int),
 		grouped:     make(map[string]map[Level]int),
 		buildSteps:  steps,
 	}
@@ -385,6 +386,7 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 	}
 
 	if event.Diagnostic != nil {
+		event.DiagnosticOccurrence = sp.recordDiagnostic(event.Diagnostic)
 		if sp.isDefaultColoredTransform() {
 			skip, groupErr := sp.trackDiagnosticGroup(event.Diagnostic)
 			if groupErr != nil {
@@ -491,12 +493,20 @@ func (sp *streamProcessor) shouldFormatDockerStep(text string) bool {
 	return false
 }
 
+func diagnosticKey(diag *Diagnostic) string {
+	return fmt.Sprintf("%s:%s:%s:%d:%d:%s:%s", diag.Tool, diag.Level, diag.File, diag.Line, diag.Column, diag.Code, diag.Message)
+}
+
+func (sp *streamProcessor) recordDiagnostic(diag *Diagnostic) int {
+	key := diagnosticKey(diag)
+	sp.seen[key]++
+	return sp.seen[key]
+}
+
 func (sp *streamProcessor) trackDiagnosticGroup(diag *Diagnostic) (skip bool, err error) {
-	key := fmt.Sprintf("%s:%d:%d:%s:%s", diag.File, diag.Line, diag.Column, diag.Code, diag.Message)
-	if sp.seen[key] {
+	if sp.seen[diagnosticKey(diag)] > 1 {
 		return true, nil
 	}
-	sp.seen[key] = true
 	sp.counts[diag.Level]++
 
 	group := diag.File

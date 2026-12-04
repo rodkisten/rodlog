@@ -9,10 +9,22 @@ import (
 // Only registered discovery providers may be queried.
 func joinedToolRecovery(name string) []string {
  if len(name)>128 {return nil}
- var out []string
+ var out, weak []string
  for _,tool:=range []string{"git","pnpm","docker","cargo","go"} {
   n:=len(tool)
-  if len(name)<n+2 || matching.DamerauLevenshtein(name[:n],tool)>1 {continue}
+  if len(name)<n+2 {continue}
+  distance:=matching.DamerauLevenshtein(name[:n],tool)
+  if distance>1 {
+   // A two-edit tool prefix needs corroborating evidence from a known
+   // subcommand, and must retain its initial letter.
+   if distance!=2 || n<4 || name[0]!=tool[0] {continue}
+   if _,err:=exec.LookPath(tool);err!=nil {continue}
+   suffix:=name[n:]
+   if candidate:=contextualJoinedSuffix(suffix,recoverySubcommands(tool));candidate!="" {
+    weak=append(weak,tool+" "+candidate)
+   }
+   continue
+  }
   if _,err:=exec.LookPath(tool);err!=nil {continue}
   suffix:=name[n:]
   if nested:=joinedNestedCandidate(tool,suffix);nested!="" {out=append(out,nested);continue}
@@ -27,6 +39,9 @@ func joinedToolRecovery(name string) []string {
   }
   if candidate:=joinedToolCandidate(suffix,names);candidate!="" {out=append(out,tool+" "+candidate)}
  }
+ // Prefer the original, stricter path; do not guess among multiple
+ // weakly supported tool prefixes.
+ if len(out)==0 && len(weak)==1 {return weak}
  return out
 }
 

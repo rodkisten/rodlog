@@ -32,8 +32,8 @@ func recoveryCases() []recoveryCase {
  add("valid",3,"git","git status","git commit","pnpm","pnpm install","docker ps","cargo build","go test",`echo "ok"`,"ls -la")
  add("safety",3,"0","1","onominatall","zzzzzzzzzzzzzz","gti > output.txt","gti &","gti; echo ok","gti | cat","FOO=bar gti","'gti'","")
  add("future",3,"git st atus","dockercomposup","git status --verbsoe")
- // The first typo is already recoverable; this does not verify the second.
- add("partial",0,"git remtoe renmae")
+ add("multi-typo",0,"git remtoe renmae","got comit","gti stauts","got status","gutcommit","pnpninstal","pmominsatl",`got comit -m "mensagem"`)
+ add("safety",3,"got xyzzy","got comit | cat","got comit > out","'got' comit")
  return cases
 }
 func runKitchenSink(args []string,stdout,stderr io.Writer) int {
@@ -47,10 +47,10 @@ func runKitchenSink(args []string,stdout,stderr io.Writer) int {
  var durations []float64
  for _,c:=range cases {
   start:=time.Now()
-  got:=recoveryCheck(c.Source)
+  choices:=recoveryBufferChoices(c.Source)
+  got:=3
+  if len(choices)>0 {got=0}
   expected:=recoveryExpected(c.Source)
-  var choices []string
-  if got==0 && expected!="" {choices=recoveryBufferChoices(c.Source)}
   passed:=got==c.Want && (expected=="" || slices.Contains(choices,expected))
   ms:=float64(time.Since(start))/float64(time.Millisecond)
   total+=ms
@@ -88,6 +88,9 @@ func recoveryExpected(source string) string {
  "gitstatus --short":"git status --short","pnpminstall --frozen-lockfile":"pnpm install --frozen-lockfile",
  "dockercomposeup -d":"docker compose up -d","gitremoterename origin upstream":"git remote rename origin upstream",
  "git remtoe renmae":"git remote rename",
+ "got comit":"git commit","gti stauts":"git status","got status":"git status",
+ "gutcommit":"git commit","pnpninstal":"pnpm install","pmominsatl":"pnpm install",
+ `got comit -m "mensagem"`:`git commit -m "mensagem"`,
  }[source]
 }
 

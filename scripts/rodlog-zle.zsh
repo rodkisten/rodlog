@@ -22,17 +22,29 @@ _rodlog_accept_line() {
   first=${BUFFER%%[[:space:]]*}
   # Respeita aliases, funções e comandos internos existentes.
   if [[ -n $first && $first != *[^a-zA-Z0-9_.-]* ]] && (( ! $+aliases[$first] && ! $+functions[$first] && ! $+builtins[$first] && ! $+reswords[$first] && $+commands[rodlog] && $+commands[rodtui] )) && { [[ $first == git ]] || (( ! $+commands[$first] )); }; then
-    if command rodlog shell recover-check "$BUFFER"; then
-      # Invalida a área de edição antes de abrir a interface externa.
-      zle -I
-      # Cancelar preserva o buffer; nunca executa a correção automaticamente.
-      if corrected=$(command rodlog shell recover-buffer "$BUFFER"); then
+    # Uma única chamada descobre candidatos e abre o seletor, se necessário.
+    # Código 3 significa ausência de candidatos; outros erros preservam o buffer.
+    local -i recovery_status
+    zle -I
+    corrected=$(command rodlog shell recover-buffer "$BUFFER")
+    recovery_status=$?
+    case $recovery_status in
+      0)
         BUFFER=$corrected
         CURSOR=$#BUFFER
-      fi
-      zle reset-prompt
-      return 0
-    fi
+        zle reset-prompt
+        return 0
+        ;;
+      3)
+        # Sem sugestões: restaura o prompt e delega ao widget original.
+        zle reset-prompt
+        ;;
+      *)
+        # Cancelamento ou falha: nunca executa o comando implicitamente.
+        zle reset-prompt
+        return 0
+        ;;
+    esac
   fi
   # Delega ao widget original quando não há correção segura.
   zle _rodlog_previous_accept_line

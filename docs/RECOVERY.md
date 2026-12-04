@@ -119,3 +119,7 @@ Enter on a scenario row opens a native Rodtui modal with the recorded group, inp
 Scenario cells use semantic pass/fail colors, latency thresholds (10 ms amber, 30 ms red), muted headers and a background-only selection. These thresholds are presentation hints, not test failure criteria. Requires Rodtui semantic table styling.
 
 The compact dashboard uses borderless sections and ten-segment cache indicators; cache counters and timing remain visible. Detail dialogs scroll with the updated Rodtui.
+
+## Single-process ZLE recovery
+
+The Enter widget calls `recover-buffer` directly. Exit 3 delegates to the previous accept-line widget; exit 0 updates the buffer without executing it; cancellation or other errors preserve the buffer. The standalone recover-check command remains available for diagnostics. Eligible commands invalidate and redraw the prompt even when no candidates exist.

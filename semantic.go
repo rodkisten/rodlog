@@ -69,6 +69,7 @@ var (
 )
 
 func ParseDiagnostic(tool Tool, input string) *Diagnostic {
+	if diagnostic := parseRolldownDiagnostic(input); diagnostic != nil { return diagnostic }
 	line := stripANSITrimmed(input)
 	if line == "" {
 		return nil

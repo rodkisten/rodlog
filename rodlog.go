@@ -120,6 +120,11 @@ var toolPatterns = map[Tool][]string{
 }
 
 func Detect(s string) Tool {
+	if parseRolldownDiagnostic(s) != nil { return Rolldown }
+	if event := ParseBuildEvent(s); event != nil {
+		if event.Kind == "runner.stage" { return OrbRunner }
+		if strings.HasPrefix(event.Kind, "build.") { return BuildLog }
+	}
 	if parseRustDiagnostic(s) != nil {
 		return Rust
 	}
@@ -154,6 +159,8 @@ func Detect(s string) Tool {
 }
 
 func Classify(s string) Level {
+	if diagnostic := parseRolldownDiagnostic(s); diagnostic != nil { return diagnostic.Level }
+	if event := ParseBuildEvent(s); event != nil { return event.Level }
 	lower := strings.ToLower(ansi.Strip(s))
 	hasZeroErrors := strings.Contains(lower, "0 errors") || strings.Contains(lower, "no errors")
 

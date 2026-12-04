@@ -44,7 +44,7 @@ func runOrb(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
   level := rodlog.Classify(line)
   if diagnostic != nil { level = diagnostic.Level }
   if *output == "jsonl" {
-   _ = encoder.Encode(map[string]interface{}{"type":"semantic.output","jobId":e.JobID,"commandId":e.CommandID,"stream":e.Stream,"tool":tool,"level":level,"text":line,"diagnostic":diagnostic})
+   _ = encoder.Encode(map[string]interface{}{"type":"semantic.output","jobId":e.JobID,"commandId":e.CommandID,"stream":e.Stream,"tool":tool,"level":level,"text":line,"diagnostic":diagnostic,"semantic":rodlog.ParseBuildEvent(line)})
   } else {
    _, _ = stdout.Write(rodlog.Render(rodlog.Event{Tool:tool,Level:level,Text:line,Diagnostic:diagnostic},rodlog.Options{Mode:rodlog.Enhance,Color:true}))
   }

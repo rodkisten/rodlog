@@ -371,19 +371,9 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 		return fmt.Errorf("write diagnostic card: %w", err)
 	}
 
-	if sp.opts.Tool != Auto {
-		sp.currentTool = sp.opts.Tool
-	} else if detected := Detect(text); detected != Generic {
-		sp.currentTool = detected
-	}
-
-	event := Event{
-		Semantic: ParseBuildEvent(text),
-		Sequence: sp.seq,
-		Tool:     sp.currentTool,
-		Level:    Classify(text),
-		Text:     text,
-	}
+	event := AnalyzeLine(text, sp.opts.Tool, sp.currentTool)
+	sp.currentTool = event.Tool
+	event.Sequence = sp.seq
 
 	if sp.shouldFormatDockerStep(text) {
 		if formatted, ok := sp.buildSteps.format(text); ok {
@@ -394,9 +384,7 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 		}
 	}
 
-	event.Diagnostic = ParseDiagnostic(sp.currentTool, text)
 	if event.Diagnostic != nil {
-		event.Level = event.Diagnostic.Level
 		if sp.isDefaultColoredTransform() {
 			skip, groupErr := sp.trackDiagnosticGroup(event.Diagnostic)
 			if groupErr != nil {

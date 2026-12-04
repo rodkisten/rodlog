@@ -33,17 +33,19 @@ func runOrb(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
  scanner := bufio.NewScanner(stdin)
  scanner.Buffer(make([]byte, 65536), 4*1024*1024)
  pending := map[string]string{}
- tools := map[string]rodlog.Tool{}
- encoder := json.NewEncoder(stdout)
+ streams := map[string]*rodlog.Stream{}
  emit := func(e orbEvent, line string) {
   key := e.JobID+"/"+e.CommandID+"/"+e.Stream
-  event := rodlog.AnalyzeLine(line,rodlog.Auto,tools[key])
-  tools[key] = event.Tool
-  if *output == "jsonl" {
-   _ = encoder.Encode(map[string]interface{}{"type":"semantic.output","jobId":e.JobID,"commandId":e.CommandID,"stream":e.Stream,"tool":event.Tool,"level":event.Level,"text":event.Text,"diagnostic":event.Diagnostic,"semantic":event.Semantic})
-  } else {
-   _, _ = stdout.Write(rodlog.Render(event,rodlog.Options{Mode:rodlog.Enhance,Color:true}))
+  stream:=streams[key]
+  if stream==nil {
+   engine:=rodlog.New(rodlog.Options{Mode:rodlog.Transform,Color:true})
+   if *output=="jsonl" {
+    engine.Renderer=orbRenderer{event:e}
+   }
+   stream=engine.NewStream(stdout)
+   streams[key]=stream
   }
+  if err:=stream.WriteLine(line);err!=nil {fmt.Fprintln(stderr,err)}
  }
  for scanner.Scan() {
   var e orbEvent
@@ -51,7 +53,7 @@ func runOrb(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
   if e.Type=="command.started" || e.Type=="command.finished" || e.Data=="" {
    if e.Type=="command.finished" {
     prefix:=e.JobID+"/"+e.CommandID+"/"
-    for key,line:=range pending { if strings.HasPrefix(key,prefix) { child:=e; child.Stream=strings.TrimPrefix(key,prefix); if line!="" { emit(child,line) }; delete(pending,key); delete(tools,key) } }
+    for key,line:=range pending { if strings.HasPrefix(key,prefix) { child:=e; child.Stream=strings.TrimPrefix(key,prefix); if line!="" { emit(child,line) }; delete(pending,key); if stream:=streams[key];stream!=nil {if err:=stream.Close();err!=nil {fmt.Fprintln(stderr,err);return 1};delete(streams,key)} } }
    }
    if *output=="jsonl" { fmt.Fprintln(stdout,scanner.Text()) } else if e.Type=="command.started" { fmt.Fprintf(stdout,"\n━━━ %s · %s ━━━\n",strings.Join(e.Argv," "),e.Cwd) } else if e.Type=="command.finished" { fmt.Fprintf(stdout,"\n━━━ %s · %dms ━━━\n",e.Status,e.DurationMs) }
    continue
@@ -65,6 +67,7 @@ func runOrb(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
   if len(pending[key])>1024*1024 { emit(e,pending[key]); delete(pending,key) }
  }
  for key,line:=range pending { if line!="" { parts:=strings.SplitN(key,"/",3); emit(orbEvent{JobID:parts[0],CommandID:parts[1],Stream:parts[2]},line) } }
+ for _,stream:=range streams {if err:=stream.Close();err!=nil {fmt.Fprintln(stderr,err);return 1}}
  if err:=scanner.Err(); err!=nil { fmt.Fprintln(stderr,err); return 1 }
  return 0
 }

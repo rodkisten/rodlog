@@ -123,3 +123,11 @@ The compact dashboard uses borderless sections and ten-segment cache indicators;
 ## Single-process ZLE recovery
 
 The Enter widget calls `recover-buffer` directly. Exit 3 delegates to the previous accept-line widget; exit 0 updates the buffer without executing it; cancellation or other errors preserve the buffer. The standalone recover-check command remains available for diagnostics. Eligible commands invalidate and redraw the prompt even when no candidates exist.
+
+## Contextual multi-typo recovery
+
+For an unrecognized executable followed by a literal subcommand, known installed tools can supply contextual evidence for a one-edit executable correction plus a confident subcommand match. Exact existing executables take precedence. Git pre-execution suggestions now use the same conservative native-inventory candidate that passed the eligibility gate, instead of presenting unrelated lower-ranked commands.
+
+Joined recovery also permits a narrowly bounded two-edit tool prefix when its initial letter is preserved and a longer suffix has a unique nearest match within two edits and preserves its first two letters. The normal matcher thresholds are unchanged. Arguments and spacing are preserved; corrections require explicit selection and do not execute the command.
+
+The kitchen sink now measures the single candidate-planning path used by the Enter widget, not a second independent preflight. As a result its timings are not directly comparable with earlier versions that performed both operations. Dedicated tests verify that recover-check agrees with the candidate planner.

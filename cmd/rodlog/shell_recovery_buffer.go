@@ -2,6 +2,7 @@ package main
 
 import (
  "io"
+ "os/exec"
  "strings"
  "github.com/rodkisten/rodlog/matching"
 
@@ -33,23 +34,20 @@ func recoveryBufferChoices(source string) []string {
  if choices:=executableRecoveryChoices(source);len(choices)>0 {return choices}
  tool,typo,start,end,ok:=recoveryBufferSpan(source)
  if !ok {return nil}
- original:=tool
- tool=resolveRecoveryTool(tool)
- if tool!="git" {return nil}
- output,err:=discoverInventory(gitInventoryProvider{})
- if err!=nil || !shouldRecover(typo,strings.Fields(string(output))) {return nil}
- var out []string
- for _,choice:=range subcommandChoices([]string{"-c",tool+" "+typo},"") {
-  if len(choice.Argv)!=2 || choice.Argv[0]!=tool || !recoveryWord.MatchString(choice.Argv[1]) {continue}
-  corrected:=source[:start]+choice.Argv[1]+source[end:]
-  if original!=tool {
-   offset:=len(source)-len(strings.TrimLeft(source," \t"))
-   if !strings.HasPrefix(source[offset:],original) {continue}
-   corrected=corrected[:offset]+tool+corrected[offset+len(original):]
-  }
-  out=append(out,corrected)
+ offset:=len(source)-len(strings.TrimLeft(source," \t"))
+ if !strings.HasPrefix(source[offset:],tool) {return nil}
+ // A real executable takes precedence over speculative tool corrections.
+ if tool=="git" {
+  names:=recoverySubcommands(tool)
+  candidate:=recoverySubcommandCandidate(typo,names)
+  if candidate=="" {return nil}
+  return []string{source[:start]+candidate+source[end:]}
  }
- return out
+ if _,err:=exec.LookPath(tool);err==nil {return nil}
+ corrected:=contextualToolCorrection(tool,typo,recoverySubcommands)
+ if corrected=="" {return nil}
+ parts:=strings.Fields(corrected)
+ return []string{source[:offset]+parts[0]+source[offset+len(tool):start]+parts[1]+source[end:]}
 }
 
 func runRecoveryBuffer(source string,stdout,stderr io.Writer) int {

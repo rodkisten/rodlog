@@ -9,11 +9,11 @@ import (
 
 const (
  Rolldown Tool = "rolldown"
- OrbRunner Tool = "orb-runner"
  BuildLog Tool = "build-log"
 )
 
 type BuildEvent struct {
+ Namespace string `json:"namespace,omitempty"`
  Kind string `json:"kind"`
  Label string `json:"label"`
  Level Level `json:"level"`
@@ -21,20 +21,28 @@ type BuildEvent struct {
  Metadata map[string]json.RawMessage `json:"metadata,omitempty"`
 }
 
+var namespacePattern = regexp.MustCompile(`^\[([A-Za-z0-9][A-Za-z0-9_.:/-]*)\]\s+(.+)$`)
 var buildStepPattern = regexp.MustCompile(`^(STEP|PASS|DONE|INFO|SUCCESS|FAIL|FAILED|ERROR|WARN|WARNING)\s+(.+)$`)
 var buildDurationPattern = regexp.MustCompile(`\((\d+(?:\.\d+)?(?:ms|s|m))\)$`)
 var rolldownPattern = regexp.MustCompile(`^\[(MODULE_LEVEL_DIRECTIVE|PLUGIN_TIMINGS|UNRESOLVED_IMPORT|MISSING_EXPORT|CIRCULAR_DEPENDENCY)\]\s*(.+)$`)
 
 func ParseBuildEvent(input string) *BuildEvent {
  line := stripANSITrimmed(input)
- if strings.HasPrefix(line,"[orb-runner] ") {
+ if m:=namespacePattern.FindStringSubmatch(line); m!=nil && parseRolldownDiagnostic(line)==nil {
   var metadata map[string]json.RawMessage
-  if json.Unmarshal([]byte(strings.TrimPrefix(line,"[orb-runner] ")), &metadata)==nil {
-   var stage string
-   if json.Unmarshal(metadata["stage"],&stage)==nil && stage!="" {
-    return &BuildEvent{Kind:"runner.stage",Label:stage,Level:Info,Metadata:metadata}
+  if json.Unmarshal([]byte(m[2]), &metadata)==nil && metadata!=nil {
+   event:=&BuildEvent{Namespace:m[1],Kind:"log.structured",Label:m[2],Level:Info,Metadata:metadata}
+   for _,key:=range []string{"stage","message","msg"} {
+    var label string
+    if json.Unmarshal(metadata[key],&label)==nil && label!="" {event.Label=label;break}
    }
+   var level string
+   _=json.Unmarshal(metadata["level"],&level)
+   switch strings.ToLower(level) {case "error","fatal":event.Level=Error;case "warn","warning":event.Level=Warning;case "success":event.Level=Success}
+   return event
   }
+  if event:=ParseBuildEvent(m[2]);event!=nil {event.Namespace=m[1];return event}
+  return &BuildEvent{Namespace:m[1],Kind:"log.message",Label:m[2],Level:classifyPlain(m[2])}
  }
  if strings.HasPrefix(line,"$ ") { return &BuildEvent{Kind:"command.displayed",Label:strings.TrimPrefix(line,"$ "),Level:Info} }
  if m:=buildStepPattern.FindStringSubmatch(line); m!=nil {

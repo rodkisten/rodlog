@@ -55,6 +55,7 @@ const (
 )
 
 type Event struct {
+	Semantic *BuildEvent `json:"semantic,omitempty"`
 	Diagnostic *Diagnostic
 	Sequence   uint64
 	Tool       Tool
@@ -122,7 +123,6 @@ var toolPatterns = map[Tool][]string{
 func Detect(s string) Tool {
 	if parseRolldownDiagnostic(s) != nil { return Rolldown }
 	if event := ParseBuildEvent(s); event != nil {
-		if event.Kind == "runner.stage" { return OrbRunner }
 		if strings.HasPrefix(event.Kind, "build.") { return BuildLog }
 	}
 	if parseRustDiagnostic(s) != nil {
@@ -161,6 +161,10 @@ func Detect(s string) Tool {
 func Classify(s string) Level {
 	if diagnostic := parseRolldownDiagnostic(s); diagnostic != nil { return diagnostic.Level }
 	if event := ParseBuildEvent(s); event != nil { return event.Level }
+	return classifyPlain(s)
+}
+
+func classifyPlain(s string) Level {
 	lower := strings.ToLower(ansi.Strip(s))
 	hasZeroErrors := strings.Contains(lower, "0 errors") || strings.Contains(lower, "no errors")
 
@@ -374,6 +378,7 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 	}
 
 	event := Event{
+		Semantic: ParseBuildEvent(text),
 		Sequence: sp.seq,
 		Tool:     sp.currentTool,
 		Level:    Classify(text),

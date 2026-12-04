@@ -4,7 +4,7 @@ import "testing"
 
 func TestBuildSemanticRegression(t *testing.T) {
  cases:=[]struct{line,kind string;level Level;duration int64}{
- {"[orb-runner] {\"stage\":\"container_start\",\"argv\":[\"pnpm\",\"test\"]}","runner.stage",Info,0},
+ {"[orb-runner] {\"stage\":\"container_start\",\"argv\":[\"pnpm\",\"test\"]}","log.structured",Info,0},
  {"$ pnpm run typecheck && pnpm run build","command.displayed",Info,0},
  {" STEP  RodX CSS tokens","build.step",Info,0},
  {" PASS  No Solid module imports (891ms)","build.pass",Success,891},

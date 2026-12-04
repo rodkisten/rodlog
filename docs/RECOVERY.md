@@ -117,3 +117,5 @@ Enter on a scenario row opens a native Rodtui modal with the recorded group, inp
 ### Semantic dashboard palette
 
 Scenario cells use semantic pass/fail colors, latency thresholds (10 ms amber, 30 ms red), muted headers and a background-only selection. These thresholds are presentation hints, not test failure criteria. Requires Rodtui semantic table styling.
+
+The compact dashboard uses borderless sections and ten-segment cache indicators; cache counters and timing remain visible. Detail dialogs scroll with the updated Rodtui.

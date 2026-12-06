@@ -19,6 +19,7 @@ type overviewCollector struct {
  diagnostics []rodlog.Event
  steps []rodlog.BuildEvent
  total int
+ specialized overviewSpecialized
 }
 
 func (c *overviewCollector) Render(e rodlog.Event) ([]byte,error) {
@@ -26,6 +27,7 @@ func (c *overviewCollector) Render(e rodlog.Event) ([]byte,error) {
  c.counts[e.Level]++
  c.tools[e.Tool]++
  e.Text = ansi.Strip(e.Text)
+ c.specialized.observe(e)
  if len(e.Text)>4096 { e.Text=e.Text[:4096] }
  if len(c.events)<256 { c.events=append(c.events,e) }
  if e.Diagnostic!=nil && len(c.diagnostics)<128 { c.diagnostics=append(c.diagnostics,e) }
@@ -69,6 +71,7 @@ func runOverview(ctx context.Context, engine *rodlog.Engine, command bool, argv 
  if failure!=nil {components[0]["error"]=failure.Error()}
  if len(c.diagnostics)>0 {components=append(components,map[string]any{"type":"diagnostics","events":c.diagnostics})}
  if len(c.steps)>0 {components=append(components,map[string]any{"type":"build-steps","events":c.steps})}
+ components=append(components,c.specialized.components()...)
  if err:=json.NewEncoder(stdout).Encode(map[string]any{"type":"overview","schema_version":1,"title":"Rodlog / Command Overview","status":status,"components":components});err!=nil {fmt.Fprintln(stderr,err);return 1}
  return code
 }

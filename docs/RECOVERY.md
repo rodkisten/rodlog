@@ -143,3 +143,5 @@ CI builds Rodlog first, installs pinned Vitest and pnpm in an isolated temporary
 ### Global command overview
 
 Use `rodlog exec --overview -- COMMAND ARGS` or `rodlog --overview -- COMMAND ARGS`. Existing parsers feed a final JSON overview with command-result, metric-grid, log-viewer, diagnostics and semantic build-steps. Stdin-only `rodlog --overview` reports unknown command status because upstream exit status is unavailable. Logs are merged, bounded to 256 events, and may contain sensitive output; review before sharing. Specialized dependency, audit, test and cache summaries remain TODO.
+
+Specialized overview components are emitted only when recognizable evidence exists: Node test counters, Rust test result lines, Vitest passed/failed summaries, npm dependency changes and audit summaries, Docker BuildKit terminal step statuses, stack frames and semantic durations. Unsupported output formats do not imply zero counts. Docker cache counts describe observed terminal steps, not all build operations.

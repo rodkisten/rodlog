@@ -27,6 +27,17 @@ jobs:
           git diff --exit-code -- go.mod go.sum
       - name: Build rodlog
         run: go build -o "$RUNNER_TEMP/rodlog" ./cmd/rodlog
+      - name: 🧪 Prepare Kitchen Sink Vitest
+        run: npm install --prefix "$RUNNER_TEMP/rodlog-vitest" --no-save --no-package-lock --no-audit --no-fund vitest@3.2.4 pnpm@10
+      - name: 🚀 Kitchen Sink · recovery and safety
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$RUNNER_TEMP/rodlog-vitest/node_modules/.bin:$PATH"
+          export RODLOG_BIN="$RUNNER_TEMP/rodlog"
+          cp tests/recovery.kitchen.test.mjs "$RUNNER_TEMP/rodlog-vitest/"
+          cd "$RUNNER_TEMP/rodlog-vitest"
+          ./node_modules/.bin/vitest run recovery.kitchen.test.mjs --reporter=verbose
       - name: Static analysis
         run: '"$RUNNER_TEMP/rodlog" exec --color=always -- go vet ./...'
       - name: Tests (verbose, colored, race detector)

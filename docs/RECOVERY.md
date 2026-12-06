@@ -131,3 +131,7 @@ For an unrecognized executable followed by a literal subcommand, known installed
 Joined recovery also permits a narrowly bounded two-edit tool prefix when its initial letter is preserved and a longer suffix has a unique nearest match within two edits and preserves its first two letters. The normal matcher thresholds are unchanged. Arguments and spacing are preserved; corrections require explicit selection and do not execute the command.
 
 The kitchen sink now measures the single candidate-planning path used by the Enter widget, not a second independent preflight. As a result its timings are not directly comparable with earlier versions that performed both operations. Dedicated tests verify that recover-check agrees with the candidate planner.
+
+### Vitest integration
+
+CI builds Rodlog first, installs pinned Vitest and pnpm in an isolated temporary directory, then runs the recovery integration suite against the freshly built binary via `RODLOG_BIN`. The suite checks correction, idempotence, safety and every Kitchen Sink JSON result without executing suggested commands.

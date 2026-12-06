@@ -135,3 +135,7 @@ The kitchen sink now measures the single candidate-planning path used by the Ent
 ### Vitest integration
 
 CI builds Rodlog first, installs pinned Vitest and pnpm in an isolated temporary directory, then runs the recovery integration suite against the freshly built binary via `RODLOG_BIN`. The suite checks correction, idempotence, safety and every Kitchen Sink JSON result without executing suggested commands.
+
+### Overview export
+
+`rodlog shell kitchen-sink --overview` emits one versioned JSON overview payload for external renderers. It includes summary, latency in milliseconds, cache metrics (time counters in nanoseconds) and scenario results. Overview takes precedence over other output formats; `--failed` filters results only. Exit 1 still indicates failed scenarios. This is a renderer-independent contract, not a Garden UI registration.

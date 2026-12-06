@@ -38,8 +38,8 @@ func recoveryCases() []recoveryCase {
 }
 func runKitchenSink(args []string,stdout,stderr io.Writer) int {
  before:=recoveryMetricSnapshot()
- asJSON,failedOnly,plain,tui:=false,false,false,false
- for _,arg:=range args {switch arg {case "--json":asJSON=true;case "--failed":failedOnly=true;case "--plain":plain=true;case "--tui":tui=true;default:fmt.Fprintln(stderr,"usage: rodlog shell kitchen-sink [--json] [--failed] [--plain] [--tui]");return 2}}
+ asJSON,failedOnly,plain,tui,overview:=false,false,false,false,false
+ for _,arg:=range args {switch arg {case "--overview":overview=true;case "--json":asJSON=true;case "--failed":failedOnly=true;case "--plain":plain=true;case "--tui":tui=true;default:fmt.Fprintln(stderr,"usage: rodlog shell kitchen-sink [--json] [--failed] [--plain] [--tui] [--overview]");return 2}}
  rows:=make([]recoveryResult,0)
  cases:=recoveryCases()
  failures:=0
@@ -62,7 +62,9 @@ func runKitchenSink(args []string,stdout,stderr io.Writer) int {
  p50,p95,p99:=recoveryPercentile(durations,0.50),recoveryPercentile(durations,0.95),recoveryPercentile(durations,0.99)
  metrics:=recoveryMetricSnapshot()
  for key,value:=range before {metrics[key]-=value}
- if asJSON {
+ if overview {
+  if err:=writeRecoveryOverview(stdout,len(cases),failures,total,p50,p95,p99,metrics,rows);err!=nil{return 1}
+ } else if asJSON {
   if err:=json.NewEncoder(stdout).Encode(map[string]any{"total":len(cases),"passed":len(cases)-failures,"failed":failures,"total_ms":total,"mean_ms":total/float64(len(cases)),"p50_ms":p50,"p95_ms":p95,"p99_ms":p99,"metrics":metrics,"results":rows});err!=nil{return 1}
  } else {
   if tui && !plain {if renderKitchenRodtui(stdout,stderr,len(cases),failures,total,p50,p95,p99,metrics,rows)==nil {if failures>0{return 1};return 0};fmt.Fprintln(stderr,"Rodtui unavailable; using terminal dashboard")}

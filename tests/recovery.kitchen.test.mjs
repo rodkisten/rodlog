@@ -47,3 +47,15 @@ describe('Kitchen Sink · multi-step recovery', () => {
     expect(result.status).toBe(0)
   }, 35000)
 })
+
+it('exports a versioned overview component', () => {
+  const result = run('kitchen-sink', '--overview')
+  const overview = JSON.parse(result.stdout)
+  expect(overview.type).toBe('overview')
+  expect(overview.schema_version).toBe(1)
+  expect(overview.summary.total).toBe(overview.results.length)
+  expect(overview.summary.passed + overview.summary.failed).toBe(overview.summary.total)
+  expect(overview.latency.mean_ms).toBeGreaterThanOrEqual(0)
+  expect(overview.status).toBe(overview.summary.failed ? 'failed' : 'passed')
+  expect(result.status).toBe(overview.summary.failed ? 1 : 0)
+}, 35000)

@@ -52,6 +52,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	// Exec mode starts a child; otherwise we format an existing stdin stream.
 	commandMode := len(args) > 0 && args[0] == "exec"
+	if len(args) > 1 && args[0] == "--overview" && args[1] == "--" {
+		return run(append([]string{"exec", "--overview", "--"}, args[2:]...), stdin, stdout, stderr)
+	}
 	if commandMode {
 		args = args[1:]
 	}
@@ -136,6 +139,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	iconNote := flags.String("icon-note", env("RODLOG_ICON_NOTE", config.Icons.Note), "note icon")
 	iconHelp := flags.String("icon-help", env("RODLOG_ICON_HELP", config.Icons.Help), "help icon")
 	presetPath := flags.String("preset", env("RODLOG_PRESET", "default"), "semantic preset: default|off|path to TOML file")
+	overview := flags.Bool("overview", false, "emit a final structured overview JSON document")
 	jsonOutput := flags.Bool("json", false, "request JSON for allowlisted commands and show a summary table in transform mode")
 
 	if err := flags.Parse(args); err != nil {
@@ -320,6 +324,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	if *overview {
+		argv := flags.Args()
+		if commandMode && len(argv) == 0 { fmt.Fprintln(stderr, "overview requires a command"); return 2 }
+		if *jsonOutput && commandMode { argv, _ = rodlog.JSONCommand(argv) }
+		return runOverview(ctx, engine, commandMode, argv, stdin, stdout, stderr)
+	}
 	if !commandMode {
 		if err := engine.Process(ctx, stdin, stdout); err != nil {
 			fmt.Fprintln(stderr, err)

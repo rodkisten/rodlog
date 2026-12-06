@@ -139,3 +139,7 @@ CI builds Rodlog first, installs pinned Vitest and pnpm in an isolated temporary
 ### Overview export
 
 `rodlog shell kitchen-sink --overview` emits one versioned JSON overview payload for external renderers. It includes summary, latency in milliseconds, cache metrics (time counters in nanoseconds) and scenario results. Overview takes precedence over other output formats; `--failed` filters results only. Exit 1 still indicates failed scenarios. This is a renderer-independent contract, not a Garden UI registration.
+
+### Global command overview
+
+Use `rodlog exec --overview -- COMMAND ARGS` or `rodlog --overview -- COMMAND ARGS`. Existing parsers feed a final JSON overview with command-result, metric-grid, log-viewer, diagnostics and semantic build-steps. Stdin-only `rodlog --overview` reports unknown command status because upstream exit status is unavailable. Logs are merged, bounded to 256 events, and may contain sensitive output; review before sharing. Specialized dependency, audit, test and cache summaries remain TODO.

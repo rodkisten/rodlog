@@ -2,8 +2,7 @@ package main
 
 import (
  "context"
- "encoding/json"
- "fmt"
+  "fmt"
  "io"
  "os/exec"
  "time"
@@ -65,13 +64,13 @@ func runOverview(ctx context.Context, engine *rodlog.Engine, command bool, argv 
  components:=[]map[string]any{
   {"type":"command-result","status":status,"duration_ms":elapsed,"exit_code":nil},
   {"type":"metric-grid","counts":c.counts,"tools":c.tools,"total_events":c.total},
-  {"type":"log-viewer","events":c.events,"truncated":c.total>len(c.events)},
+  {"type":"log-viewer","events":normalizeOverviewEvents(c.events),"truncated":c.total>len(c.events)},
  }
  if command {components[0]["exit_code"]=code}
  if failure!=nil {components[0]["error"]=failure.Error()}
- if len(c.diagnostics)>0 {components=append(components,map[string]any{"type":"diagnostics","events":c.diagnostics})}
+ if len(c.diagnostics)>0 {components=append(components,map[string]any{"type":"diagnostics","events":normalizeOverviewEvents(c.diagnostics)})}
  if len(c.steps)>0 {components=append(components,map[string]any{"type":"build-steps","events":c.steps})}
  components=append(components,c.specialized.components()...)
- if err:=json.NewEncoder(stdout).Encode(map[string]any{"type":"overview","schema_version":1,"title":"Rodlog / Command Overview","status":status,"components":components});err!=nil {fmt.Fprintln(stderr,err);return 1}
+ if err:=writeOverview(stdout,"Rodlog / Command Overview",status,components,nil);err!=nil {fmt.Fprintln(stderr,err);return 1}
  return code
 }

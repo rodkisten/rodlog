@@ -34,18 +34,19 @@ func runOrb(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
  scanner.Buffer(make([]byte, 65536), 4*1024*1024)
  pending := map[string]string{}
  streams := map[string]*rodlog.Stream{}
+ var renderErr error
  emit := func(e orbEvent, line string) {
   key := e.JobID+"/"+e.CommandID+"/"+e.Stream
   stream:=streams[key]
   if stream==nil {
-   engine:=rodlog.New(rodlog.Options{Mode:rodlog.Transform,Color:true})
+   engine:=rodlog.New(rodlog.Options{Mode:rodlog.Transform,Color:*output=="terminal"})
    if *output=="jsonl" {
     engine.Renderer=orbRenderer{event:e}
    }
    stream=engine.NewStream(stdout)
    streams[key]=stream
   }
-  if err:=stream.WriteLine(line);err!=nil {fmt.Fprintln(stderr,err)}
+  if err:=stream.WriteLine(line);err!=nil && renderErr==nil {renderErr=err}
  }
  for scanner.Scan() {
   var e orbEvent
@@ -68,6 +69,7 @@ func runOrb(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
  }
  for key,line:=range pending { if line!="" { parts:=strings.SplitN(key,"/",3); emit(orbEvent{JobID:parts[0],CommandID:parts[1],Stream:parts[2]},line) } }
  for _,stream:=range streams {if err:=stream.Close();err!=nil {fmt.Fprintln(stderr,err);return 1}}
+ if renderErr!=nil {fmt.Fprintln(stderr,renderErr);return 1}
  if err:=scanner.Err(); err!=nil { fmt.Fprintln(stderr,err); return 1 }
  return 0
 }

@@ -27,7 +27,7 @@ type orbEvent struct {
 }
 
 // Recognize pnpm recursive and task-runner package prefixes, not arbitrary colons.
-var packagePrefix = regexp.MustCompile(`^((?:@[a-zA-Z0-9_.-]+/)?[a-zA-Z0-9_.-]+:[a-zA-Z0-9_.-]+):[ \t]?`)
+var packagePrefix = regexp.MustCompile(`^(?:\x1b?\[[0-9;]*m)*((?:@[a-zA-Z0-9_.-]+/)?[a-zA-Z0-9_.-]+:[a-zA-Z0-9_.-]+)(?:\x1b?\[[0-9;]*m)*:(?:\x1b?\[[0-9;]*m)*[ \t]?`)
 
 func runOrb(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
  flags := flag.NewFlagSet("orb", flag.ContinueOnError)

@@ -42,11 +42,23 @@ func runOrb(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
  streams := map[string]*rodlog.Stream{}
  lastPackage := map[string]string{}
  var renderErr error
+ summaries := map[string]map[string]string{}
+ flushSummary := func(e orbEvent, key string) {
+  rows := summaries[key]
+  if len(rows)==0 { return }
+  delete(summaries,key)
+  tool := "vitest"
+  if rows["Tasks"]!="" || rows["Cached"]!="" || rows["Time"]!="" { tool="turbo" }
+  err := json.NewEncoder(stdout).Encode(map[string]any{"type":"semantic.output","jobId":e.JobID,"commandId":e.CommandID,"stream":e.Stream,"tool":tool,"text":tool+" summary","semantic":map[string]any{"kind":"summary.block","rows":rows}})
+  if err!=nil && renderErr==nil { renderErr=err }
+ }
  emit := func(e orbEvent, line string) {
+  key := e.JobID+"/"+e.CommandID+"/"+e.Stream
   // Runner lifecycle records are not compiler output. Preserve their structured fields.
   if _, payload, ok := strings.Cut(strings.TrimSpace(line), "[orb-runner] "); ok {
    var fields map[string]any
    if json.Unmarshal([]byte(payload), &fields) == nil && fields["stage"] != nil {
+    flushSummary(e,key)
     if *output == "jsonl" {
      err := json.NewEncoder(stdout).Encode(map[string]any{"type":"runner.stage","jobId":e.JobID,"commandId":e.CommandID,"stream":e.Stream,"fields":fields})
      if err != nil && renderErr == nil { renderErr = err }
@@ -58,9 +70,9 @@ func runOrb(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
     return
    }
   }
-  key := e.JobID+"/"+e.CommandID+"/"+e.Stream
   if match := packagePrefix.FindStringSubmatch(line); match != nil {
    if lastPackage[key] != match[1] {
+    flushSummary(e,key)
     if *output == "jsonl" {
      if err := json.NewEncoder(stdout).Encode(map[string]any{"type":"semantic.output","jobId":e.JobID,"commandId":e.CommandID,"stream":e.Stream,"text":"▸ "+match[1]}); err != nil && renderErr == nil { renderErr = err }
     } else { fmt.Fprintf(stdout,"▸ %s\n",match[1]) }
@@ -70,13 +82,15 @@ func runOrb(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
   } else { delete(lastPackage,key) }
   if *output == "jsonl" {
    if match := summaryRow.FindStringSubmatch(strings.TrimSpace(line)); match != nil {
-    tool := "vitest"
-    if strings.HasSuffix(match[1], ":") { tool = "turbo" }
-    err := json.NewEncoder(stdout).Encode(map[string]any{"type":"semantic.output","jobId":e.JobID,"commandId":e.CommandID,"stream":e.Stream,"text":strings.TrimSpace(line),"tool":tool,"semantic":map[string]any{"kind":"summary.row","label":strings.TrimSuffix(match[1],":"),"value":match[2]}})
-    if err != nil && renderErr == nil { renderErr = err }
+    label := strings.TrimSuffix(match[1],":")
+    if summaries[key]==nil { summaries[key]=map[string]string{} }
+    if _, exists:=summaries[key][label]; exists { flushSummary(e,key); summaries[key]=map[string]string{} }
+    summaries[key][label]=match[2]
+    if label=="Duration" || label=="Time" { flushSummary(e,key) }
     return
    }
   }
+  flushSummary(e,key)
   stream:=streams[key]
   if stream==nil {
    engine:=rodlog.New(rodlog.Options{Mode:rodlog.Transform,Color:*output=="terminal"})
@@ -94,7 +108,7 @@ func runOrb(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
   if e.Type=="command.started" || e.Type=="command.finished" || e.Data=="" {
    if e.Type=="command.finished" {
     prefix:=e.JobID+"/"+e.CommandID+"/"
-    for key,line:=range pending { if strings.HasPrefix(key,prefix) { child:=e; child.Stream=strings.TrimPrefix(key,prefix); if line!="" { emit(child,line) }; delete(pending,key); if stream:=streams[key];stream!=nil {if err:=stream.Close();err!=nil {fmt.Fprintln(stderr,err);return 1};delete(streams,key);delete(lastPackage,key)} } }
+    for key,line:=range pending { if strings.HasPrefix(key,prefix) { child:=e; child.Stream=strings.TrimPrefix(key,prefix); if line!="" { emit(child,line) }; flushSummary(child,key); delete(pending,key); if stream:=streams[key];stream!=nil {if err:=stream.Close();err!=nil {fmt.Fprintln(stderr,err);return 1};delete(streams,key);delete(lastPackage,key)} } }
    }
    if *output=="jsonl" { fmt.Fprintln(stdout,scanner.Text()) } else if e.Type=="command.started" { fmt.Fprintf(stdout,"\n━━━ %s · %s ━━━\n",strings.Join(e.Argv," "),e.Cwd) } else if e.Type=="command.finished" { fmt.Fprintf(stdout,"\n━━━ %s · %dms ━━━\n",e.Status,e.DurationMs) }
    continue
@@ -108,6 +122,7 @@ func runOrb(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
   if len(pending[key])>1024*1024 { emit(e,pending[key]); delete(pending,key) }
  }
  for key,line:=range pending { if line!="" { parts:=strings.SplitN(key,"/",3); emit(orbEvent{JobID:parts[0],CommandID:parts[1],Stream:parts[2]},line) } }
+ for key:=range summaries { parts:=strings.SplitN(key,"/",3); flushSummary(orbEvent{JobID:parts[0],CommandID:parts[1],Stream:parts[2]},key) }
  for _,stream:=range streams {if err:=stream.Close();err!=nil {fmt.Fprintln(stderr,err);return 1}}
  if renderErr!=nil {fmt.Fprintln(stderr,renderErr);return 1}
  if err:=scanner.Err(); err!=nil { fmt.Fprintln(stderr,err); return 1 }

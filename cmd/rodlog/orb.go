@@ -8,6 +8,7 @@ import (
  "fmt"
  "io"
  "strings"
+ "regexp"
 
  "github.com/rodkisten/rodlog"
 )
@@ -25,6 +26,9 @@ type orbEvent struct {
  DurationMs int64 `json:"durationMs"`
 }
 
+// Recognize pnpm recursive and task-runner package prefixes, not arbitrary colons.
+var packagePrefix = regexp.MustCompile(`^((?:@[a-zA-Z0-9_.-]+/)?[a-zA-Z0-9_.-]+:[a-zA-Z0-9_.-]+):[ \t]?`)
+
 func runOrb(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
  flags := flag.NewFlagSet("orb", flag.ContinueOnError)
  flags.SetOutput(stderr)
@@ -34,6 +38,7 @@ func runOrb(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
  scanner.Buffer(make([]byte, 65536), 4*1024*1024)
  pending := map[string]string{}
  streams := map[string]*rodlog.Stream{}
+ lastPackage := map[string]string{}
  var renderErr error
  emit := func(e orbEvent, line string) {
   // Runner lifecycle records are not compiler output. Preserve their structured fields.
@@ -52,6 +57,15 @@ func runOrb(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
    }
   }
   key := e.JobID+"/"+e.CommandID+"/"+e.Stream
+  if match := packagePrefix.FindStringSubmatch(line); match != nil {
+   if lastPackage[key] != match[1] {
+    if *output == "jsonl" {
+     if err := json.NewEncoder(stdout).Encode(map[string]any{"type":"semantic.output","jobId":e.JobID,"commandId":e.CommandID,"stream":e.Stream,"text":"▸ "+match[1]}); err != nil && renderErr == nil { renderErr = err }
+    } else { fmt.Fprintf(stdout,"▸ %s\n",match[1]) }
+    lastPackage[key] = match[1]
+   }
+   line = line[len(match[0]):]
+  } else { delete(lastPackage,key) }
   stream:=streams[key]
   if stream==nil {
    engine:=rodlog.New(rodlog.Options{Mode:rodlog.Transform,Color:*output=="terminal"})
@@ -69,7 +83,7 @@ func runOrb(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
   if e.Type=="command.started" || e.Type=="command.finished" || e.Data=="" {
    if e.Type=="command.finished" {
     prefix:=e.JobID+"/"+e.CommandID+"/"
-    for key,line:=range pending { if strings.HasPrefix(key,prefix) { child:=e; child.Stream=strings.TrimPrefix(key,prefix); if line!="" { emit(child,line) }; delete(pending,key); if stream:=streams[key];stream!=nil {if err:=stream.Close();err!=nil {fmt.Fprintln(stderr,err);return 1};delete(streams,key)} } }
+    for key,line:=range pending { if strings.HasPrefix(key,prefix) { child:=e; child.Stream=strings.TrimPrefix(key,prefix); if line!="" { emit(child,line) }; delete(pending,key); if stream:=streams[key];stream!=nil {if err:=stream.Close();err!=nil {fmt.Fprintln(stderr,err);return 1};delete(streams,key);delete(lastPackage,key)} } }
    }
    if *output=="jsonl" { fmt.Fprintln(stdout,scanner.Text()) } else if e.Type=="command.started" { fmt.Fprintf(stdout,"\n━━━ %s · %s ━━━\n",strings.Join(e.Argv," "),e.Cwd) } else if e.Type=="command.finished" { fmt.Fprintf(stdout,"\n━━━ %s · %dms ━━━\n",e.Status,e.DurationMs) }
    continue

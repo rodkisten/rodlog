@@ -36,6 +36,21 @@ func runOrb(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
  streams := map[string]*rodlog.Stream{}
  var renderErr error
  emit := func(e orbEvent, line string) {
+  // Runner lifecycle records are not compiler output. Preserve their structured fields.
+  if _, payload, ok := strings.Cut(strings.TrimSpace(line), "[orb-runner] "); ok {
+   var fields map[string]any
+   if json.Unmarshal([]byte(payload), &fields) == nil && fields["stage"] != nil {
+    if *output == "jsonl" {
+     err := json.NewEncoder(stdout).Encode(map[string]any{"type":"runner.stage","jobId":e.JobID,"commandId":e.CommandID,"stream":e.Stream,"fields":fields})
+     if err != nil && renderErr == nil { renderErr = err }
+    } else {
+     stage := strings.ReplaceAll(fmt.Sprint(fields["stage"]), "_", " ")
+     _, err := fmt.Fprintf(stdout, "◆ %s\n", stage)
+     if err != nil && renderErr == nil { renderErr = err }
+    }
+    return
+   }
+  }
   key := e.JobID+"/"+e.CommandID+"/"+e.Stream
   stream:=streams[key]
   if stream==nil {

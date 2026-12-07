@@ -29,38 +29,7 @@ type orbEvent struct {
 // Recognize pnpm recursive and task-runner package prefixes, not arbitrary colons.
 var packagePrefix = regexp.MustCompile(`^(?:\x1b?\[[0-9;]*m)*((?:@[a-zA-Z0-9_.-]+/)?[a-zA-Z0-9_.-]+:[a-zA-Z0-9_.-]+)(?:\x1b?\[[0-9;]*m)*:(?:\x1b?\[[0-9;]*m)*[ \t]?`)
 
-var summaryRow = regexp.MustCompile(`^(Test Files|Tests|Duration|Start at|Tasks:|Cached:|Time:)\s+(.+)package main
-
-import (
- "bufio"
- "encoding/base64"
- "encoding/json"
- "flag"
- "fmt"
- "io"
- "strings"
- "regexp"
-
- "github.com/rodkisten/rodlog"
-)
-
-type orbEvent struct {
- Type string `json:"type"`
- JobID string `json:"jobId"`
- CommandID string `json:"commandId"`
- Stream string `json:"stream"`
- Data string `json:"data"`
- Argv []string `json:"argv"`
- Cwd string `json:"cwd"`
- Status string `json:"status"`
- ExitCode *int `json:"exitCode"`
- DurationMs int64 `json:"durationMs"`
-}
-
-// Recognize pnpm recursive and task-runner package prefixes, not arbitrary colons.
-var packagePrefix = regexp.MustCompile(`^(?:\x1b?\[[0-9;]*m)*((?:@[a-zA-Z0-9_.-]+/)?[a-zA-Z0-9_.-]+:[a-zA-Z0-9_.-]+)(?:\x1b?\[[0-9;]*m)*:(?:\x1b?\[[0-9;]*m)*[ \t]?`)
-
-)
+var summaryRow = regexp.MustCompile(`^(Test Files|Tests|Duration|Start at|Tasks:|Cached:|Time:)\s+(.+)$`)
 
 func runOrb(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
  flags := flag.NewFlagSet("orb", flag.ContinueOnError)
@@ -99,13 +68,11 @@ func runOrb(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
    }
    line = line[len(match[0]):]
   } else { delete(lastPackage,key) }
-  // Recognize summary rows without consuming the surrounding tool output.
   if *output == "jsonl" {
-   clean := strings.TrimSpace(regexp.MustCompile(`\x1b\[[0-9;]*m`).ReplaceAllString(line, ""))
-   if match := summaryRow.FindStringSubmatch(clean); match != nil {
+   if match := summaryRow.FindStringSubmatch(strings.TrimSpace(line)); match != nil {
     tool := "vitest"
     if strings.HasSuffix(match[1], ":") { tool = "turbo" }
-    err := json.NewEncoder(stdout).Encode(map[string]any{"type":"semantic.output","jobId":e.JobID,"commandId":e.CommandID,"stream":e.Stream,"text":clean,"tool":tool,"semantic":map[string]any{"kind":"summary.row","label":strings.TrimSuffix(match[1],":"),"value":match[2]}})
+    err := json.NewEncoder(stdout).Encode(map[string]any{"type":"semantic.output","jobId":e.JobID,"commandId":e.CommandID,"stream":e.Stream,"text":strings.TrimSpace(line),"tool":tool,"semantic":map[string]any{"kind":"summary.row","label":strings.TrimSuffix(match[1],":"),"value":match[2]}})
     if err != nil && renderErr == nil { renderErr = err }
     return
    }

@@ -281,6 +281,7 @@ type streamProcessor struct {
 	progress map[progressKey]*progressGroup
 	progressOrder []progressKey
  lifecycle lifecycleTracker
+ surface progressSurface
 }
 
 func newStreamProcessor(opts Options, renderer Renderer, dst io.Writer) *streamProcessor {

@@ -22,7 +22,9 @@ type progressGroup struct {
  items []string
 }
 
-// aggregateProgress groups only consecutive recognized progress records.
+type progressKey struct { step, operation string }
+
+// aggregateProgress groups interleaved records by source and operation.
 func (sp *streamProcessor) aggregateProgress(text string) (bool, error) {
  if sp.opts.Detail != DetailCompact || sp.opts.Mode != Transform || sp.renderer != nil {
   return false, nil
@@ -32,35 +34,47 @@ func (sp *streamProcessor) aggregateProgress(text string) (bool, error) {
  if m == nil || classifyPlain(clean) == Error || classifyPlain(clean) == Warning {
   return false, sp.flushProgress()
  }
- if sp.progress.count > 0 && (sp.progress.step != m[1] || sp.progress.operation != m[2]) {
-  if err := sp.flushProgress(); err != nil { return false, err }
+ key := progressKey{m[1], m[2]}
+ if sp.progress == nil { sp.progress = make(map[progressKey]*progressGroup) }
+ p := sp.progress[key]
+ if p == nil {
+  if len(sp.progress) >= 32 { if err := sp.flushProgress(); err != nil { return false, err } }
+  p = &progressGroup{step: key.step, operation: key.operation}
+  sp.progress[key] = p
+  sp.progressOrder = append(sp.progressOrder, key)
  }
- sp.progress.step, sp.progress.operation = m[1], m[2]
- sp.progress.count++
- sp.progress.last = m[3]
- sp.progress.items = append(sp.progress.items, m[3])
+ p.count++
+ p.last = m[3]
+ p.items = append(p.items, m[3])
  if size := progressSize.FindStringSubmatch(m[3]); size != nil {
   value, err := strconv.ParseFloat(size[1], 64)
   if err == nil {
    units := map[string]float64{"B":1,"KiB":1024,"MiB":1048576,"GiB":1073741824,"KB":1000,"MB":1000000,"GB":1000000000}
-   sp.progress.bytes += value * units[size[2]]
-   sp.progress.sized++
+   p.bytes += value * units[size[2]]
+   p.sized++
   }
  }
- if sp.progress.count >= 20 { return true, sp.flushProgress() }
+ if p.count >= 20 { return true, sp.flushProgress() }
  return true, nil
 }
 
 func (sp *streamProcessor) flushProgress() error {
- p := sp.progress
+ for _, key := range sp.progressOrder {
+  if err := sp.renderProgress(*sp.progress[key]); err != nil { return err }
+ }
+ clear(sp.progress)
+ sp.progressOrder = nil
+ return nil
+}
+
+func (sp *streamProcessor) renderProgress(p progressGroup) error {
  if p.count == 0 { return nil }
- sp.progress = progressGroup{}
  prefix := ""
  if p.step != "" { prefix = p.step + " " }
  line := fmt.Sprintf("%s%s: %d items", prefix, p.operation, p.count)
  if p.count == 1 { line = prefix + p.operation + " " + p.last } else if p.sized > 0 { line += fmt.Sprintf(" · %.1f MiB (%d sized)", p.bytes/1048576, p.sized) }
  if os.Getenv("GITHUB_ACTIONS") == "true" && p.count > 1 {
-  _, err := fmt.Fprintf(sp.dst, "::group::%s\n%s\n::endgroup::\n", line, wrapViewport("Items: " + strings.Join(p.items, ", "), sp.opts.ViewportWidth))
+  _, err := fmt.Fprintf(sp.dst, "::group::%s\n%s\n::endgroup::\n", line, safeGroupItems(wrapViewport("Items: " + strings.Join(p.items, ", "), sp.opts.ViewportWidth)))
   return err
  }
  line += "\n"
@@ -68,3 +82,6 @@ func (sp *streamProcessor) flushProgress() error {
  _, err := io.WriteString(sp.dst, wrapViewport(line, sp.opts.ViewportWidth))
  return err
 }
+
+// Prefix every detail line so untrusted package names cannot become CI commands.
+func safeGroupItems(s string) string { return "  " + strings.ReplaceAll(s, "\n", "\n  ") }

@@ -388,7 +388,10 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 
 	if handled, err := sp.bufferJSON(text); handled || err != nil { return err }
 
-	if handled, err := sp.aggregateProgress(text); handled || err != nil { return err }
+	// Known BuildKit steps own their children before generic aggregation.
+	if !sp.shouldFormatDockerStep(text) {
+		if handled, err := sp.aggregateProgress(text); handled || err != nil { return err }
+	}
 
 	event := AnalyzeLine(text, sp.opts.Tool, sp.currentTool)
 	sp.currentTool = event.Tool
@@ -505,7 +508,7 @@ func (sp *streamProcessor) shouldFormatDockerStep(text string) bool {
 	if sp.renderer != nil || !sp.opts.Color || sp.opts.Mode == Raw {
 		return false
 	}
-	if sp.currentTool == Docker || buildKitFinalError.MatchString(text) || buildKitSolveError.MatchString(text) {
+	if sp.currentTool == Docker || buildKitHeader.MatchString(text) || buildKitFinalError.MatchString(text) || buildKitSolveError.MatchString(text) {
 		return true
 	}
 	if m := buildKitChild.FindStringSubmatch(text); m != nil && sp.buildSteps.numbers[m[1]] > 0 {

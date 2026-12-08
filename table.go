@@ -17,7 +17,7 @@ const (
 )
 
 var (
-	tableBorderStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
+	tableBorderStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("7"))
 	tableHeaderStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("12")).Padding(0, 1)
 	tableCellStyle   = lipgloss.NewStyle().Padding(0, 1)
 )

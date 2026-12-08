@@ -9,18 +9,7 @@ import (
  "strings"
 )
 
-var workspaceProgressPrefix = regexp.MustCompile(`^(@?[[:alnum:]_.-]+(?:/[[:alnum:]_.-]+)?(?::[[:alnum:]_.-]+)?):\s+(.+)package rodlog
-
-import (
- "fmt"
- "io"
- "os"
- "regexp"
- "strconv"
- "strings"
-)
-
-)
+var workspaceProgressPrefix = regexp.MustCompile(`^(@?[[:alnum:]_.-]+(?:/[[:alnum:]_.-]+)?(?::[[:alnum:]_.-]+)?):\s+(.+)$`)
 
 var progressPattern = regexp.MustCompile(`^(?:(#[0-9]+)\s+[0-9]+(?:\.[0-9]+)?\s+)?\s*(Downloading|Downloaded|Compiling|Compiled|Installing|Installed|Building|Built|Adding|Uploading|Processing|Checking)\s+(.+)$`)
 
@@ -99,7 +88,7 @@ func (sp *streamProcessor) renderProgress(p progressGroup) error {
   return err
  }
  line += "\n"
- if sp.opts.Color { line = "\x1b[36m" + strings.TrimSuffix(line, "\n") + "\x1b[0m\n" }
+ if sp.opts.Color { line = colorProgressLine(line, p.step, p.operation, sp.opts.SemanticColors) }
  _, err := io.WriteString(sp.dst, wrapViewport(line, sp.opts.ViewportWidth))
  return err
 }

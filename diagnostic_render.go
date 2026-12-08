@@ -217,11 +217,7 @@ func renderQuickFixes(out *strings.Builder, d *Diagnostic, colors SemanticColors
 		if detail == DetailVerbose && quickFixLowConfidence(fix) {
 			label = "Low-confidence fix"
 		}
-		fmt.Fprintf(out, "  %s %s: %s\n",
-			wrapANSI(semanticColor(colors.Warning, "33"), icons.Suggestion),
-			wrapANSI("1", label),
-			fix.Description,
-		)
+		out.WriteString(prismTerminal(colors, true).Render(ui.Annotation(ui.Warning, icons.Suggestion, label+":", fix.Description)))
 
 		changeLimit := len(fix.Changes)
 		switch detail {
@@ -328,17 +324,12 @@ func renderFixTextChange(out *strings.Builder, change DiagnosticTextChange, colo
 		file = change.File
 	}
 
+	terminal := prismTerminal(colors, true)
 	for _, line := range oldLines {
-		fmt.Fprintf(out, "    %s %s\n",
-			wrapANSI(semanticColor(colors.Error, "31"), "-"),
-			highlightSourceLine(line, file, theme),
-		)
+		out.WriteString(terminal.Render(ui.DiffLine(false, highlightSourceLine(line, file, theme))))
 	}
 	for _, line := range newLines {
-		fmt.Fprintf(out, "    %s %s\n",
-			wrapANSI(semanticColor(colors.Success, "32"), "+"),
-			highlightSourceLine(line, file, theme),
-		)
+		out.WriteString(terminal.Render(ui.DiffLine(true, highlightSourceLine(line, file, theme))))
 	}
 }
 

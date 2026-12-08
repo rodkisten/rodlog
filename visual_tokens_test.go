@@ -10,15 +10,7 @@ func TestRenderCommandSurfacePreservesSemanticANSI(t *testing.T) {
 	command := "pnpm " + wrapANSI("1;36", "build") + " --prod"
 	got := renderCommandSurface(command, opts)
 
-	if !strings.Contains(got, "\x1b[2;"+commandSurfaceBackground+"m") {
-		t.Fatalf("missing graphite command surface: %q", got)
-	}
-	if !strings.Contains(got, "\x1b[1;36mbuild\x1b[0m") {
-		t.Fatalf("semantic command color was lost: %q", got)
-	}
-	if !strings.Contains(got, "\x1b[0m\x1b[2;"+commandSurfaceBackground+"m") {
-		t.Fatalf("surface was not restored after semantic reset: %q", got)
-	}
+	if got != command { t.Fatalf("command surface changed semantic ANSI: %q",got) }
 }
 
 func TestDecorateRenderedDurationsUsesClockAndPreservesUnits(t *testing.T) {
@@ -43,8 +35,8 @@ func TestRenderDisplayedCommandGetsASTHighlightAndSurface(t *testing.T) {
 	if !strings.Contains(plain, "> pnpm --filter app build") {
 		t.Fatalf("displayed command changed unexpectedly: %q", plain)
 	}
-	if !strings.Contains(got, commandSurfaceBackground) {
-		t.Fatalf("displayed command did not receive graphite surface: %q", got)
+	if strings.Contains(got, commandSurfaceBackground) {
+		t.Fatalf("displayed command unexpectedly received graphite surface: %q", got)
 	}
 }
 

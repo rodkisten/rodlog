@@ -264,6 +264,7 @@ type streamProcessor struct {
 	currentTool Tool
 
 	counts    map[Level]int
+	logCounts map[Level]int
 	seen      map[string]int
 	grouped   map[string]map[Level]int
 	lastGroup string
@@ -300,6 +301,7 @@ func newStreamProcessor(opts Options, renderer Renderer, dst io.Writer) *streamP
 		dst:         dst,
 		currentTool: Generic,
 		counts:      map[Level]int{Error: 0, Warning: 0},
+		logCounts: make(map[Level]int),
 		seen:        make(map[string]int),
 		grouped:     make(map[string]map[Level]int),
 		buildSteps:  steps,
@@ -391,6 +393,9 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 	event := AnalyzeLine(text, sp.opts.Tool, sp.currentTool)
 	sp.currentTool = event.Tool
 	event.Sequence = sp.seq
+	if event.Diagnostic == nil {
+		if level, ok := explicitLogLevel(text); ok { sp.logCounts[level]++ }
+	}
 
 	if sp.shouldFormatDockerStep(text) {
 		if formatted, ok := sp.buildSteps.format(text); ok {
@@ -548,12 +553,18 @@ func (sp *streamProcessor) trackDiagnosticGroup(diag *Diagnostic) (skip bool, er
 }
 
 func (sp *streamProcessor) writeSummary() error {
-	if !sp.isDefaultColoredTransform() || sp.counts[Error]+sp.counts[Warning] == 0 {
+	if !sp.isDefaultColoredTransform() {
 		return nil
 	}
 
-	_, err := io.WriteString(sp.dst, prismDiagnosticSummary(sp.opts, sp.counts[Error], sp.counts[Warning], len(sp.grouped)))
-	return err
+	if sp.counts[Error]+sp.counts[Warning] > 0 {
+		if _, err := io.WriteString(sp.dst, prismDiagnosticSummary(sp.opts, sp.counts[Error], sp.counts[Warning], len(sp.grouped))); err != nil { return err }
+	}
+	if sp.logCounts[Error]+sp.logCounts[Warning] > 0 {
+		_, err := io.WriteString(sp.dst, prismLogSummary(sp.opts, sp.logCounts))
+		return err
+	}
+	return nil
 }
 
 func Render(ev Event, opts Options) []byte {

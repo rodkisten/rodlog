@@ -47,6 +47,8 @@ func ParseSemanticColors(input SemanticColors) (SemanticColors, error) {
 
 func semanticRuleColor(original string, colors SemanticColors) string {
 	switch original {
+	case "info":
+		return semanticColor(colors.Info, "36")
 	case "31":
 		return semanticColor(colors.Error, original)
 	case "33":

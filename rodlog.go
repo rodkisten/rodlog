@@ -4,6 +4,7 @@ package rodlog
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"regexp"
@@ -272,6 +273,8 @@ type streamProcessor struct {
 	diagLines []string
 	diagBytes int
 	diagTool  Tool
+	jsonLines []string
+	jsonBytes int
 }
 
 func newStreamProcessor(opts Options, renderer Renderer, dst io.Writer) *streamProcessor {
@@ -301,6 +304,7 @@ func (sp *streamProcessor) isDefaultColoredTransform() bool {
 }
 
 func (sp *streamProcessor) flushAll() error {
+	if err := sp.flushJSON(); err != nil { return err }
 	if err := sp.flushNPM(); err != nil {
 		return err
 	}
@@ -371,6 +375,8 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 	if err := sp.flushDiagnostic(); err != nil {
 		return fmt.Errorf("write diagnostic card: %w", err)
 	}
+
+	if handled, err := sp.bufferJSON(text); handled || err != nil { return err }
 
 	event := AnalyzeLine(text, sp.opts.Tool, sp.currentTool)
 	sp.currentTool = event.Tool
@@ -574,9 +580,10 @@ func Render(ev Event, opts Options) []byte {
 	}
 
 	if opts.Mode == Transform {
-		if table, ok := JSONTable(strings.TrimSpace(text), opts.Color); ok {
-			return finalize(table)
+		if strings.HasPrefix(strings.TrimSpace(text), "[") && json.Valid([]byte(text)) {
+			if table, ok := JSONTable(strings.TrimSpace(text), opts.Color); ok { return finalize(strings.TrimRight(table, "\r\n") + "\n") }
 		}
+		if colored, ok := renderJSONObject(text, opts); ok { return finalize(colored) }
 	}
 
 	if ev.Tool == Docker {

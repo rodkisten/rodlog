@@ -308,7 +308,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		SyntaxTheme:        syntaxTheme,
 		ASCIISymbols:       asciiSymbols,
 		Detail:             rodlog.DiagnosticDetail(*detail),
-		ViewportWidth:      viewportColumns(stdout),
+		ViewportWidth:      effectiveViewport(viewportColumns(stdout), *cardWidth),
 		Links:              *output == "terminal" && (*links == "always" || (*links == "auto" && isTerminal(stdout) && os.Getenv("TERM") != "dumb")),
 		LinkEditor:         *linkEditor,
 		Preset:             preset,
@@ -354,6 +354,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	pipeReader, pipeWriter := io.Pipe()
+	cmd.Stdin = stdin
 	cmd.Stdout = pipeWriter
 	cmd.Stderr = pipeWriter
 
@@ -483,3 +484,11 @@ separator = "#7AA2F7"
 `
 
 func main() { os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr)) }
+
+// effectiveViewport caps all responsive renderers, not just diagnostic cards.
+func effectiveViewport(actual, requested int) int {
+	if requested >= 24 && requested <= 160 && (actual <= 0 || requested < actual) {
+		return requested
+	}
+	return actual
+}

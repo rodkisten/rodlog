@@ -137,6 +137,10 @@ func highlightWithRules(s string, palette SemanticColors, rules []highlightRule)
 		}
 	}
 
+	if match := severityPrefix.FindStringSubmatchIndex(s); match != nil {
+		spans = append(spans, highlightSpan{start:match[2], end:match[3], color:severityBadgeStyle(s[match[2]:match[3]], palette), priority:100})
+	}
+
 	if len(spans) == 0 {
 		return s
 	}

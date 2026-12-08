@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode"
+	"github.com/rodkisten/rodlog/ui"
 	"strconv"
 
 	"github.com/charmbracelet/lipgloss"
@@ -55,7 +56,7 @@ func RenderDiagnosticSource(d *Diagnostic, theme SyntaxTheme) string {
 	return renderSourceContext(d, d.SourceLines, theme)
 }
 
-func renderSourceContext(d *Diagnostic, lines []string, theme SyntaxTheme) string {
+func renderSourceContext(d *Diagnostic, lines []string, theme SyntaxTheme, palettes ...SemanticColors) string {
 	if d.Line < 1 || d.Line > len(lines) {
 		return ""
 	}
@@ -68,14 +69,21 @@ func renderSourceContext(d *Diagnostic, lines []string, theme SyntaxTheme) strin
 	}
 	first := max(1, d.Line-before)
 	last := min(len(lines), d.Line+after)
-	return renderSourceWindow(d, lines[first-1:last], theme, first)
+	return renderSourceWindow(d, lines[first-1:last], theme, first, palettes...)
 }
 
-func renderSourceWindow(d *Diagnostic, lines []string, theme SyntaxTheme, startLine int) string {
+func renderSourceWindow(d *Diagnostic, lines []string, theme SyntaxTheme, startLine int, palettes ...SemanticColors) string {
 	if len(lines) == 0 || startLine < 1 {
 		return ""
 	}
 
+	colors := SemanticColors{}
+	if len(palettes) > 0 { colors = palettes[0] }
+	terminal := prismTerminal(colors, true)
+	role := ui.Error
+	if d.Level == Warning { role = ui.Warning }
+	terminal.Palette[role] += ";1"
+	paint := func(value string, role ui.Role) string { return terminal.Render(ui.Line(ui.Diagnostic, role, ui.Span{Text:value, Role:role})) }
 	var b strings.Builder
 	gutterWidth := max(4, len(strconv.Itoa(startLine+len(lines)-1)))
 	for index, source := range lines {
@@ -85,32 +93,32 @@ func renderSourceWindow(d *Diagnostic, lines []string, theme SyntaxTheme, startL
 		marker := " "
 		lineText := highlightSourceLine(source, d.File, theme)
 		if isTarget {
-			marker = styleActiveMarker.Render(">")
+			marker = paint(">", role)
 			lineText = boldPreservingANSI(lineText)
 		} else {
 			lineText = dimPreservingANSI(lineText)
 		}
 
-		gutter := styleGutter.Render(fmt.Sprintf("%*d |", gutterWidth, lineNumber))
+		gutter := paint(fmt.Sprintf("%*d |", gutterWidth, lineNumber), ui.Muted)
 		fmt.Fprintf(&b, "  %s %s %s\n", marker, gutter, lineText)
 
 		if isTarget && d.Column > 0 && d.Column < 512 {
 			padding := strings.Repeat(" ", visualColumn(source, d.Column))
-			emptyGutter := styleGutter.Render(strings.Repeat(" ", gutterWidth+5)+"|")
+			emptyGutter := paint(strings.Repeat(" ", gutterWidth+5)+"|", ui.Muted)
 			end := d.Column + 1
 			for _, span := range d.Spans {
 				if span.Line == lineNumber && span.Column == d.Column && span.EndColumn > end {
 					end = min(span.EndColumn, 513)
 				}
 			}
-			pointer := stylePointer.Render(strings.Repeat("^", max(1, visualColumn(source, end)-visualColumn(source, d.Column))))
+			pointer := paint(strings.Repeat("^", max(1, visualColumn(source, end)-visualColumn(source, d.Column))), role)
 			fmt.Fprintf(&b, "%s %s%s\n", emptyGutter, padding, pointer)
 		}
 	}
 	return b.String()
 }
 
-func renderDiagnosticSourceLines(d *Diagnostic, sourceLines []string, theme SyntaxTheme) string {
+func renderDiagnosticSourceLines(d *Diagnostic, sourceLines []string, theme SyntaxTheme, palettes ...SemanticColors) string {
 	if len(sourceLines) == 0 || d.Line < 1 {
 		return ""
 	}
@@ -119,7 +127,7 @@ func renderDiagnosticSourceLines(d *Diagnostic, sourceLines []string, theme Synt
 	// requested source window. Keep diagnostic coordinates in their original
 	// file space instead of rewriting ANSI-decorated gutters after rendering.
 	if d.Line <= len(sourceLines) {
-		return renderSourceContext(d, sourceLines, theme)
+		return renderSourceContext(d, sourceLines, theme, palettes...)
 	}
 
 	before := 2
@@ -132,7 +140,7 @@ func renderDiagnosticSourceLines(d *Diagnostic, sourceLines []string, theme Synt
 		return ""
 	}
 
-	return renderSourceWindow(d, sourceLines, theme, startLine)
+	return renderSourceWindow(d, sourceLines, theme, startLine, palettes...)
 }
 
 func boldPreservingANSI(text string) string {

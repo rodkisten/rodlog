@@ -36,14 +36,26 @@ func (sp *streamProcessor) processTimed(ctx context.Context, src io.Reader) erro
  }()
  ticker := time.NewTicker(progressFlushInterval)
  defer ticker.Stop()
+ var animation <-chan time.Time
+ if sp.interactiveProgress() {
+  spinner := time.NewTicker(120*time.Millisecond)
+  defer spinner.Stop()
+  animation = spinner.C
+  defer sp.clearProgressSurface()
+ }
  for {
   select {
   case <-ctx.Done():
+   _ = sp.clearProgressSurface()
    _ = sp.flushAll()
    return ctx.Err()
+  case <-animation:
+   if err := sp.drawProgressSurface(); err != nil { return err }
   case <-ticker.C:
+   if err := sp.clearProgressSurface(); err != nil { return err }
    if err := sp.flushProgress(); err != nil { return err }
   case item, ok := <-reads:
+   if err := sp.clearProgressSurface(); err != nil { return err }
    if !ok { return sp.flushAll() }
    if len(item.line) > 0 {
     if err := sp.processLine(item.line); err != nil { return err }

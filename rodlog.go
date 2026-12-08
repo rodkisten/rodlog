@@ -571,7 +571,11 @@ func (sp *streamProcessor) writeSummary() error {
 }
 
 func Render(ev Event, opts Options) []byte {
-	if opts.Mode == Raw || !opts.Color {
+	if opts.Mode == Raw { return []byte(ev.Text) }
+	if !opts.Color {
+		if opts.Mode == Transform && ev.Diagnostic == nil {
+			if pretty, ok := renderJSONObject(ev.Text, opts); ok { return []byte(pretty) }
+		}
 		return []byte(ev.Text)
 	}
 

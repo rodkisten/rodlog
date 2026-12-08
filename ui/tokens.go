@@ -15,6 +15,7 @@ const (
  Accent Role = "accent"
  Location Role = "location"
  Flag Role = "flag"
+ Border Role = "border"
 )
 
 // Span preserves literal text, including whitespace, with a semantic role.

@@ -7,6 +7,7 @@ import (
  "regexp"
  "strconv"
  "strings"
+ "github.com/rodkisten/rodlog/ui"
 )
 
 var workspaceProgressPrefix = regexp.MustCompile(`^(@?[[:alnum:]_.-]+(?:/[[:alnum:]_.-]+)?(?::[[:alnum:]_.-]+)?):\s+(.+)$`)
@@ -91,8 +92,16 @@ func (sp *streamProcessor) renderProgress(p progressGroup) error {
   _, err := fmt.Fprintf(sp.dst, "::group::%s\n%s\n::endgroup::\n", line, safeGroupItems(wrapViewport("Items: " + strings.Join(progressItemLabels(p), ", "), sp.opts.ViewportWidth)))
   return err
  }
- line += "\n"
- if sp.opts.Color { line = colorProgressLine(line, p.step, p.operation, sp.opts.SemanticColors) }
+ if p.count > 1 {
+  role := ui.Info
+  if _, ok := lifecycleEnds[p.operation]; ok { role = ui.Success }
+  label := fmt.Sprintf("%s%s: %d items", prefix, p.operation, p.count)
+  metadata := strings.TrimPrefix(strings.TrimPrefix(line,label)," · ")
+  line = prismTerminal(sp.opts.SemanticColors,sp.opts.Color).Render(ui.StatusLine(ui.Progress,role,label,metadata,sp.opts.ASCIISymbols))
+ } else {
+  line += "\n"
+  if sp.opts.Color { line = colorProgressLine(line, p.step, p.operation, sp.opts.SemanticColors) }
+ }
  _, err := io.WriteString(sp.dst, wrapViewport(line, sp.opts.ViewportWidth))
  return err
 }

@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/alecthomas/chroma/v2/styles"
 	"github.com/rodkisten/rodlog"
@@ -358,6 +359,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	cmd.Stdout = pipeWriter
 	cmd.Stderr = pipeWriter
 
+	started := time.Now()
 	if err := cmd.Start(); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 127
@@ -383,10 +385,14 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 1
 	}
 	if waitErr == nil {
+		if *output == "terminal" && engine.Options.Mode == rodlog.Transform && engine.Options.Color { fmt.Fprint(stdout, rodlog.ExecutionReport(engine.Options,0,time.Since(started))) }
 		return 0
 	}
 	if exit, ok := waitErr.(*exec.ExitError); ok {
-		return exit.ExitCode()
+		code := exit.ExitCode()
+		if status, ok := exit.Sys().(syscall.WaitStatus); ok && status.Signaled() { code = 128+int(status.Signal()) }
+		if *output == "terminal" && engine.Options.Mode == rodlog.Transform && engine.Options.Color { fmt.Fprint(stdout, rodlog.ExecutionReport(engine.Options,code,time.Since(started))) }
+		return code
 	}
 	fmt.Fprintln(stderr, waitErr)
 	return 1

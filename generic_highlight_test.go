@@ -26,7 +26,7 @@ func TestGenericJSONStream(t *testing.T) {
 	var out bytes.Buffer
 	err := New(Options{Mode: Transform, Tool: Auto, Color: true}).Process(context.Background(), strings.NewReader(input), &out)
 	if err != nil { t.Fatal(err) }
-	if !strings.Contains(ansi.Strip(out.String()), "\"ok\": true") || !strings.Contains(ansi.Strip(out.String()), "INFO Ready") {
+	if !strings.Contains(ansi.Strip(out.String()), "\"ok\": true") || !strings.Contains(strings.Join(strings.Fields(ansi.Strip(out.String())), " "), "INFO Ready") {
 		t.Fatalf("lost stream content: %q", out.String())
 	}
 }

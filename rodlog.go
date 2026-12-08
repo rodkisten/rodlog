@@ -275,6 +275,7 @@ type streamProcessor struct {
 	diagTool  Tool
 	jsonLines []string
 	jsonBytes int
+	progress progressGroup
 }
 
 func newStreamProcessor(opts Options, renderer Renderer, dst io.Writer) *streamProcessor {
@@ -304,6 +305,7 @@ func (sp *streamProcessor) isDefaultColoredTransform() bool {
 }
 
 func (sp *streamProcessor) flushAll() error {
+	if err := sp.flushProgress(); err != nil { return err }
 	if err := sp.flushJSON(); err != nil { return err }
 	if err := sp.flushNPM(); err != nil {
 		return err
@@ -377,6 +379,8 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 	}
 
 	if handled, err := sp.bufferJSON(text); handled || err != nil { return err }
+
+	if handled, err := sp.aggregateProgress(text); handled || err != nil { return err }
 
 	event := AnalyzeLine(text, sp.opts.Tool, sp.currentTool)
 	sp.currentTool = event.Tool

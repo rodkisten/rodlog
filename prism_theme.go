@@ -10,7 +10,7 @@ func prismTerminal(colors SemanticColors, color bool) ui.Terminal {
   ui.Success: semanticColor(colors.Success,"32"),
   ui.Warning: semanticColor(colors.Warning,"33"),
   ui.Error: semanticColor(colors.Error,"31"),
-  ui.Muted: semanticColor(colors.Muted,"2"),
+  ui.Muted: semanticColor(colors.Muted,"37"),
   ui.Accent: semanticColor(colors.Code,"35"),
   ui.Location: semanticColor(colors.Location,"36"),
   ui.Flag: semanticColor(colors.Success,"32"),

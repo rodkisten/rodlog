@@ -259,7 +259,7 @@ func TestLinkedDiagnosticUsesVitestStyleErrorBlock(t *testing.T) {
 	if !strings.HasPrefix(plain, strings.Repeat("┄", responsiveDividerWidth(Options{}))+"\n") {
 		t.Fatalf("diagnostic block separator missing: %q", plain)
 	}
-	if !strings.Contains(raw, "\x1b[1;7;38;2;247;118;142m") {
+	if !strings.Contains(raw, "\x1b[38;2;247;118;142;1;7m") {
 		t.Fatalf("ERROR severity badge is not highlighted: %q", raw)
 	}
 }

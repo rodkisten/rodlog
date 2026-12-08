@@ -221,6 +221,9 @@ func (e *Engine) Process(ctx context.Context, src io.Reader, dst io.Writer) erro
 	}
 
 	sp := newStreamProcessor(e.Options, e.Renderer, dst)
+	if e.Options.Detail == DetailCompact && e.Options.Mode == Transform && e.Renderer == nil {
+		return sp.processTimed(ctx, src)
+	}
 	reader := bufio.NewReaderSize(src, defaultReadBufferBytes)
 
 	for {

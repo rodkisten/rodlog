@@ -25,6 +25,16 @@ type highlightSpan struct {
 
 var diagnosticRules = []highlightRule{
 	{
+		expression: regexp.MustCompile(`^\s*(?:INFO|NOTICE)\b`),
+		color: "info",
+		priority: 13,
+	},
+	{
+		expression: regexp.MustCompile(`^\s*(?:DEBUG|TRACE)\b`),
+		color: "2",
+		priority: 13,
+	},
+	{
 		expression: regexp.MustCompile(`\b(?:ERESOLVE|ENOENT|EACCES|EPERM|EADDRINUSE|ECONNREFUSED|ETIMEDOUT|ENOMEM|SIGKILL|SIGTERM|OOMKilled|PERMISSION_DENIED|UNAUTHENTICATED|DEADLINE_EXCEEDED)\b`),
 		color:      "31",
 		priority:   12,

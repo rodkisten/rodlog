@@ -643,6 +643,7 @@ func Render(ev Event, opts Options) []byte {
 	}
 
 	if opts.Mode == Transform {
+		if rendered, ok := renderPrismGoTest(text, opts); ok { return finalize(rendered) }
 		if rendered, ok := renderPrismBuild(text, opts); ok { return finalize(rendered) }
 	}
 

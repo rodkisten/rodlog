@@ -2,6 +2,7 @@ package rodlog
 
 import (
  "hash/fnv"
+ "github.com/rodkisten/rodlog/ui"
  "strings"
 )
 
@@ -14,11 +15,12 @@ func originColor(source string) string {
 }
 
 func colorProgressLine(line, source, operation string, palette SemanticColors) string {
- color := semanticColor(palette.Info, "36")
- if _, ok := lifecycleEnds[operation]; ok { color = semanticColor(palette.Success, "32") }
- body := strings.TrimSuffix(line, "\n")
- if source != "" && strings.HasPrefix(body, source+" ") {
-  return "\x1b["+originColor(source)+"m"+source+"\x1b[0m \x1b["+color+"m"+strings.TrimPrefix(body,source+" ")+"\x1b[0m\n"
+ role := ui.Info
+ if _, ok := lifecycleEnds[operation]; ok { role = ui.Success }
+ terminal := prismTerminal(palette, true)
+ if source != "" && strings.HasPrefix(line, source+" ") {
+  terminal.Palette[ui.Accent] = originColor(source)
+  return terminal.Render(ui.ProgressLine(source, strings.TrimPrefix(line,source+" "),role))
  }
- return "\x1b["+color+"m"+body+"\x1b[0m\n"
+ return terminal.Render(ui.ProgressLine("",line,role))
 }

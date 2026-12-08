@@ -196,8 +196,8 @@ func TestTypeScriptLongCompilerMessageIsCollapsedOutsideVerbose(t *testing.T) {
 	if !strings.Contains(normal, "6 more compiler lines · --detail=verbose") || strings.Contains(normal, "detail 9") {
 		t.Fatalf("normal detail did not collapse long compiler message: %q", normal)
 	}
-	if strings.Contains(normal, "dominate a narrow terminal") {
-		t.Fatalf("normal overload line was not truncated: %q", normal)
+	if !strings.Contains(normal, "dominate a narrow terminal") {
+		t.Fatalf("normal overload line lost its original content: %q", normal)
 	}
 	verbose := ansiPattern.ReplaceAllString(string(renderDiagnosticWithDetail(
 		d, SemanticColors{}, resolveDiagnosticIcons(DiagnosticIcons{}, true), SyntaxTheme{}, DetailVerbose,

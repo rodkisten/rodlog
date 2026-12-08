@@ -284,6 +284,7 @@ type streamProcessor struct {
  lifecycle lifecycleTracker
  surface progressSurface
  spacing prismSpacing
+ goTree goTestTree
 }
 
 func newStreamProcessor(opts Options, renderer Renderer, dst io.Writer) *streamProcessor {
@@ -410,7 +411,14 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 		}
 	}
 
-	if event.Diagnostic != nil {
+	if sp.isDefaultColoredTransform() && event.Diagnostic == nil && !ansiPattern.MatchString(text) {
+  if rendered, ok := sp.goTree.render(text,sp.opts); ok {
+   _, err := io.WriteString(sp.dst, rendered)
+   return err
+  }
+ }
+
+ if event.Diagnostic != nil {
 		event.DiagnosticOccurrence = sp.recordDiagnostic(event.Diagnostic)
 		if sp.isDefaultColoredTransform() {
 			skip, groupErr := sp.trackDiagnosticGroup(event.Diagnostic)

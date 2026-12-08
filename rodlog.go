@@ -552,21 +552,7 @@ func (sp *streamProcessor) writeSummary() error {
 		return nil
 	}
 
-	icons := resolveDiagnosticIcons(sp.opts.DiagnosticIcons, !sp.opts.ASCIISymbols)
-	divider := "┄"
-	if sp.opts.ASCIISymbols {
-		divider = "-"
-	}
-	total := sp.counts[Error] + sp.counts[Warning]
-	if _, err := fmt.Fprintf(sp.dst, "\n\x1b[2;90m%s\x1b[0m\n", strings.Repeat(divider, min(28, max(1, AvailableColumns(sp.opts.ViewportWidth, 2))))); err != nil {
-		return err
-	}
-	if _, err := io.WriteString(sp.dst, wrapViewport(fmt.Sprintf("  \x1b[1m%s Diagnostics\x1b[0m  %s · %s\n",
-		icons.Summary, diagnosticCount(total, "diagnostic"), diagnosticCount(len(sp.grouped), "affected group")), sp.opts.ViewportWidth)); err != nil {
-		return err
-	}
-	_, err := fmt.Fprintf(sp.dst, "  \x1b[31m%s %s\x1b[0m   \x1b[33m%s %s\x1b[0m\n",
-		icons.Error, diagnosticCount(sp.counts[Error], "error"), icons.Warning, diagnosticCount(sp.counts[Warning], "warning"))
+	_, err := io.WriteString(sp.dst, prismDiagnosticSummary(sp.opts, sp.counts[Error], sp.counts[Warning], len(sp.grouped)))
 	return err
 }
 

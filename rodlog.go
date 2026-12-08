@@ -275,7 +275,8 @@ type streamProcessor struct {
 	diagTool  Tool
 	jsonLines []string
 	jsonBytes int
-	progress progressGroup
+	progress map[progressKey]*progressGroup
+	progressOrder []progressKey
 }
 
 func newStreamProcessor(opts Options, renderer Renderer, dst io.Writer) *streamProcessor {

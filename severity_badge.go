@@ -2,7 +2,7 @@ package rodlog
 
 import (
  "regexp"
- "strings"
+ "github.com/rodkisten/rodlog/ui"
 )
 
 var severityPrefix = regexp.MustCompile(`^\s*(INFO|NOTICE|WARN|WARNING|ERROR|FATAL|SUCCESS|DEBUG|TRACE)\b`)
@@ -18,6 +18,5 @@ func severityBadgeStyle(label string, palette SemanticColors) string {
  case "DEBUG","TRACE": style = semanticColor(palette.Muted,"37")
  default: style = semanticColor(palette.Info,"36")
  }
- if style == "2" { style = "37" }
- return strings.Join([]string{style,"1","7"},";")
+ return ui.BadgeStyle(style)
 }

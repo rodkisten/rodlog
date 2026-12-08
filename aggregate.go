@@ -3,26 +3,15 @@ package rodlog
 import (
  "fmt"
  "io"
+ "os"
  "regexp"
  "strconv"
  "strings"
 )
 
-var progressPattern = regexp.MustCompile(`^(?:(#[0-9]+)\s+[0-9]+(?:\.[0-9]+)?\s+)?\s*(Downloading|Downloaded|Compiling|Installing|Adding|Uploading|Processing|Checking)\s+(.+)$`)
+var progressPattern = regexp.MustCompile(`^(?:(#[0-9]+)\s+[0-9]+(?:\.[0-9]+)?\s+)?\s*(Downloading|Downloaded|Compiling|Compiled|Installing|Installed|Building|Built|Adding|Uploading|Processing|Checking)\s+(.+)$`)
 
-var progressSize = regexp.MustCompile(`\\(([0-9]+(?:\\.[0-9]+)?)\\s*(B|KiB|MiB|GiB|KB|MB|GB)\\)package rodlog
-
-import (
- "fmt"
- "io"
- "regexp"
- "strconv"
- "strings"
-)
-
-var progressPattern = regexp.MustCompile(`^(?:(#[0-9]+)\s+[0-9]+(?:\.[0-9]+)?\s+)?\s*(Downloading|Downloaded|Compiling|Installing|Adding|Uploading|Processing|Checking)\s+(.+)$`)
-
-)
+var progressSize = regexp.MustCompile(`\(([0-9]+(?:\.[0-9]+)?)\s*(B|KiB|MiB|GiB|KB|MB|GB)\)$`)
 
 type progressGroup struct {
  step, operation string
@@ -30,6 +19,7 @@ type progressGroup struct {
  bytes float64
  sized int
  last string
+ items []string
 }
 
 // aggregateProgress groups only consecutive recognized progress records.
@@ -48,6 +38,7 @@ func (sp *streamProcessor) aggregateProgress(text string) (bool, error) {
  sp.progress.step, sp.progress.operation = m[1], m[2]
  sp.progress.count++
  sp.progress.last = m[3]
+ sp.progress.items = append(sp.progress.items, m[3])
  if size := progressSize.FindStringSubmatch(m[3]); size != nil {
   value, err := strconv.ParseFloat(size[1], 64)
   if err == nil {
@@ -68,6 +59,10 @@ func (sp *streamProcessor) flushProgress() error {
  if p.step != "" { prefix = p.step + " " }
  line := fmt.Sprintf("%s%s: %d items", prefix, p.operation, p.count)
  if p.count == 1 { line = prefix + p.operation + " " + p.last } else if p.sized > 0 { line += fmt.Sprintf(" · %.1f MiB (%d sized)", p.bytes/1048576, p.sized) }
+ if os.Getenv("GITHUB_ACTIONS") == "true" && p.count > 1 {
+  _, err := fmt.Fprintf(sp.dst, "::group::%s\n%s\n::endgroup::\n", line, wrapViewport("Items: " + strings.Join(p.items, ", "), sp.opts.ViewportWidth))
+  return err
+ }
  line += "\n"
  if sp.opts.Color { line = "\x1b[36m" + strings.TrimSuffix(line, "\n") + "\x1b[0m\n" }
  _, err := io.WriteString(sp.dst, wrapViewport(line, sp.opts.ViewportWidth))

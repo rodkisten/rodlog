@@ -120,6 +120,7 @@ func renderDiagnosticWithDetail(d *Diagnostic, colors SemanticColors, icons Diag
 		codeBadge,
 	)
 
+	terminal := prismTerminal(colors, true)
 	message := strings.TrimSpace(d.Message)
 	if message != "" {
 		lines, hiddenMessageLines := diagnosticMessageLines(d, message, detail)
@@ -151,16 +152,9 @@ func renderDiagnosticWithDetail(d *Diagnostic, colors SemanticColors, icons Diag
 
 	if d.Tool == Vitest || d.Tool == NodeTest {
 		if m := runnerAssertion.FindStringSubmatch(message); m != nil {
-			successColor := semanticColor(colors.Success, "32")
-			errorColor := semanticColor(colors.Error, "31")
-			fmt.Fprintf(&out, "  %s\n  %s\n",
-				wrapANSI(successColor, "Expected: "+m[2]),
-				wrapANSI(errorColor, "Received: "+m[1]),
-			)
+			out.WriteString(terminal.Render(ui.Comparison(m[2], m[1])))
 		}
 	}
-
-	infoColor := semanticColor(colors.Info, "36")
 
 	typePairRendered := false
 	if pair := tsTypePair.FindStringSubmatch(message); d.Tool == TypeScript && pair != nil && (d.Code == "TS2322" || d.Code == "TS2345") {
@@ -169,19 +163,19 @@ func renderDiagnosticWithDetail(d *Diagnostic, colors SemanticColors, icons Diag
 		typePairRendered = true
 	} else if explanation := diagnosticExplanation(d); explanation != "" {
 		prefix := iconOrDefault(icons.Explanation, "↳")
-		fmt.Fprintf(&out, "  %s\n", wrapANSI(infoColor, prefix+" "+explanation))
+		out.WriteString(terminal.Render(ui.Annotation(ui.Info, prefix, "", explanation)))
 	}
 
 	if suggestion := diagnosticSuggestion(d); suggestion != "" && !typePairRendered {
 		prefix := iconOrDefault(icons.Suggestion, "💡")
-		fmt.Fprintf(&out, "  %s\n", wrapANSI(infoColor, prefix+" "+suggestion))
+		out.WriteString(terminal.Render(ui.Annotation(ui.Info, prefix, "", suggestion)))
 	}
 
 	for _, note := range d.Notes {
-		fmt.Fprintf(&out, "  %s %s %s\n", wrapANSI(infoColor, icons.Note), wrapANSI(infoColor, "note:"), note)
+		out.WriteString(terminal.Render(ui.Annotation(ui.Info, icons.Note, "note:", note)))
 	}
 	for _, help := range d.Help {
-		fmt.Fprintf(&out, "  %s %s %s\n", wrapANSI(semanticColor(colors.Success, "32"), icons.Help), wrapANSI(semanticColor(colors.Success, "32"), "help:"), help)
+		out.WriteString(terminal.Render(ui.Annotation(ui.Success, icons.Help, "help:", help)))
 	}
 	renderQuickFixes(&out, d, colors, icons, theme, detail)
 	renderRelatedDiagnostics(&out, d, colors, icons, theme, detail)

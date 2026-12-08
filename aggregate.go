@@ -31,6 +31,7 @@ type progressGroup struct {
  count int
  bytes float64
  sized int
+ matched int
  last string
  items []string
 }
@@ -62,6 +63,7 @@ func (sp *streamProcessor) aggregateProgress(text string) (bool, error) {
   sp.progressOrder = append(sp.progressOrder, key)
  }
  p.count++
+ if sp.lifecycle.observe(step, m[2], m[3]) { p.matched++ }
  p.last = m[3]
  p.items = append(p.items, m[3])
  if size := progressSize.FindStringSubmatch(m[3]); size != nil {
@@ -91,6 +93,7 @@ func (sp *streamProcessor) renderProgress(p progressGroup) error {
  if p.step != "" { prefix = p.step + " " }
  line := fmt.Sprintf("%s%s: %d items", prefix, p.operation, p.count)
  if p.count == 1 { line = prefix + p.operation + " " + p.last } else if p.sized > 0 { line += fmt.Sprintf(" · %.1f MiB (%d sized)", p.bytes/1048576, p.sized) }
+ if p.matched > 0 { line += fmt.Sprintf(" · %d matched", p.matched) }
  if os.Getenv("GITHUB_ACTIONS") == "true" && p.count > 1 {
   _, err := fmt.Fprintf(sp.dst, "::group::%s\n%s\n::endgroup::\n", line, safeGroupItems(wrapViewport("Items: " + strings.Join(p.items, ", "), sp.opts.ViewportWidth)))
   return err

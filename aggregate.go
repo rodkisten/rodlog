@@ -23,6 +23,7 @@ type progressGroup struct {
  matched int
  last string
  items []string
+ itemCounts map[string]int
 }
 
 type progressKey struct { step, operation string }
@@ -54,7 +55,9 @@ func (sp *streamProcessor) aggregateProgress(text string) (bool, error) {
  p.count++
  if sp.lifecycle.observe(step, m[2], m[3]) { p.matched++ }
  p.last = m[3]
- p.items = append(p.items, m[3])
+ if p.itemCounts == nil { p.itemCounts = make(map[string]int) }
+ if p.itemCounts[m[3]] == 0 { p.items = append(p.items, m[3]) }
+ p.itemCounts[m[3]]++
  if size := progressSize.FindStringSubmatch(m[3]); size != nil {
   value, err := strconv.ParseFloat(size[1], 64)
   if err == nil {
@@ -82,9 +85,10 @@ func (sp *streamProcessor) renderProgress(p progressGroup) error {
  if p.step != "" { prefix = p.step + " " }
  line := fmt.Sprintf("%s%s: %d items", prefix, p.operation, p.count)
  if p.count == 1 { line = prefix + p.operation + " " + p.last } else if p.sized > 0 { line += fmt.Sprintf(" · %.1f MiB (%d sized)", p.bytes/1048576, p.sized) }
+ if p.count > len(p.items) && len(p.items) > 0 { line += fmt.Sprintf(" · %d unique", len(p.items)) }
  if p.matched > 0 { line += fmt.Sprintf(" · %d matched", p.matched) }
  if os.Getenv("GITHUB_ACTIONS") == "true" && p.count > 1 {
-  _, err := fmt.Fprintf(sp.dst, "::group::%s\n%s\n::endgroup::\n", line, safeGroupItems(wrapViewport("Items: " + strings.Join(p.items, ", "), sp.opts.ViewportWidth)))
+  _, err := fmt.Fprintf(sp.dst, "::group::%s\n%s\n::endgroup::\n", line, safeGroupItems(wrapViewport("Items: " + strings.Join(progressItemLabels(p), ", "), sp.opts.ViewportWidth)))
   return err
  }
  line += "\n"
@@ -95,3 +99,14 @@ func (sp *streamProcessor) renderProgress(p progressGroup) error {
 
 // Prefix every detail line so untrusted package names cannot become CI commands.
 func safeGroupItems(s string) string { return "  " + strings.ReplaceAll(s, "\n", "\n  ") }
+
+ // progressItemLabels preserves first-seen order and reports exact repeat counts.
+func progressItemLabels(p progressGroup) []string {
+ labels := make([]string, 0, len(p.items))
+ for _, item := range p.items {
+  label := item
+  if n := p.itemCounts[item]; n > 1 { label += fmt.Sprintf(" ×%d", n) }
+  labels = append(labels, label)
+ }
+ return labels
+}

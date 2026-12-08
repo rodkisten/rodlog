@@ -638,6 +638,10 @@ func Render(ev Event, opts Options) []byte {
 		}
 	}
 
+	if opts.Mode == Transform {
+		if rendered, ok := renderPrismBuild(text, opts); ok { return finalize(rendered) }
+	}
+
 	if highlighted := highlightLineWithColors(text, opts.SemanticColors); highlighted != text {
 		if opts.Mode == Transform { highlighted = layoutSeverityBadge(highlighted) }
 		return finalize(highlighted)

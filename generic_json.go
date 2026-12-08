@@ -63,6 +63,7 @@ func (sp *streamProcessor) bufferJSON(text string) (bool, error) {
   return true, err
  }
  if colored, ok := renderJSONObject(joined, sp.opts); ok {
+		if sp.isDefaultColoredTransform() { colored = string(sp.spacing.apply([]byte(colored))) }
 		_, err := io.WriteString(sp.dst, colored)
 		return true, err
 	}

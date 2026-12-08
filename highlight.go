@@ -24,6 +24,9 @@ type highlightSpan struct {
 }
 
 var diagnosticRules = []highlightRule{
+ {expression: regexp.MustCompile(`^\s*--- PASS:`), color: "32", priority: 20},
+ {expression: regexp.MustCompile(`^\s*--- FAIL:`), color: "31", priority: 20},
+ {expression: regexp.MustCompile(`^\s*--- SKIP:`), color: "33", priority: 20},
 	{
 		expression: regexp.MustCompile(`^\s*(?:INFO|NOTICE)\b`),
 		color: "info",

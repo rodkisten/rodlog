@@ -11,18 +11,9 @@ const commandSurfaceBackground = "48;2;38;40;48"
 
 var durationTokenPattern = regexp.MustCompile(`\b\d+(?:\.\d+)?(?:ns|µs|us|ms|s|min|m|h)\b`)
 
-// renderCommandSurface gives executable commands a quiet graphite layer while
-// preserving semantic foreground colors. Reset sequences inside syntax tokens
-// re-enter the surface so a colored flag cannot punch a black hole in the chip.
+// renderCommandSurface preserves semantic foregrounds without a background.
 func renderCommandSurface(command string, opts Options) string {
-	command = strings.TrimSpace(command)
-	if command == "" || !opts.Color {
-		return command
-	}
-
-	base := "\x1b[2;" + commandSurfaceBackground + "m"
-	body := strings.ReplaceAll(command, "\x1b[0m", "\x1b[0m"+base)
-	return base + body + "\x1b[0m"
+ return command
 }
 
 // splitDisplayedCommand recognizes common tool lifecycle command lines without

@@ -581,7 +581,7 @@ func Render(ev Event, opts Options) []byte {
 
 	if opts.Mode == Transform {
 		if strings.HasPrefix(strings.TrimSpace(text), "[") && json.Valid([]byte(text)) {
-			if table, ok := JSONTable(strings.TrimSpace(text), opts.Color); ok { return finalize(strings.TrimRight(table, "\r\n") + "\n") }
+			if table, ok := renderDataTable(strings.TrimSpace(text), opts); ok { return finalize(strings.TrimRight(table, "\r\n") + "\n") }
 		}
 		if colored, ok := renderJSONObject(text, opts); ok { return finalize(colored) }
 	}

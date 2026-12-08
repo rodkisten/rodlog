@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode"
+	"strconv"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/mattn/go-runewidth"
@@ -76,6 +77,7 @@ func renderSourceWindow(d *Diagnostic, lines []string, theme SyntaxTheme, startL
 	}
 
 	var b strings.Builder
+	gutterWidth := max(4, len(strconv.Itoa(startLine+len(lines)-1)))
 	for index, source := range lines {
 		lineNumber := startLine + index
 		isTarget := lineNumber == d.Line
@@ -89,12 +91,12 @@ func renderSourceWindow(d *Diagnostic, lines []string, theme SyntaxTheme, startL
 			lineText = dimPreservingANSI(lineText)
 		}
 
-		gutter := styleGutter.Render(fmt.Sprintf("%4d |", lineNumber))
+		gutter := styleGutter.Render(fmt.Sprintf("%*d |", gutterWidth, lineNumber))
 		fmt.Fprintf(&b, "  %s %s %s\n", marker, gutter, lineText)
 
 		if isTarget && d.Column > 0 && d.Column < 512 {
 			padding := strings.Repeat(" ", visualColumn(source, d.Column))
-			emptyGutter := styleGutter.Render("         |")
+			emptyGutter := styleGutter.Render(strings.Repeat(" ", gutterWidth+5)+"|")
 			end := d.Column + 1
 			for _, span := range d.Spans {
 				if span.Line == lineNumber && span.Column == d.Column && span.EndColumn > end {

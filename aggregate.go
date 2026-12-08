@@ -9,6 +9,19 @@ import (
  "strings"
 )
 
+var workspaceProgressPrefix = regexp.MustCompile(`^(@?[[:alnum:]_.-]+(?:/[[:alnum:]_.-]+)?(?::[[:alnum:]_.-]+)?):\s+(.+)package rodlog
+
+import (
+ "fmt"
+ "io"
+ "os"
+ "regexp"
+ "strconv"
+ "strings"
+)
+
+)
+
 var progressPattern = regexp.MustCompile(`^(?:(#[0-9]+)\s+[0-9]+(?:\.[0-9]+)?\s+)?\s*(Downloading|Downloaded|Compiling|Compiled|Installing|Installed|Building|Built|Adding|Uploading|Processing|Checking)\s+(.+)$`)
 
 var progressSize = regexp.MustCompile(`\(([0-9]+(?:\.[0-9]+)?)\s*(B|KiB|MiB|GiB|KB|MB|GB)\)$`)
@@ -30,11 +43,16 @@ func (sp *streamProcessor) aggregateProgress(text string) (bool, error) {
   return false, nil
  }
  clean := strings.TrimSpace(text)
+ source := ""
+ if parts := workspaceProgressPrefix.FindStringSubmatch(clean); parts != nil {
+  source, clean = parts[1], parts[2]
+ }
  m := progressPattern.FindStringSubmatch(clean)
  if m == nil || classifyPlain(clean) == Error || classifyPlain(clean) == Warning {
   return false, sp.flushProgress()
  }
- key := progressKey{m[1], m[2]}
+ step := strings.TrimSpace(source + " " + m[1])
+ key := progressKey{step, m[2]}
  if sp.progress == nil { sp.progress = make(map[progressKey]*progressGroup) }
  p := sp.progress[key]
  if p == nil {

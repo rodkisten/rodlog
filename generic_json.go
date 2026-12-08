@@ -10,22 +10,23 @@ import (
 // renderJSONObject preserves JSON values and key order while formatting objects.
 func renderJSONObject(text string, opts Options) (string, bool) {
 	clean := strings.TrimSpace(text)
-	if !strings.HasPrefix(clean, "{") || !json.Valid([]byte(clean)) {
+	if !(strings.HasPrefix(clean, "{") || strings.HasPrefix(clean, "[")) || !json.Valid([]byte(clean)) {
 		return "", false
 	}
 	var pretty bytes.Buffer
 	if json.Indent(&pretty, []byte(clean), "", "  ") != nil {
 		return "", false
 	}
+	if !opts.Color { return pretty.String() + "\n", true }
 	colored, err := SyntaxHighlightWithTheme(pretty.String(), "json", opts.SyntaxTheme)
-	if err != nil { return "", false }
+	if err != nil { colored = pretty.String() }
 	return strings.TrimRight(colored, "\r\n") + "\n", true
 }
 
 // bufferJSON only starts on standalone opening delimiters to avoid stealing
 // compiler transport records and ordinary single-line log messages.
 func (sp *streamProcessor) bufferJSON(text string) (bool, error) {
-	if !sp.isDefaultColoredTransform() { return false, nil }
+	if sp.opts.Mode != Transform || sp.renderer != nil { return false, nil }
 	clean := strings.TrimSpace(text)
 	if len(sp.jsonLines) == 0 && clean != "{" && clean != "[" { return false, nil }
 	if len(sp.jsonLines) >= maxCardLines || sp.jsonBytes+len(text) > maxCardBytes {

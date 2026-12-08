@@ -283,6 +283,7 @@ type streamProcessor struct {
 	progressOrder []progressKey
  lifecycle lifecycleTracker
  surface progressSurface
+ spacing prismSpacing
 }
 
 func newStreamProcessor(opts Options, renderer Renderer, dst io.Writer) *streamProcessor {
@@ -433,6 +434,9 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 		out = rawLine
 	}
 
+	if sp.isDefaultColoredTransform() && renderErr == nil {
+		out = sp.spacing.apply(out)
+	}
 	if _, writeErr := sp.dst.Write(out); writeErr != nil {
 		return fmt.Errorf("write output: %w", writeErr)
 	}

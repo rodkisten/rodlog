@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/rodkisten/rodlog/ui"
 )
 
 const (
@@ -113,7 +115,7 @@ func renderDiagnosticWithDetail(d *Diagnostic, colors SemanticColors, icons Diag
 	out.Grow(defaultDiagBufferBytes + len(d.Message))
 
 	fmt.Fprintf(&out, "%s%s%s\n",
-		wrapANSI("1;7;"+levelColor, " "+heading+" "),
+		(ui.Terminal{Color: true, Palette: ui.Palette{ui.Error: levelColor}}).Badge(heading, ui.Error, 1),
 		wrapANSI(semanticColor(colors.Location, "2"), strings.TrimRight("  "+location, " ")),
 		codeBadge,
 	)

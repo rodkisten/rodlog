@@ -1,14 +1,14 @@
 package rodlog
 
 import (
+	"encoding/json"
 	"regexp"
- "encoding/json"
- "github.com/charmbracelet/x/ansi"
 	"strings"
 
 	"github.com/alecthomas/chroma/v2/lexers"
 	"github.com/alecthomas/chroma/v2/quick"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/mattn/go-runewidth"
 )
 
@@ -36,7 +36,7 @@ func SyntaxHighlightWithTheme(text, language string, theme SyntaxTheme) (string,
 	if err := quick.Highlight(&out, text, language, formatter, style); err != nil {
 		return text, err
 	}
-	colored := out.String()
+	colored := stripSyntaxBackground(out.String())
  // Some lexers normalize whitespace or append a newline. Never let
  // highlighting change the visible source.
  if ansi.Strip(colored) != text {

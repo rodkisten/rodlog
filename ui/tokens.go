@@ -42,6 +42,9 @@ type Node struct {
  Role Role
  Spans []Span
  Children []Node
+ Layout string
+ Gap int
+ Separator string
 }
 
 // Line constructs a component from literal semantic spans.

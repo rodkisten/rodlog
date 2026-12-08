@@ -19,6 +19,7 @@ func (t Terminal) Render(n Node) string {
 }
 
 func (t Terminal) render(out *strings.Builder, n Node) {
+ if n.Layout != "" { out.WriteString(t.renderLayout(n)); return }
  for _, span := range n.Spans {
   role := span.Role
   if role == "" { role = n.Role }

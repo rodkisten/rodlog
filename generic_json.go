@@ -23,6 +23,22 @@ func renderJSONObject(text string, opts Options) (string, bool) {
 	return strings.TrimRight(colored, "\r\n") + "\n", true
 }
 
+// renderDataTable only selects lossless, homogeneous scalar records.
+func renderDataTable(text string, opts Options) (string,bool) {
+ var rows []map[string]json.RawMessage
+ if json.Unmarshal([]byte(text), &rows)!=nil || len(rows)==0 || len(rows)>maxTableRows { return "",false }
+ first:=rows[0]
+ if len(first)==0 || len(first)>maxTableColumns { return "",false }
+ for _, row:=range rows {
+  if len(row)!=len(first) { return "",false }
+  for key, value:=range row {
+   if _,ok:=first[key]; !ok { return "",false }
+   if len(value)==0 || value[0]==123 || value[0]==91 || len(value)>maxCellWidth { return "",false }
+  }
+ }
+ return JSONTable(text,opts.Color)
+}
+
 // bufferJSON only starts on standalone opening delimiters to avoid stealing
 // compiler transport records and ordinary single-line log messages.
 func (sp *streamProcessor) bufferJSON(text string) (bool, error) {
@@ -42,7 +58,11 @@ func (sp *streamProcessor) bufferJSON(text string) (bool, error) {
 	if !json.Valid([]byte(joined)) { return true, nil }
 	sp.jsonLines = nil
 	sp.jsonBytes = 0
-	if colored, ok := renderJSONObject(joined, sp.opts); ok {
+	if table, ok := renderDataTable(joined, sp.opts); ok {
+  _, err := io.WriteString(sp.dst, table)
+  return true, err
+ }
+ if colored, ok := renderJSONObject(joined, sp.opts); ok {
 		_, err := io.WriteString(sp.dst, colored)
 		return true, err
 	}

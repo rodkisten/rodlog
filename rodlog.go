@@ -280,6 +280,7 @@ type streamProcessor struct {
 	jsonBytes int
 	progress map[progressKey]*progressGroup
 	progressOrder []progressKey
+ lifecycle lifecycleTracker
 }
 
 func newStreamProcessor(opts Options, renderer Renderer, dst io.Writer) *streamProcessor {

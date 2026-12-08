@@ -294,11 +294,9 @@ func diagnosticMessageLines(d *Diagnostic, message string, detail DiagnosticDeta
 	}
 
 	limit := len(lines)
-	maxRunes := 88
 	switch detail {
 	case DetailCompact:
 		limit = min(limit, 4)
-		maxRunes = 68
 	default:
 		limit = min(limit, 8)
 	}
@@ -306,17 +304,12 @@ func diagnosticMessageLines(d *Diagnostic, message string, detail DiagnosticDeta
 	if d.Code == "TS2769" || strings.Contains(strings.ToLower(message), "no overload matches this call") {
 		if detail == DetailCompact {
 			limit = min(len(lines), 3)
-			maxRunes = 64
 		} else {
 			limit = min(len(lines), 5)
-			maxRunes = 76
 		}
 	}
 
 	visible := append([]string(nil), lines[:limit]...)
-	for i := range visible {
-		visible[i] = truncateDiagnosticLine(visible[i], maxRunes)
-	}
 	return visible, len(lines) - limit
 }
 

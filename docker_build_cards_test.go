@@ -599,7 +599,7 @@ func TestDockerNestedDiagnosticEmbedsCanonicalInterfaceUnmodified(t *testing.T) 
 	for _, want := range []string{
 		"├─", "2.3", "0.800s", "◆ tsc",
 		strings.Repeat("┄", responsiveDividerWidth(Options{})),
-		"✖ ERROR", "[TS2322]",
+		"ERROR", "✖", "[TS2322]",
 		"41 |", "42 |", "43 |",
 		"Quick fix: Change value to a string",
 		"src/types.ts",
@@ -631,7 +631,7 @@ func TestDockerStructuredTransportKeepsSourceFrameFixesAndRelatedInterface(t *te
 
 	for _, want := range []string{
 		"STEP 1", "├─  1.2", "◆ tsc",
-		strings.Repeat("┄", responsiveDividerWidth(Options{})), "✖ ERROR", "[TS2322]",
+		strings.Repeat("┄", responsiveDividerWidth(Options{})), "ERROR", "✖", "[TS2322]",
 		"41 |", "42 |", "43 |",
 		"Quick fix: Change value to a string",
 		"Expected type", "type Label = string", "assignment expects this type",

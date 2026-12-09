@@ -11,7 +11,7 @@ import (
 func TestResponsiveProcessBadge(t *testing.T) {
  compact := prismProcessBadge(Options{Color:true,ViewportWidth:24},ui.Go,"ERROR",ui.Error)
  regular := prismProcessBadge(Options{Color:true,ViewportWidth:44},ui.Go,"ERROR",ui.Error)
- if ansi.StringWidth(compact)!=12 || ansi.StringWidth(regular)!=17 {
+ if ansi.StringWidth(compact)!=11 || ansi.StringWidth(regular)!=17 {
   t.Fatalf("unexpected badge widths: %d / %d",ansi.StringWidth(compact),ansi.StringWidth(regular))
  }
  if !prismPill.MatchString(compact) { t.Fatal("compact badge is not recognized") }

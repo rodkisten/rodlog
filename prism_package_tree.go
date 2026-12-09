@@ -32,7 +32,7 @@ func (sp *streamProcessor) flushPackageTree()error{
   if strings.HasPrefix(clean,"- "){role=ui.Warning}
   children=append(children,ui.ResultLine(role,clean))
  }
- rendered:=terminal.Render(ui.Tree(ui.StepLine(strings.TrimSpace(lines[0])),children...))+"\n"
+ rendered:=terminal.OriginBadge(ui.PNPM,ui.DefaultOriginPalette())+" "+terminal.Render(ui.Tree(ui.StepLine(strings.TrimSpace(lines[0])),children...))+"\n"
  if sp.opts.ASCIISymbols { rendered=strings.Join(lines,"") }
  return sp.emitPrism(rendered)
 }

@@ -29,7 +29,7 @@ func wrapPrismSurface(rendered string,width int) string {
    continue
   }
   badge:=prismPill.FindString(line)
-  if badge==""{lines[i]=ansi.Wrap(line,width,"");continue}
+  if badge==""{lines[i]=wrapIndentedPrismLine(line,width);continue}
   prefix:=badge
   rest:=strings.TrimPrefix(line,badge)
   if strings.HasPrefix(rest," "){prefix+=" ";rest=rest[1:]}
@@ -42,4 +42,27 @@ func wrapPrismSurface(rendered string,width int) string {
   lines[i]=prefix+strings.ReplaceAll(ansi.Wrap(rest,width-indent,""),"\n","\n"+strings.Repeat(" ",indent))
  }
  return strings.Join(lines,"\n")
+}
+
+// wrapIndentedPrismLine preserves the leading indentation and tree gutter on
+// continuation rows. ANSI sequences remain in the original text for ansi.Wrap.
+func wrapIndentedPrismLine(line string, width int) string {
+ if ansi.StringWidth(line)<=width { return line }
+ plain:=ansi.Strip(line)
+ indent:=0
+ var gutter strings.Builder
+ for _,r:=range plain {
+  switch r {
+  case ' ': gutter.WriteByte(' '); indent++
+  case '│','├','└': gutter.WriteRune('│'); indent++
+  case '─': gutter.WriteByte(' '); indent++
+  default: goto wrap
+  }
+ }
+ wrap:
+ if indent==0 || indent>=width-8 { return ansi.Wrap(line,width,"") }
+ // The original first row already includes its gutter; reserve that space
+ // for subsequent rows without removing or slicing styled text.
+ wrapped:=ansi.Wrap(line,width-indent,"")
+ return strings.ReplaceAll(wrapped,"\n","\n"+gutter.String())
 }

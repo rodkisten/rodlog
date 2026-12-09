@@ -23,12 +23,12 @@ func wrapPrismSurface(rendered string,width int) string {
  lines:=strings.Split(rendered,"\n")
  for i,line:=range lines{
   badge:=prismPill.FindString(line)
-  if badge==""{lines[i]=wrapViewport(line,width);continue}
+  if badge==""{lines[i]=ansi.Wrap(line,width,"");continue}
   prefix:=badge
   rest:=strings.TrimPrefix(line,badge)
   if strings.HasPrefix(rest," "){prefix+=" ";rest=rest[1:]}
   indent:=ansi.StringWidth(prefix)
-  if indent>=width-8 && indent<=width && strings.TrimSpace(rest)!="" {
+  if indent>=width-16 && indent<=width && strings.TrimSpace(rest)!="" {
    lines[i]=strings.TrimSuffix(prefix," ")+"\n  "+strings.ReplaceAll(ansi.Wrap(rest,width-2,""),"\n","\n  ")
    continue
   }

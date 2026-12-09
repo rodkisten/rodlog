@@ -118,7 +118,7 @@ func renderDiagnosticWithDetail(d *Diagnostic, colors SemanticColors, icons Diag
 	out.Grow(defaultDiagBufferBytes + len(d.Message))
 
 	fmt.Fprintf(&out, "%s%s%s\n",
-		(ui.Terminal{Color: true, Palette: ui.Palette{role: levelColor}}).StatusBadge(label, role) + " " + wrapANSI(levelColor, marker),
+		(ui.Terminal{Color: true, Palette: ui.Palette{role: levelColor}}).ProcessBadge(prismOrigin(d.Tool), label, role, ui.DefaultOriginPalette()) + " " + wrapANSI(levelColor, marker),
 		wrapANSI(semanticColor(colors.Location, "2"), strings.TrimRight("  "+location, " ")),
 		codeBadge,
 	)

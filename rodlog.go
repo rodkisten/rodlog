@@ -454,6 +454,9 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
   }
  }
 
+ if sp.isDefaultColoredTransform() && event.Tool == GoCompiler && !ansiPattern.MatchString(text) {
+  if rendered,ok:=renderGoPackageResult(text,sp.opts);ok{return sp.emitPrism(rendered)}
+ }
  if sp.isDefaultColoredTransform() && event.Diagnostic == nil && !ansiPattern.MatchString(text) {
   if rendered, ok := sp.goTree.render(text,sp.opts); ok {
    _, err := io.WriteString(sp.dst, rendered)

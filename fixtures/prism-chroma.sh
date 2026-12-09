@@ -5,7 +5,20 @@ bin="${RODLOG_BIN:-rodlog}"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 bash "$root/prism-kitchen-sink.sh" > "$tmp/input"
-for width in 24 44 80 120; do
+# Keep the matrix reproducible when redirected; avoid physical terminal wrapping
+# during interactive previews, even though rodlog stdout is piped through tee.
+terminal_columns=0
+if [[ -t 1 ]]; then
+ terminal_size="$(stty size < /dev/tty 2>/dev/null || true)"
+ terminal_columns="${terminal_size##* }"
+ [[ "$terminal_columns" =~ ^[0-9]+$ ]] || terminal_columns=0
+fi
+for requested in 24 44 80 120; do
+ width="$requested"
+ if (( terminal_columns >= 24 && width > terminal_columns )); then
+  width="$terminal_columns"
+ fi
+ printf '\n=== Requested: %s columns ===\n' "$requested"
  printf '\n=== Chroma / %s columns ===\n' "$width"
  "$bin" --mode=transform --color=always --detail=compact --card-width="$width" < "$tmp/input" | tee "$tmp/output"
  for origin in DOCKER PNPM RUST PYTHON VITEST NODE; do

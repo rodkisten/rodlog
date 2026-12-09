@@ -6,7 +6,15 @@ import (
  "github.com/rodkisten/rodlog/ui"
 )
 
-var goPackageResult=regexp.MustCompile(`^(ok|FAIL|\?)\t+([^\t]+)\t+(.+)$`)
+var goPackageResult=regexp.MustCompile(`^(ok|FAIL|\?)[\t ]+(\S+)[\t ]+(.+)package rodlog
+
+import (
+ "regexp"
+ "strings"
+ "github.com/rodkisten/rodlog/ui"
+)
+
+var goPackageResult=regexp.MustCompile()
 
 func renderGoPackageResult(text string,opts Options)(string,bool){
  clean:=strings.TrimRight(text,"\r\n")

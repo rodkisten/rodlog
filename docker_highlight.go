@@ -12,34 +12,38 @@ var dockerBuildActivity = regexp.MustCompile(`\b(?:exporting|transferring|loadin
 
 var dockerEvents = []struct {
 	pattern *regexp.Regexp
-	color   string
+	color   SemanticRole
 }{
-	{regexp.MustCompile(`(?i)\b(?:healthy|health: healthy|started|running|created|pulled|ready|listening)\b`), "32"},
-	{regexp.MustCompile(`(?i)\b(?:unhealthy|health: unhealthy|oomkilled|out of memory|permission denied|connection refused|exited \(\d+\)|fatal)\b`), "31"},
-	{regexp.MustCompile(`(?i)\b(?:restarting|stopping|waiting|retrying|health: starting)\b`), "33"},
+	{regexp.MustCompile(`(?i)\b(?:healthy|health: healthy|started|running|created|pulled|ready|listening)\b`), RoleSuccess},
+	{regexp.MustCompile(`(?i)\b(?:unhealthy|health: unhealthy|oomkilled|out of memory|permission denied|connection refused|exited \(\d+\)|fatal)\b`), RoleError},
+	{regexp.MustCompile(`(?i)\b(?:restarting|stopping|waiting|retrying|health: starting)\b`), RoleWarning},
 }
 
 func highlightDocker(text string) (string, bool) {
+ return highlightDockerWithColors(text, SemanticColors{})
+}
+
+func highlightDockerWithColors(text string, colors SemanticColors) (string, bool) {
 	if dockerBuildStep.MatchString(text) {
 		if loc := dockerBuildStatus.FindStringIndex(text); loc != nil {
-			color := "36"
+			color := RoleInfo
 			switch text[loc[0]:loc[1]] {
 			case "CACHED":
-				color = "2"
+				color = RoleMuted
 			case "DONE", "FINISHED":
-				color = "32"
+				color = RoleSuccess
 			case "ERROR":
-				color = "31"
+				color = RoleError
 			}
-			return colorDockerSpan(text, loc, color), true
+			return colorDockerSpan(text, loc, colors.Style(color)), true
 		}
 		if loc := dockerBuildActivity.FindStringIndex(text); loc != nil {
-			return colorDockerSpan(text, loc, "36"), true
+			return colorDockerSpan(text, loc, colors.Style(RoleInfo)), true
 		}
 	}
 	for _, rule := range dockerEvents {
 		if loc := rule.pattern.FindStringIndex(text); loc != nil {
-			return colorDockerSpan(text, loc, rule.color), true
+			return colorDockerSpan(text, loc, colors.Style(rule.color)), true
 		}
 	}
 	return "", false

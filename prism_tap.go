@@ -17,5 +17,5 @@ func renderPrismTAP(text string, opts Options) (string,bool) {
  if m[2]=="not ok" { role=ui.Error }
  if strings.Contains(strings.ToUpper(m[4]),"# SKIP") || strings.Contains(strings.ToUpper(m[4]),"# TODO") { role=ui.Warning }
  terminal:=prismTerminal(opts.SemanticColors,opts.Color)
- return m[1]+terminal.Render(ui.Inline(" ",ui.ResultLine(role,ui.Glyph(role,opts.ASCIISymbols)+" "+m[2]),ui.Line(ui.Result,ui.Text,ui.Span{Text:m[3]+m[4]})))+text[len(clean):],true
+ return m[1]+terminal.OriginBadge(ui.NodeJS,ui.DefaultOriginPalette())+" "+terminal.Render(ui.Inline(" ",ui.ResultLine(role,ui.Glyph(role,opts.ASCIISymbols)+" "+m[2]),ui.Line(ui.Result,ui.Text,ui.Span{Text:m[3]+m[4]})))+text[len(clean):],true
 }

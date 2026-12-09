@@ -15,11 +15,11 @@ func renderGoPackageResult(text string,opts Options)(string,bool){
   label,role:="PASS",ui.Success
   if m[1]=="FAIL"{label,role="FAIL",ui.Error}
   if m[1]=="?"{label,role="SKIP",ui.Muted}
-  return terminal.ProcessBadge(ui.Go,label,role,ui.DefaultOriginPalette())+" "+m[2]+" "+terminal.Render(ui.Line(ui.Result,ui.Muted,ui.Span{Text:m[3]}))+text[len(clean):],true
+  return terminal.ProcessBadge(ui.Go,label,role,prismOriginPalette(opts))+" "+m[2]+" "+terminal.Render(ui.Line(ui.Result,ui.Muted,ui.Span{Text:m[3]}))+text[len(clean):],true
  }
  if clean=="PASS"||clean=="FAIL"{
   role:=ui.Success;if clean=="FAIL"{role=ui.Error}
-  return terminal.ProcessBadge(ui.Go,clean,role,ui.DefaultOriginPalette())+text[len(clean):],true
+  return terminal.ProcessBadge(ui.Go,clean,role,prismOriginPalette(opts))+text[len(clean):],true
  }
  return text,false
 }

@@ -1,7 +1,6 @@
 package rodlog
 
 import (
- "io"
  "strings"
  "github.com/rodkisten/rodlog/ui"
 )
@@ -44,6 +43,5 @@ func (sp *streamProcessor) flushTAPAssertion() error {
   out.WriteString(terminal.Render(ui.Line(ui.Diagnostic,role,ui.Span{Text:line})))
  }
  sp.counts[Error]++
- _,err:=io.WriteString(sp.dst,string(sp.spacing.apply([]byte(out.String()))))
- return err
+ return sp.emitPrism(out.String())
 }

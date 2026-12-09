@@ -32,7 +32,7 @@ func (sp *streamProcessor) flushPythonTrace()error{
  lines:=sp.pythonTrace;sp.pythonTrace=nil;sp.pythonTraceBytes=0
  terminal:=prismTerminal(sp.opts.SemanticColors,true)
  var out strings.Builder
- out.WriteString(terminal.ProcessBadge(ui.Python,"ERROR",ui.Error,ui.DefaultOriginPalette())+" "+strings.TrimSpace(lines[0])+"\n")
+ out.WriteString(terminal.ProcessBadge(ui.Python,"ERROR",ui.Error,prismOriginPalette(sp.opts))+" "+strings.TrimSpace(lines[0])+"\n")
  for _,line:=range lines[1:]{
   clean:=strings.TrimSpace(line);role:=ui.Text
   if strings.HasPrefix(line,"    ") && !strings.HasPrefix(clean,"File ") && strings.Trim(clean,"^~ ")!="" && !pythonException.MatchString(clean) { out.WriteString(prismSource(line,"python",sp.opts)); continue }

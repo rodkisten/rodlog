@@ -15,7 +15,7 @@ func TestNPMMultilineCard(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := ansiPattern.ReplaceAllString(out.String(), "")
-	for _, part := range []string{"NPM ERROR", "Missing script", "npm run", "Debug log:", "╭", "╰"} {
+	for _, part := range []string{"NPM ERROR", "Missing script", "npm run", "Debug log:", "$ npm run"} {
 		if !strings.Contains(got, part) {
 			t.Errorf("missing %q: %q", part, got)
 		}

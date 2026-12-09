@@ -14,6 +14,7 @@ var tapCount = regexp.MustCompile(`^# (pass|fail|skipped) ([0-9]+)\s*$`)
 type prismTestSummary struct {
  vitest map[string]int
  tap map[string]int
+ tapActive bool
 }
 
 func (s *prismTestSummary) observe(text string, tool Tool) {
@@ -25,7 +26,9 @@ func (s *prismTestSummary) observe(text string, tool Tool) {
    if len(counts)>0{s.vitest=counts}
   }
  }
- if tool==NodeTest {
+ if clean=="TAP version 13" || clean=="TAP version 14" { s.tapActive=true; s.tap=make(map[string]int) }
+ if strings.HasPrefix(clean,"STEP ") { s.tapActive=false }
+ if tool==NodeTest || s.tapActive {
   if m:=tapCount.FindStringSubmatch(clean);m!=nil {
    if s.tap==nil{s.tap=make(map[string]int)}
    n,err:=strconv.Atoi(m[2]);if err!=nil{return}
@@ -43,7 +46,7 @@ func (s *prismTestSummary) render(opts Options) string {
   out.WriteString("\n"+terminal.Render(ui.StepLine(entry.name+" · reported totals"))+"\n")
   var nodes []ui.Node
   for _,status:=range []struct{key string;role ui.Role}{{"passed",ui.Success},{"failed",ui.Error},{"skipped",ui.Warning}} {
-   if n,ok:=entry.counts[status.key];ok{nodes=append(nodes,ui.ResultLine(status.role,strconv.Itoa(n)+" "+status.key))}
+   if n,ok:=entry.counts[status.key];ok{role:=status.role;if n==0{role=ui.Muted};nodes=append(nodes,ui.ResultLine(role,strconv.Itoa(n)+" "+status.key))}
   }
   out.WriteString(terminal.Render(ui.Inline(" · ",nodes...))+"\n")
  }

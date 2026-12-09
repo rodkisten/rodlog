@@ -3,6 +3,10 @@ package rodlog
 import "fmt"
 
 type SemanticColors struct {
+ Divider string `toml:"divider"`
+ Border string `toml:"border"`
+ Link string `toml:"link"`
+ Subtle string `toml:"subtle"`
  OriginColors map[string]string `toml:"origins"`
 	Error    string `toml:"error"`
 	Warning  string `toml:"warning"`
@@ -25,7 +29,11 @@ func ParseSemanticColors(input SemanticColors) (SemanticColors, error) {
 		name  string
 		value *string
 	}{
-		{"error", &input.Error},
+		{"divider", &input.Divider},
+ {"border", &input.Border},
+ {"link", &input.Link},
+ {"subtle", &input.Subtle},
+ {"error", &input.Error},
 		{"warning", &input.Warning},
 		{"success", &input.Success},
 		{"info", &input.Info},
@@ -60,6 +68,7 @@ func ParseSemanticColors(input SemanticColors) (SemanticColors, error) {
 type SemanticRole string
 
 const (
+ RoleDivider SemanticRole = "divider"
  RoleError SemanticRole = "error"
  RoleWarning SemanticRole = "warning"
  RoleSuccess SemanticRole = "success"
@@ -83,10 +92,11 @@ func (colors SemanticColors) Style(role SemanticRole) string {
  case RoleMuted: return semanticColor(colors.Muted,"2")
  case RoleCode: return semanticColor(colors.Code,"35")
  case RoleLocation: return semanticColor(colors.Location,"36")
- case RoleLink: return "4;"+colors.Style(RoleLocation)
- case RoleBorder: return semanticColor(colors.Muted,"37")
+ case RoleLink: return "4;"+semanticColor(colors.Link,colors.Style(RoleLocation))
+ case RoleDivider: return semanticColor(colors.Divider,defaultDividerColor)
+ case RoleBorder: return semanticColor(colors.Border,semanticColor(colors.Muted,"37"))
  case RoleMutedLocation: return semanticColor(colors.Location,"2")
- case RoleSubtle: return semanticColor(colors.Muted,"90")
+ case RoleSubtle: return semanticColor(colors.Subtle,semanticColor(colors.Muted,"90"))
  default: return ""
  }
 }

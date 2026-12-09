@@ -1,7 +1,6 @@
 package rodlog
 
 import (
- "io"
  "regexp"
  "strings"
  "github.com/rodkisten/rodlog/ui"
@@ -42,6 +41,5 @@ func (sp *streamProcessor) flushRustText()error{
   out.WriteString(terminal.Render(ui.Line(ui.Diagnostic,r,ui.Span{Text:line})))
  }
  sp.counts[level]++
- _,err:=io.WriteString(sp.dst,string(sp.spacing.apply([]byte(out.String()))))
- return err
+ return sp.emitPrism(out.String())
 }

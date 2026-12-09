@@ -68,10 +68,10 @@ func highlightPNPMMode(input string, opts Options, includeTool bool) (string, bo
 	colors := opts.SemanticColors
 	icons := resolveDiagnosticIcons(opts.DiagnosticIcons, !opts.ASCIISymbols)
 
-	info := semanticColor(colors.Info, "36")
-	success := semanticColor(colors.Success, "32")
-	warning := semanticColor(colors.Warning, "33")
-	muted := semanticColor(colors.Muted, "2")
+	info := colors.Style(RoleInfo)
+	success := colors.Style(RoleSuccess)
+	warning := colors.Style(RoleWarning)
+	muted := colors.Style(RoleMuted)
 
 	if m := pnpmProgress.FindStringSubmatch(line); m != nil {
 		parts := []string{
@@ -104,7 +104,7 @@ func highlightPNPMMode(input string, opts Options, includeTool bool) (string, bo
 		level := warning
 		symbol := icons.Warning
 		if strings.HasPrefix(m[1], "ERR_") {
-			level = semanticColor(colors.Error, "31")
+			level = colors.Style(RoleError)
 			symbol = icons.Error
 		}
 		return pnpmStatusPrefix(level, symbol, includeTool) +
@@ -327,9 +327,9 @@ func (s *pnpmSession) renderIntro(opts Options) string {
 	s.IntroEmitted = true
 
 	icons := resolveDiagnosticIcons(opts.DiagnosticIcons, !opts.ASCIISymbols)
-	info := semanticColor(opts.SemanticColors.Info, "36")
-	code := semanticColor(opts.SemanticColors.Code, "35")
-	muted := semanticColor(opts.SemanticColors.Muted, "90")
+	info := opts.SemanticColors.Style(RoleInfo)
+	code := opts.SemanticColors.Style(RoleCode)
+	muted := opts.SemanticColors.Style(RoleSubtle)
 
 	scope := s.Scope
 	if scope == "" {
@@ -356,9 +356,9 @@ func (s *pnpmSession) renderSummary(opts Options) string {
 	s.SummaryEmitted = true
 
 	icons := resolveDiagnosticIcons(opts.DiagnosticIcons, !opts.ASCIISymbols)
-	info := semanticColor(opts.SemanticColors.Info, "36")
-	success := semanticColor(opts.SemanticColors.Success, "32")
-	warning := semanticColor(opts.SemanticColors.Warning, "33")
+	info := opts.SemanticColors.Style(RoleInfo)
+	success := opts.SemanticColors.Style(RoleSuccess)
+	warning := opts.SemanticColors.Style(RoleWarning)
 
 	var out strings.Builder
 	out.WriteString(s.renderIntro(opts))
@@ -414,9 +414,9 @@ func (s *pnpmSession) flushPending(opts Options) string {
 }
 
 func renderPNPMDeltaRow(out *strings.Builder, label string, first, last int, opts Options, success bool) {
-	valueColor := semanticColor(opts.SemanticColors.Info, "36")
+	valueColor := opts.SemanticColors.Style(RoleInfo)
 	if success {
-		valueColor = semanticColor(opts.SemanticColors.Success, "32")
+		valueColor = opts.SemanticColors.Style(RoleSuccess)
 	}
 	value := wrapANSI(valueColor, strconv.Itoa(last))
 	if first != last {

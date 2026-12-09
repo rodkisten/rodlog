@@ -75,11 +75,11 @@ func StyleSeverity(text string, level Level) string {
 	var color string
 	switch level {
 	case Error:
-		color = "9"
+		color = defaultSeverityError
 	case Warning:
-		color = "11"
+		color = defaultSeverityWarning
 	case Success:
-		color = "10"
+		color = defaultSeveritySuccess
 	default:
 		return text
 	}

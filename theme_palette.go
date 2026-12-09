@@ -3,6 +3,7 @@ package rodlog
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -80,7 +81,8 @@ func PaletteBackground(value string) string {
 	switch value {
 	case "30", "31", "32", "33", "34", "35", "36", "37",
 		"90", "91", "92", "93", "94", "95", "96", "97":
-		return string(value[0]+1) + value[1:]
+		n, _ := strconv.Atoi(value)
+		return strconv.Itoa(n + 10)
 	default:
 		return value
 	}

@@ -289,7 +289,13 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	syntaxTheme, syntaxErr := rodlog.ParseSyntaxTheme(rodlog.SyntaxTheme{
+	syntaxTokens := make(map[string]string, len(config.Syntax.Tokens))
+ for name, value := range config.Syntax.Tokens {
+  if resolved, ok := palette[value]; ok { value = resolved }
+  syntaxTokens[name] = value
+ }
+ syntaxTheme, syntaxErr := rodlog.ParseSyntaxTheme(rodlog.SyntaxTheme{
+  Tokens: syntaxTokens,
 		Style:   fallback(*syntaxStyle, themeBundle.Syntax.Style),
 		Profile: fallback(*syntaxProfile, themeBundle.Syntax.Profile),
 		Lexer:   *syntaxLexer,

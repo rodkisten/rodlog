@@ -1,6 +1,7 @@
 package rodlog
 
 import (
+ "github.com/rodkisten/rodlog/ui"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -341,10 +342,10 @@ func (s *pnpmSession) renderIntro(opts Options) string {
 	parts = append(parts, s.Qualifiers...)
 
 	var out strings.Builder
-	fmt.Fprintf(&out, "  %s %s\n", wrapANSI(info, icons.Definition), wrapANSI("1;"+code, scope))
+	fmt.Fprintf(&out, "  %s %s\n", wrapANSI(info, icons.Definition), wrapANSI(ui.Style(ui.Bold, code), scope))
 	fmt.Fprintf(&out, "    %s\n", wrapANSI(muted, strings.Join(parts, " · ")))
 	if s.PackagePath != "" {
-		fmt.Fprintf(&out, "    %s\n", wrapANSI("2;"+muted, s.PackagePath))
+		fmt.Fprintf(&out, "    %s\n", wrapANSI(ui.Style(ui.Dim, muted), s.PackagePath))
 	}
 	return out.String()
 }
@@ -366,7 +367,7 @@ func (s *pnpmSession) renderSummary(opts Options) string {
 	if s.CorepackVersion != "" {
 		fmt.Fprintf(&out, "    %s  %-12s %s\n",
 			wrapANSI(info, "↓"),
-			wrapANSI("2", "corepack"), "pnpm "+s.CorepackVersion)
+			wrapANSI(ui.Dim, "corepack"), "pnpm "+s.CorepackVersion)
 	}
 	if s.FirstProgress != nil && s.LastProgress != nil {
 		renderPNPMDeltaRow(&out, "resolved", s.FirstProgress.Resolved, s.LastProgress.Resolved, opts, false)
@@ -377,22 +378,22 @@ func (s *pnpmSession) renderSummary(opts Options) string {
 	if s.LockfileCurrent {
 		fmt.Fprintf(&out, "    %s  %-12s %s\n",
 			wrapANSI(success, icons.Success),
-			wrapANSI("2", "lockfile"), wrapANSI(success, "unchanged"))
+			wrapANSI(ui.Dim, "lockfile"), wrapANSI(success, "unchanged"))
 	}
 	if s.Deprecated > 0 {
 		fmt.Fprintf(&out, "    %s  %-12s %s\n",
 			wrapANSI(warning, icons.Warning),
-			wrapANSI("2", "deprecated"), diagnosticCount(s.Deprecated, "dependency"))
+			wrapANSI(ui.Dim, "deprecated"), diagnosticCount(s.Deprecated, "dependency"))
 	}
 	for _, nodeWarn := range s.NodeWarnings {
 		fmt.Fprintf(&out, "    %s  %-12s %s\n",
 			wrapANSI(warning, icons.Warning),
-			wrapANSI("2", "node"), truncatePNPMText(nodeWarn, 68))
+			wrapANSI(ui.Dim, "node"), truncatePNPMText(nodeWarn, 68))
 	}
 	if s.Duration != "" {
 		fmt.Fprintf(&out, "    %s  %-12s %s\n",
 			wrapANSI(success, icons.Success),
-			wrapANSI("1;"+success, "pnpm"),
+			wrapANSI(ui.Style(ui.Bold, success), "pnpm"),
 			renderDuration(s.Duration, opts))
 	}
 	return out.String()
@@ -420,9 +421,9 @@ func renderPNPMDeltaRow(out *strings.Builder, label string, first, last int, opt
 	}
 	value := wrapANSI(valueColor, strconv.Itoa(last))
 	if first != last {
-		value = wrapANSI("2", strconv.Itoa(first)) + " " + wrapANSI("2", "→") + " " + value
+		value = wrapANSI(ui.Dim, strconv.Itoa(first)) + " " + wrapANSI(ui.Dim, "→") + " " + value
 	}
-	fmt.Fprintf(out, "       %-12s %s\n", wrapANSI("2", label), value)
+	fmt.Fprintf(out, "       %-12s %s\n", wrapANSI(ui.Dim, label), value)
 }
 
 func truncatePNPMText(value string, maxRunes int) string {

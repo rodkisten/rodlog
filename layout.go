@@ -36,7 +36,7 @@ func responsiveDividerColor(opts Options) string {
 	// Dividers are structural chrome, not semantic information. Keep the
 	// default neutral across themes instead of inheriting blue/purple muted
 	// palettes such as Tokyo Night.
-	return defaultDividerColor
+	return opts.SemanticColors.Style(RoleDivider)
 }
 
 func renderResponsiveDivider(opts Options, _ string) string {

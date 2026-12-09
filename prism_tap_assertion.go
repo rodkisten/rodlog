@@ -42,6 +42,6 @@ func (sp *streamProcessor) flushTAPAssertion() error {
   if strings.HasPrefix(clean,"duration_ms:"){role=ui.Muted}
   out.WriteString(terminal.Render(ui.Line(ui.Diagnostic,role,ui.Span{Text:line})))
  }
- sp.counts[Error]++
+ // Assertion cards are presentation; runner totals are the test outcome source.
  return sp.emitPrism(out.String())
 }

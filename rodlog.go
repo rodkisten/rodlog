@@ -462,7 +462,7 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
  }
 
  if event.Diagnostic != nil {
-		event.DiagnosticOccurrence = sp.recordDiagnostic(event.Diagnostic)
+		if event.Tool != Vitest && event.Tool != NodeTest { event.DiagnosticOccurrence = sp.recordDiagnostic(event.Diagnostic) }
 		if sp.isDefaultColoredTransform() {
 			skip, groupErr := sp.trackDiagnosticGroup(event.Diagnostic)
 			if groupErr != nil {

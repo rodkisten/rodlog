@@ -1,7 +1,6 @@
 package rodlog
 
 import (
- "io"
  "strings"
 )
 
@@ -24,6 +23,5 @@ func (sp *streamProcessor) flushPackageProgress()error{
  sp.packageProgressPending=""
  rendered,ok:=renderPrismPackages(text,PNPM,sp.opts)
  if !ok{rendered=text}
- _,err:=io.WriteString(sp.dst,string(sp.spacing.apply([]byte(rendered))))
- return err
+ return sp.emitPrism(rendered)
 }

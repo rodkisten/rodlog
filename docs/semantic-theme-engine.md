@@ -1,15 +1,61 @@
 # Semantic theme engine
 
-Renderers must consume semantic roles, not literal foreground colors. Named palette values resolve to semantic roles and origin roles at configuration load time. ANSI encoding and text attributes belong to the terminal layer.
+Rodlog resolves named palette aliases before rendering. Semantic roles describe intent; terminal styles encode presentation.
 
-## Implementation checklist
+## Configuration
 
-- [ ] Audit literal SGR, RGB, hex and terminal color constructors across production renderers.
-- [ ] Add named palette resolution with unknown-reference and cycle validation.
-- [ ] Integrate TOML configuration while preserving existing literal color overrides.
-- [ ] Migrate all renderers, including diagnostics, syntax highlighting, Docker, test adapters, progress, JSON and summaries.
-- [ ] Centralize default themes and fallback colors.
-- [ ] Add architectural regression checks and NO_COLOR coverage.
-- [ ] Run CI, VPS validation and kitchen sink before merge.
+```toml
+[palette]
+red = "#F7768E"
+green = "#9ECE6A"
+yellow = "#E0AF68"
+blue = "#7AA2F7"
+purple = "#BB9AF7"
+cyan = "#7DCFFF"
+muted = "#565F89"
+text = "#C0CAF5"
 
-Default theme definitions and ANSI encoding primitives are the only permitted locations for concrete color values. Test fixtures may contain explicit expected colors.
+[semantic]
+error = "red"
+warning = "yellow"
+success = "green"
+info = "blue"
+muted = "muted"
+code = "purple"
+location = "cyan"
+divider = "muted"
+border = "muted"
+link = "blue"
+subtle = "text"
+
+[semantic.origins]
+GO = "cyan"
+DOCKER = "blue"
+"@orb/api" = "purple"
+
+[syntax]
+style = "monokai"
+profile = "truecolor"
+
+[syntax.tokens]
+keyword = "purple"
+string = "green"
+comment = "muted"
+function = "blue"
+number = "yellow"
+type = "cyan"
+```
+
+Use `rodlog --config path/to/config.toml`. Palette entries may reference other entries; cycles and invalid colors are rejected. Existing literal color overrides remain supported. Syntax token overrides require RGB colors and are layered over a Chroma style. Supported token roles: keyword, string, number, comment, function, type, operator, punctuation, name, constant.
+
+Workspace progress uses an exact origin override, then an uppercase override, then a deterministic default. Explicit origin options take precedence for process badges. Explicit Docker divider overrides take precedence over the semantic divider.
+
+## Architecture
+
+Renderers should consume semantic roles and named text attributes. Default colors belong in theme definitions, not rendering logic. The syntax style cache is synchronized and bounded to 64 entries.
+
+## Validation
+
+Run `go test -race ./...`, `go vet ./...` and `bash fixtures/prism-chroma.sh` with the current binary installed.
+
+The AST regression test currently protects a selected set of migrated renderers, not the entire repository. Legacy severity and other unmigrated paths remain compatibility work. VPS validation must be performed against the exact feature branch before merge.

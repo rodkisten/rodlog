@@ -42,6 +42,6 @@ func (sp *streamProcessor) flushVitestAssertion() error {
   if strings.HasPrefix(clean,"❯ ") { role=ui.Location }
   out.WriteString(terminal.Render(ui.Line(ui.Diagnostic,role,ui.Span{Text:"  "+clean+"\n"})))
  }
- sp.counts[Error]++
+ // Assertion cards are presentation; runner totals are the test outcome source.
  return sp.emitPrism(out.String())
 }

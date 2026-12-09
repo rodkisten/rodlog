@@ -20,7 +20,7 @@ func (sp *streamProcessor) bufferTAPAssertion(text string) (bool,error) {
  }
  m:=tapResult.FindStringSubmatch(strings.TrimRight(text,"\r\n"))
  if m==nil || m[2]!="not ok" || len(text)>maxCardBytes || strings.Contains(strings.ToUpper(m[4]),"# TODO") || strings.Contains(strings.ToUpper(m[4]),"# SKIP") {return false,nil}
- if sp.currentTool!=NodeTest && sp.opts.Tool!=NodeTest && Detect(text)!=NodeTest {return false,nil}
+ if sp.currentTool!=NodeTest && sp.opts.Tool!=NodeTest && Detect(text)!=NodeTest && !sp.testSummary.tapActive {return false,nil}
  sp.tapAssertion=[]string{text}
  sp.tapAssertionBytes=len(text)
  return true,nil
@@ -35,13 +35,27 @@ func (sp *streamProcessor) flushTAPAssertion() error {
  var out strings.Builder
  out.WriteString(terminal.StatusBadge("ERROR",ui.Error)+" "+strings.TrimSpace(lines[0])+"\n")
  for _,line:=range lines[1:] {
-  clean:=strings.TrimSpace(line)
-  role:=ui.Text
-  if strings.HasPrefix(clean,"expected:"){role=ui.Success}
-  if strings.HasPrefix(clean,"actual:"){role=ui.Error}
-  if strings.HasPrefix(clean,"duration_ms:"){role=ui.Muted}
-  out.WriteString(terminal.Render(ui.Line(ui.Diagnostic,role,ui.Span{Text:line})))
+  out.WriteString(renderTAPField(line,terminal))
  }
  // Assertion cards are presentation; runner totals are the test outcome source.
  return sp.emitPrism(out.String())
+}
+
+// renderTAPField styles known fields without parsing or rewriting YAML values.
+func renderTAPField(line string, terminal ui.Terminal) string {
+ clean:=strings.TrimSpace(line)
+ if clean=="---" || clean=="..." {return terminal.Render(ui.Line(ui.Diagnostic,ui.Muted,ui.Span{Text:line}))}
+ key,_,ok:=strings.Cut(clean,":")
+ if !ok{return line}
+ role:=ui.Text
+ switch key {
+ case "expected":role=ui.Success
+ case "actual","error":role=ui.Error
+ case "duration_ms","failureType","operator":role=ui.Muted
+ case "location","stack":role=ui.Location
+ case "code":role=ui.Accent
+ default:return line
+ }
+ i:=strings.Index(line,":")+1
+ return terminal.Render(ui.Line(ui.Diagnostic,ui.Text,ui.Span{Text:line[:i],Role:ui.Muted},ui.Span{Text:line[i:],Role:role}))
 }

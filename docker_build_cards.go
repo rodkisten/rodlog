@@ -70,6 +70,7 @@ type dockerBuildSteps struct {
 	stepTools      map[string]Tool
 	activeTools    map[string]Tool
 	pnpmSessions   map[string]*pnpmSession
+ goTrees map[string]*goTestTree
 }
 
 func newDockerBuildSteps() *dockerBuildSteps {
@@ -118,6 +119,7 @@ func (s *dockerBuildSteps) format(text string) (string, bool) {
 		clear(s.stepTools)
 		clear(s.activeTools)
 		clear(s.pnpmSessions)
+ clear(s.goTrees)
 		s.next = 0
 		s.lastKey = ""
  s.visibleKey = ""
@@ -319,7 +321,16 @@ func (s *dockerBuildSteps) formatChildLine(key, elapsed, rawBody string) string 
 	s.children[key]++
 	child := s.children[key]
 
-	if diag := parseNestedDockerDiagnostic(tool, body); diag != nil && s.opts.Mode == Transform {
+	if s.opts.Mode == Transform && s.opts.Color && !ansiPattern.MatchString(body) && (tool == GoCompiler || goTestRun.MatchString(body) || goTestResult.MatchString(body) || goPackageResult.MatchString(body)) {
+  if s.goTrees == nil { s.goTrees = make(map[string]*goTestTree) }
+  tree := s.goTrees[key]
+  if tree == nil { tree = &goTestTree{}; s.goTrees[key] = tree }
+  rendered, ok := tree.render(body,s.opts)
+  if !ok { rendered,ok = renderPrismGoTest(body,s.opts) }
+  if !ok { rendered,ok = renderGoPackageResult(body,s.opts) }
+  if ok { return pending + s.labelSessionOutput(key,renderDockerNestedStep(number,child,elapsed,GoCompiler,baseTool,rendered,s.opts)) }
+ }
+ if diag := parseNestedDockerDiagnostic(tool, body); diag != nil && s.opts.Mode == Transform {
 		return pending + s.labelSessionOutput(key, renderDockerNestedDiagnostic(number, child, elapsed, tool, baseTool, diag, s.opts))
 	}
 

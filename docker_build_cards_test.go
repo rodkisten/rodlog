@@ -15,7 +15,7 @@ func TestDockerBuildStepCards(t *testing.T) {
 	}
 	got := output.String()
 	plain := ansiPattern.ReplaceAllString(got, "")
-	for _, expected := range []string{"●  DOCKER  STEP     STEP 1", "●  DOCKER  STEP     STEP 2", "FROM", "▶", "RUN", "DONE"} {
+	for _, expected := range []string{"●  DOCKER  STEP 1", "●  DOCKER  STEP 2", "FROM", "▶", "RUN", "DONE"} {
 		if !strings.Contains(plain, expected) {
 			t.Errorf("missing %q in %q", expected, plain)
 		}
@@ -308,7 +308,7 @@ func TestDockerNestedSymbolsRespectASCII(t *testing.T) {
 			t.Fatalf("unicode symbol %q leaked in ASCII mode: %q", forbidden, plain)
 		}
 	}
-	for _, want := range []string{"o  DOCKER  STEP     STEP 1", "workspace", "install", "resolved", "1", "9", "pnpm", "1.1s"} {
+	for _, want := range []string{"o  DOCKER  STEP 1", "workspace", "install", "resolved", "1", "9", "pnpm", "1.1s"} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("missing ASCII pnpm state %q in %q", want, plain)
 		}
@@ -330,7 +330,7 @@ func TestDockerDefaultTimelineUsesNodesInsteadOfHorizontalSeparators(t *testing.
 	if strings.Contains(plain, strings.Repeat("┄", 8)) {
 		t.Fatalf("default Docker timeline must not use horizontal divider:\n%s", plain)
 	}
-	for _, want := range []string{"●  DOCKER  STEP     STEP 1", "│", "├─", "▶", "╰─", "●  DOCKER  STEP     STEP 2"} {
+	for _, want := range []string{"●  DOCKER  STEP 1", "│", "├─", "▶", "╰─", "●  DOCKER  STEP 2"} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("timeline symbol %q missing:\n%s", want, plain)
 		}

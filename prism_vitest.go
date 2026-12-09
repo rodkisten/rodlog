@@ -18,7 +18,7 @@ func renderPrismVitestResult(text string, opts Options) (string,bool) {
  if m:=vitestFileResult.FindStringSubmatch(clean); m!=nil {
   role:=ui.Success
   if m[1]!="✓" { role=ui.Error }
-  return terminal.Render(ui.Inline(" ",ui.ResultLine(role,ui.Glyph(role,opts.ASCIISymbols)),ui.Line(ui.Result,ui.Text,ui.Span{Text:m[2]}),ui.Line(ui.Result,ui.Muted,ui.Span{Text:"("+m[3]+")"+m[4]})))+ending,true
+  return terminal.OriginBadge(ui.Vitest,ui.DefaultOriginPalette())+" "+terminal.Render(ui.Inline(" ",ui.ResultLine(role,ui.Glyph(role,opts.ASCIISymbols)),ui.Line(ui.Result,ui.Text,ui.Span{Text:m[2]}),ui.Line(ui.Result,ui.Muted,ui.Span{Text:"("+m[3]+")"+m[4]})))+ending,true
  }
  if m:=vitestCaseResult.FindStringSubmatch(clean); m!=nil {
   role:=ui.Success

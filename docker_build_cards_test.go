@@ -15,7 +15,7 @@ func TestDockerBuildStepCards(t *testing.T) {
 	}
 	got := output.String()
 	plain := ansiPattern.ReplaceAllString(got, "")
-	for _, expected := range []string{"● STEP 1", "● STEP 2", "FROM", "▶", "RUN", "DONE"} {
+	for _, expected := range []string{"●  DOCKER  STEP     STEP 1", "●  DOCKER  STEP     STEP 2", "FROM", "▶", "RUN", "DONE"} {
 		if !strings.Contains(plain, expected) {
 			t.Errorf("missing %q in %q", expected, plain)
 		}
@@ -224,7 +224,7 @@ func TestDockerNestedBuildKitOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 	plain := ansiPattern.ReplaceAllString(out.String(), "")
-	for _, expected := range []string{"STEP 1", "load build definition", "├─  1.1", "transferring dockerfile: 615B done", "load metadata", "load .dockerignore", "├─  3.1", "transferring context: 2B done", "STEP 7", "├─  7.1", "npm ERR! code ERESOLVE", "STEP 4 ERROR", "exit code: 1"} {
+	for _, expected := range []string{"STEP 1", "load build definition", "├─  1.1", "transferring dockerfile: 615B done", "load metadata", "load .dockerignore", "├─  3.1", "transferring context: 2B done", "STEP 7", "├─  7.1", "npm ERR! code ERESOLVE", "ERROR    STEP 4", "exit code: 1"} {
 		if !strings.Contains(plain, expected) {
 			t.Errorf("missing %q in output: %s", expected, plain)
 		}
@@ -308,7 +308,7 @@ func TestDockerNestedSymbolsRespectASCII(t *testing.T) {
 			t.Fatalf("unicode symbol %q leaked in ASCII mode: %q", forbidden, plain)
 		}
 	}
-	for _, want := range []string{"o STEP 1", "workspace", "install", "resolved", "1", "9", "pnpm", "1.1s"} {
+	for _, want := range []string{"o  DOCKER  STEP     STEP 1", "workspace", "install", "resolved", "1", "9", "pnpm", "1.1s"} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("missing ASCII pnpm state %q in %q", want, plain)
 		}
@@ -330,7 +330,7 @@ func TestDockerDefaultTimelineUsesNodesInsteadOfHorizontalSeparators(t *testing.
 	if strings.Contains(plain, strings.Repeat("┄", 8)) {
 		t.Fatalf("default Docker timeline must not use horizontal divider:\n%s", plain)
 	}
-	for _, want := range []string{"● STEP 1", "│", "├─", "▶", "╰─", "● STEP 2"} {
+	for _, want := range []string{"●  DOCKER  STEP     STEP 1", "│", "├─", "▶", "╰─", "●  DOCKER  STEP     STEP 2"} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("timeline symbol %q missing:\n%s", want, plain)
 		}
@@ -740,7 +740,7 @@ func TestDockerPNPMStateFlushesBeforeStepError(t *testing.T) {
 	}
 	plain := ansiPattern.ReplaceAllString(out.String(), "")
 	summary := strings.Index(plain, "resolved")
-	failure := strings.LastIndex(plain, "STEP 1  ERROR")
+	failure := strings.LastIndex(plain, "STEP 1   DOCKER  ERROR")
 	if summary < 0 || failure < 0 || summary > failure {
 		t.Fatalf("pnpm state must flush before Docker error footer:\n%s", plain)
 	}

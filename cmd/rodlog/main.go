@@ -217,7 +217,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if value, ok := palette[*dockerBadgeBG]; ok {
 		*dockerBadgeBG = rodlog.PaletteBackground(value)
 	}
-	origins := make(map[string]string, len(config.Semantic.OriginColors))
+	for _, field := range []*string{&config.Semantic.Divider,&config.Semantic.Border,&config.Semantic.Link,&config.Semantic.Subtle} {
+ if value,ok:=palette[*field];ok { *field=value }
+ }
+ origins := make(map[string]string, len(config.Semantic.OriginColors))
 	for name, value := range config.Semantic.OriginColors {
 		origins[name], paletteErr = palette.ResolveColor(value)
 		if paletteErr != nil {
@@ -255,6 +258,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	semanticColors, semanticErr := rodlog.ParseSemanticColors(rodlog.SemanticColors{
 		OriginColors: origins,
+ Divider: config.Semantic.Divider,
+ Border: config.Semantic.Border,
+ Link: config.Semantic.Link,
+ Subtle: config.Semantic.Subtle,
 		Error:    fallback(*semanticError, fallback(*hlError, themeBundle.Semantic.Error)),
 		Warning:  fallback(*semanticWarning, fallback(*hlWarning, themeBundle.Semantic.Warning)),
 		Success:  fallback(*semanticSuccess, fallback(*hlSuccess, themeBundle.Semantic.Success)),

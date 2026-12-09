@@ -15,17 +15,6 @@ type DockerColors struct {
 	Separator       string `toml:"separator"`
 }
 
-func DefaultDockerColors() DockerColors {
-	return DockerColors{
-		BadgeBackground: "48;5;238",
-		BadgeText:       "97;1",
-		Done:            "32",
-		Cached:          "2",
-		Error:           "31",
-		Separator:       "2",
-	}
-}
-
 func mergeDockerColors(base, override DockerColors) DockerColors {
 	if override.BadgeBackground != "" {
 		base.BadgeBackground = override.BadgeBackground

@@ -61,6 +61,7 @@ type dockerBuildSteps struct {
 	composeStyles  map[string]lipgloss.Style
 	composeMaxName int
 	lastKey        string
+ visibleKey string
 	next           int
 	separator      string
 	colors         DockerColors
@@ -97,7 +98,7 @@ func (s *dockerBuildSteps) flushPending() string {
 				continue
 			}
 			if session := s.pnpmSessions[key]; session != nil {
-				out.WriteString(session.flushPending(s.opts))
+				out.WriteString(s.labelSessionOutput(key, session.flushPending(s.opts)))
 				delete(s.pnpmSessions, key)
 			}
 			break
@@ -117,6 +118,7 @@ func (s *dockerBuildSteps) format(text string) (string, bool) {
 		clear(s.pnpmSessions)
 		s.next = 0
 		s.lastKey = ""
+ s.visibleKey = ""
 		return text, true
 	}
 
@@ -145,7 +147,7 @@ func (s *dockerBuildSteps) format(text string) (string, bool) {
 			duration := renderDurationSuffix(m[3], s.opts)
 			prefix := ""
 			if session := s.pnpmSessions[m[1]]; session != nil {
-				prefix = session.flushPending(s.opts)
+				prefix = s.labelSessionOutput(m[1], session.flushPending(s.opts))
 				delete(s.pnpmSessions, m[1])
 			}
 			branch := "╰─"
@@ -220,6 +222,7 @@ func (s *dockerBuildSteps) tryFormatHeader(text string) (string, bool) {
 	s.next++
 	s.numbers[key] = s.next
 	s.lastKey = key
+ s.visibleKey = key
 	if tool := detectDockerRunTool(command); tool != Generic {
 		s.stepTools[key] = tool
 		s.activeTools[key] = tool
@@ -303,7 +306,7 @@ func (s *dockerBuildSteps) formatChildLine(key, elapsed, rawBody string) string 
 		}
 		if detected == PNPM || detected == Generic || tool == PNPM {
 			if rendered, handled := session.consume(body, s.opts); handled {
-				return rendered
+				return s.labelSessionOutput(key, rendered)
 			}
 		}
 	}
@@ -795,4 +798,12 @@ func renderSGR(text string, codes ...string) string {
 	}
 
 	return "\x1b[" + strings.Join(valid, "m\x1b[") + "m" + text + "\x1b[0m"
+}
+
+// labelSessionOutput identifies resumed package output without changing its contents.
+func (s *dockerBuildSteps) labelSessionOutput(key, rendered string) string {
+ if rendered == "" { return "" }
+ if s.visibleKey == key { return rendered }
+ s.visibleKey = key
+ return "\n"+renderParentStepLabel(s.numbers[key], "", s.opts)+" "+wrapANSI("2", "continued (#"+key+")")+"\n"+rendered
 }

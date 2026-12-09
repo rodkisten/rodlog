@@ -33,7 +33,7 @@ func (sp *streamProcessor) flushTAPAssertion() error {
  sp.tapAssertionBytes=0
  terminal:=prismTerminal(sp.opts.SemanticColors,true)
  var out strings.Builder
- out.WriteString(terminal.StatusBadge("ERROR",ui.Error)+" "+strings.TrimSpace(lines[0])+"\n")
+ out.WriteString(terminal.ProcessBadge(ui.NodeJS,"ERROR",ui.Error,ui.DefaultOriginPalette())+" "+strings.TrimSpace(lines[0])+"\n")
  for _,line:=range lines[1:] {
   out.WriteString(renderTAPField(line,terminal))
  }

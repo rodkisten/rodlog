@@ -1,6 +1,9 @@
 package rodlog
 
-import "strings"
+import (
+ "strings"
+ "github.com/rodkisten/rodlog/ui"
+)
 
 const (
 	defaultResponsiveDividerWidth = 28
@@ -33,7 +36,7 @@ func responsiveDividerColor(opts Options) string {
 	// Dividers are structural chrome, not semantic information. Keep the
 	// default neutral across themes instead of inheriting blue/purple muted
 	// palettes such as Tokyo Night.
-	return "90"
+	return defaultDividerColor
 }
 
 func renderResponsiveDivider(opts Options, _ string) string {
@@ -43,5 +46,5 @@ func renderResponsiveDivider(opts Options, _ string) string {
 	}
 	// The default separator is intentionally neutral. Diagnostic severity and
 	// Docker state already carry semantic color, so the divider should recede.
-	return wrapANSI("2;"+responsiveDividerColor(opts), strings.Repeat(glyph, responsiveDividerWidth(opts)))
+	return wrapANSI(ui.Style(ui.Dim, responsiveDividerColor(opts)), strings.Repeat(glyph, responsiveDividerWidth(opts)))
 }

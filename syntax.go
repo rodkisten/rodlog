@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/alecthomas/chroma/v2/lexers"
-	"github.com/alecthomas/chroma/v2/quick"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/mattn/go-runewidth"
@@ -33,7 +32,7 @@ func SyntaxHighlightWithTheme(text, language string, theme SyntaxTheme) (string,
 	}
 
 	formatter := resolveChromaFormatter(theme.Profile)
-	if err := quick.Highlight(&out, text, language, formatter, style); err != nil {
+	if err := highlightSyntaxTokens(&out, text, language, formatter, style, theme); err != nil {
 		return text, err
 	}
 	colored := stripSyntaxBackground(out.String())
@@ -138,7 +137,7 @@ func highlightSourceLine(source, file string, theme SyntaxTheme) string {
 	}
 	source = expanded.String()
 	trimmed := strings.TrimSpace(source)
-	if strings.HasPrefix(trimmed, "//") || strings.HasPrefix(trimmed, "/*") || strings.HasPrefix(trimmed, "*/") {
+	if len(theme.Tokens)==0 && (strings.HasPrefix(trimmed, "//") || strings.HasPrefix(trimmed, "/*") || strings.HasPrefix(trimmed, "*/")) {
 		return wrapANSI("2;90", source)
 	}
 	lang := theme.Lexer

@@ -453,7 +453,7 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
   }
  }
 
- if sp.isDefaultColoredTransform() && event.Tool == GoCompiler && !ansiPattern.MatchString(text) {
+ if sp.isDefaultColoredTransform() && (event.Tool == GoCompiler || goPackageResult.MatchString(strings.TrimRight(text,"\r\n")) || ((strings.TrimSpace(text)=="PASS" || strings.TrimSpace(text)=="FAIL") && sp.goTree.active != nil)) && !ansiPattern.MatchString(text) {
   if rendered,ok:=renderGoPackageResult(text,sp.opts);ok{return sp.emitPrism(rendered)}
  }
  if sp.isDefaultColoredTransform() && event.Diagnostic == nil && !ansiPattern.MatchString(text) {
@@ -500,7 +500,7 @@ func (sp *streamProcessor) tryBufferNPMLine(text string) bool {
 	if !sp.isDefaultColoredTransform() {
 		return false
 	}
-	isNPM := sp.opts.Tool == NPM || (sp.opts.Tool == Auto && (sp.currentTool == NPM || Detect(text) == NPM))
+	isNPM := sp.opts.Tool == NPM || (sp.opts.Tool == Auto && (len(sp.npmLines) > 0 || sp.currentTool == NPM || Detect(text) == NPM))
 	if !isNPM {
 		return false
 	}

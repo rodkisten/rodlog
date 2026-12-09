@@ -35,6 +35,7 @@ func (sp *streamProcessor) flushPythonTrace()error{
  out.WriteString(terminal.StatusBadge("ERROR",ui.Error)+" "+strings.TrimSpace(lines[0])+"\n")
  for _,line:=range lines[1:]{
   clean:=strings.TrimSpace(line);role:=ui.Text
+  if strings.HasPrefix(line,"    ") && !strings.HasPrefix(clean,"File ") && strings.Trim(clean,"^~ ")!="" && !pythonException.MatchString(clean) { out.WriteString(prismSource(line,"python",sp.opts)); continue }
   if strings.HasPrefix(clean,"File "){role=ui.Location}
   if pythonException.MatchString(clean){role=ui.Error}
   out.WriteString(terminal.Render(ui.Line(ui.Diagnostic,role,ui.Span{Text:line})))

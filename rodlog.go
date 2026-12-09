@@ -415,7 +415,13 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 		}
 	}
 
-	if sp.isDefaultColoredTransform() && event.Tool == Vitest && !ansiPattern.MatchString(text) {
+	if sp.isDefaultColoredTransform() && event.Tool == NodeTest && event.Diagnostic == nil {
+  if rendered, ok := renderPrismTAP(text,sp.opts); ok {
+   _,err:=io.WriteString(sp.dst,rendered)
+   return err
+  }
+ }
+ if sp.isDefaultColoredTransform() && event.Tool == Vitest && !ansiPattern.MatchString(text) {
   if rendered, ok := renderPrismVitestResult(text, sp.opts); ok {
    _, err := io.WriteString(sp.dst, rendered)
    return err

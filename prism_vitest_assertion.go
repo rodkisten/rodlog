@@ -33,7 +33,7 @@ func (sp *streamProcessor) flushVitestAssertion() error {
  sp.vitestAssertionBytes=0
  terminal:=prismTerminal(sp.opts.SemanticColors,true)
  var out strings.Builder
- out.WriteString(terminal.Badge("ERROR",ui.Error,1)+" "+strings.TrimSpace(lines[0])+"\n")
+ out.WriteString(terminal.StatusBadge("ERROR",ui.Error)+" "+strings.TrimSpace(lines[0])+"\n")
  for _, line:=range lines[1:] {
   clean:=strings.TrimSpace(line)
   role:=ui.Text

@@ -4,6 +4,8 @@ import (
  "fmt"
  "io"
  "sort"
+ "encoding/json"
+ "sync"
 
  "github.com/alecthomas/chroma/v2"
  "github.com/alecthomas/chroma/v2/formatters"
@@ -25,7 +27,30 @@ var syntaxTokenRoles = map[string]chroma.TokenType{
  "constant": chroma.NameConstant,
 }
 
+// Bound the cache so library callers cannot retain unlimited custom themes.
+var syntaxStyleCache struct {
+ sync.Mutex
+ entries map[string]*chroma.Style
+}
+
 func syntaxOverrideStyle(theme SyntaxTheme) (*chroma.Style, error) {
+ if len(theme.Tokens)==0 { return nil,nil }
+ encoded,err:=json.Marshal(theme)
+ if err!=nil { return nil,err }
+ key:=string(encoded)
+ syntaxStyleCache.Lock()
+ defer syntaxStyleCache.Unlock()
+ if cached:=syntaxStyleCache.entries[key];cached!=nil { return cached,nil }
+ style,err:=buildSyntaxOverrideStyle(theme)
+ if err!=nil { return nil,err }
+ if len(syntaxStyleCache.entries)>=64 || syntaxStyleCache.entries==nil {
+  syntaxStyleCache.entries=make(map[string]*chroma.Style)
+ }
+ syntaxStyleCache.entries[key]=style
+ return style,nil
+}
+
+func buildSyntaxOverrideStyle(theme SyntaxTheme) (*chroma.Style, error) {
  if len(theme.Tokens)==0 { return nil,nil }
  name := theme.Style
  if name=="" { name="monokai" }

@@ -32,7 +32,7 @@ func (sp *streamProcessor) flushRustText()error{
  if m[1]=="warning"{role,level=ui.Warning,Warning}
  terminal:=prismTerminal(sp.opts.SemanticColors,true)
  var out strings.Builder
- out.WriteString(terminal.Badge(strings.ToUpper(m[1]),role,1)+" "+m[2]+": "+m[3]+"\n")
+ out.WriteString(terminal.StatusBadge(strings.ToUpper(m[1]),role)+" "+m[2]+": "+m[3]+"\n")
  for _,line:=range lines[1:]{
   clean:=strings.TrimSpace(line);r:=ui.Text
   if strings.HasPrefix(clean,"-->") || strings.HasPrefix(clean,":::"){r=ui.Location}

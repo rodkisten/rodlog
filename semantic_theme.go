@@ -56,6 +56,37 @@ func ParseSemanticColors(input SemanticColors) (SemanticColors, error) {
  return input, nil
 }
 
+// SemanticRole identifies intent independently of terminal encoding.
+type SemanticRole string
+
+const (
+ RoleError SemanticRole = "error"
+ RoleWarning SemanticRole = "warning"
+ RoleSuccess SemanticRole = "success"
+ RoleInfo SemanticRole = "info"
+ RoleMuted SemanticRole = "muted"
+ RoleCode SemanticRole = "code"
+ RoleLocation SemanticRole = "location"
+ RoleLink SemanticRole = "link"
+ RoleBorder SemanticRole = "border"
+)
+
+// Style resolves a semantic role using the configured theme or legacy defaults.
+func (colors SemanticColors) Style(role SemanticRole) string {
+ switch role {
+ case RoleError: return semanticColor(colors.Error,"31")
+ case RoleWarning: return semanticColor(colors.Warning,"33")
+ case RoleSuccess: return semanticColor(colors.Success,"32")
+ case RoleInfo: return semanticColor(colors.Info,"36")
+ case RoleMuted: return semanticColor(colors.Muted,"2")
+ case RoleCode: return semanticColor(colors.Code,"35")
+ case RoleLocation: return semanticColor(colors.Location,"36")
+ case RoleLink: return "4;"+colors.Style(RoleLocation)
+ case RoleBorder: return semanticColor(colors.Muted,"37")
+ default: return ""
+ }
+}
+
 func semanticRuleColor(original string, colors SemanticColors) string {
 	switch original {
 	case "info":

@@ -439,8 +439,7 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 
 	if sp.isDefaultColoredTransform() && event.Diagnostic == nil && !ansiPattern.MatchString(text) {
   if rendered,ok:=renderPrismPackages(text,event.Tool,sp.opts);ok{
-   _,err:=io.WriteString(sp.dst,rendered)
-   return err
+   return sp.emitPrism(rendered)
   }
  }
  if sp.isDefaultColoredTransform() && (event.Tool == NodeTest || sp.testSummary.tapActive) && event.Diagnostic == nil && !ansiPattern.MatchString(text) {
@@ -450,8 +449,7 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
  }
  if sp.isDefaultColoredTransform() && event.Tool == Vitest && !ansiPattern.MatchString(text) {
   if rendered, ok := renderPrismVitestResult(text, sp.opts); ok {
-   _, err := io.WriteString(sp.dst, rendered)
-   return err
+   return sp.emitPrism(rendered)
   }
  }
 
@@ -460,8 +458,7 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
  }
  if sp.isDefaultColoredTransform() && event.Diagnostic == nil && !ansiPattern.MatchString(text) {
   if rendered, ok := sp.goTree.render(text,sp.opts); ok {
-   _, err := io.WriteString(sp.dst, rendered)
-   return err
+   return sp.emitPrism(rendered)
   }
  }
 

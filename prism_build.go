@@ -19,7 +19,7 @@ func renderPrismBuild(text string, opts Options) (string, bool) {
   if event.Level == Error { role = ui.Error }
   label, rest, ok := strings.Cut(text," ")
   if !ok { return text,false }
-  return terminal.Badge(label+strings.Repeat(" ",7-len(label)),role,1)+" "+rest,true
+  return terminal.StatusBadge(label,role)+" "+rest,true
  default:
   return text,false
  }

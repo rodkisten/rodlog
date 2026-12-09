@@ -37,6 +37,7 @@ func prismProcessBadge(opts Options,origin ui.Origin,label string,role ui.Role) 
 // prismOriginPalette overlays caller settings without mutating shared defaults.
 func prismOriginPalette(opts Options) ui.OriginPalette {
  palette:=ui.DefaultOriginPalette()
+ for origin,style:=range opts.SemanticColors.OriginColors {if style!="" {palette[ui.Origin(origin)]=style}}
  for origin,style:=range opts.OriginColors {if style!="" {palette[ui.Origin(origin)]=style}}
  return palette
 }

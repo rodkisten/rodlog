@@ -351,7 +351,10 @@ func renderDockerNestedStep(number, child int, elapsed string, tool, baseTool To
 	// ANSI-aware wrapping preserves SGR colors and OSC8 hyperlinks emitted by
 	// nested tool renderers. Never strip/re-highlight here: Docker owns only
 	// hierarchy and indentation, while pnpm/TypeScript own their semantics.
-	wrapped := ansi.Wrap(styled, 54, "/:@")
+	width := 54
+ if opts.ViewportWidth > 0 { width = max(1, opts.ViewportWidth - max(ansi.StringWidth(prefix)+2,5)) }
+ if opts.ViewportWidth > 0 && ansi.StringWidth(prefix)+2 >= opts.ViewportWidth-8 { prefix += "\n"+wrapANSI("2", "│    "); if opts.ASCIISymbols { prefix = strings.ReplaceAll(prefix,"│","|") }; width = max(1,opts.ViewportWidth-7) }
+ wrapped := ansi.Wrap(styled, width, "/:@")
 	lines := strings.Split(wrapped, "\n")
 
 	var out strings.Builder
@@ -477,8 +480,8 @@ func renderDockerInstruction(command string, opts Options) string {
 		width := 48
 		if opts.ViewportWidth > 0 {
 			width = opts.ViewportWidth - 12
-			if width < 24 {
-				width = 24
+			if width < 8 {
+				width = 8
 			}
 			if width > 68 {
 				width = 68
@@ -525,7 +528,9 @@ func renderDockerInstruction(command string, opts Options) string {
 	}
 
 	var out strings.Builder
-	for i, line := range wrapDockerPlain(command, 54) {
+	width := 54
+ if opts.ViewportWidth > 0 { width = max(1,opts.ViewportWidth-3) }
+ for i, line := range wrapDockerPlain(command, width) {
 		prefix := "├─ "
 		if opts.ASCIISymbols {
 			prefix = "+- "
@@ -549,8 +554,8 @@ func wrapShellANSIWords(text string, width int) []string {
 	if text == "" {
 		return nil
 	}
-	if width < 16 {
-		width = 16
+	if width < 1 {
+		width = 1
 	}
 
 	words := strings.Fields(text)

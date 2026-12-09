@@ -34,6 +34,7 @@ func (sp *streamProcessor) flushRustText()error{
  var out strings.Builder
  out.WriteString(terminal.StatusBadge(strings.ToUpper(m[1]),role)+" "+m[2]+": "+m[3]+"\n")
  for _,line:=range lines[1:]{
+  if rustSourceRow.MatchString(strings.TrimRight(line,"\r\n")) { out.WriteString(prismSource(line,"rust",sp.opts)); continue }
   clean:=strings.TrimSpace(line);r:=ui.Text
   if strings.HasPrefix(clean,"-->") || strings.HasPrefix(clean,":::"){r=ui.Location}
   if strings.HasPrefix(clean,"= help:"){r=ui.Success}

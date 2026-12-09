@@ -26,10 +26,10 @@ func renderPrismPackages(text string, tool Tool, opts Options)(string,bool){
    spans=append(spans,ui.Span{Text:label+" ",Role:ui.Text},ui.Span{Text:m[i+1],Role:countRole})
   }
   if m[5]!=""{spans=append(spans,ui.Span{Text:", ",Role:ui.Muted},ui.Span{Text:"done",Role:ui.Success})}
-  return terminal.Render(ui.Line(ui.Progress,ui.Text,spans...))+text[len(clean):],true
+  return terminal.OriginBadge(ui.PNPM,ui.DefaultOriginPalette())+" "+terminal.Render(ui.Line(ui.Progress,ui.Text,spans...))+text[len(clean):],true
  case tool==PNPM && strings.HasPrefix(clean,"Done in "):role=ui.Success
  case tool==NPM && npmInstallResult.MatchString(clean):role=ui.Success
  default:return text,false
  }
- return terminal.Render(ui.ProgressLine("",clean,role))+text[len(clean):],true
+ return terminal.ProcessBadge(prismOrigin(tool),"SUCCESS",role,ui.DefaultOriginPalette())+" "+terminal.Render(ui.ProgressLine("",clean,role))+text[len(clean):],true
 }

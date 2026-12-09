@@ -69,6 +69,8 @@ const (
  RoleLocation SemanticRole = "location"
  RoleLink SemanticRole = "link"
  RoleBorder SemanticRole = "border"
+ RoleMutedLocation SemanticRole = "muted-location"
+ RoleSubtle SemanticRole = "subtle"
 )
 
 // Style resolves a semantic role using the configured theme or legacy defaults.
@@ -83,6 +85,8 @@ func (colors SemanticColors) Style(role SemanticRole) string {
  case RoleLocation: return semanticColor(colors.Location,"36")
  case RoleLink: return "4;"+colors.Style(RoleLocation)
  case RoleBorder: return semanticColor(colors.Muted,"37")
+ case RoleMutedLocation: return semanticColor(colors.Location,"2")
+ case RoleSubtle: return semanticColor(colors.Muted,"90")
  default: return ""
  }
 }

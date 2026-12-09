@@ -11,6 +11,7 @@ import (
 )
 
 type fileConfig struct {
+	Palette rodlog.NamedPalette `toml:"palette"`
 	Mode      string                 `toml:"mode"`
 	Tool      string                 `toml:"tool"`
 	Color     string                 `toml:"color"`

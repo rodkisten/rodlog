@@ -62,6 +62,7 @@ type dockerBuildSteps struct {
 	composeMaxName int
 	lastKey        string
  visibleKey string
+ downloadBatches map[string]*dockerDownloadBatch
 	next           int
 	separator      string
 	colors         DockerColors
@@ -86,7 +87,7 @@ func newDockerBuildSteps() *dockerBuildSteps {
 }
 
 func (s *dockerBuildSteps) flushPending() string {
-	if s == nil || len(s.pnpmSessions) == 0 {
+	if s == nil {
 		return ""
 	}
 
@@ -97,6 +98,7 @@ func (s *dockerBuildSteps) flushPending() string {
 			if stepNumber != number {
 				continue
 			}
+			out.WriteString(s.flushDownloads(key))
 			if session := s.pnpmSessions[key]; session != nil {
 				out.WriteString(s.labelSessionOutput(key, session.flushPending(s.opts)))
 				delete(s.pnpmSessions, key)
@@ -119,6 +121,7 @@ func (s *dockerBuildSteps) format(text string) (string, bool) {
 		s.next = 0
 		s.lastKey = ""
  s.visibleKey = ""
+ clear(s.downloadBatches)
 		return text, true
 	}
 
@@ -145,9 +148,9 @@ func (s *dockerBuildSteps) format(text string) (string, bool) {
 			statusText := s.renderStatus(m[2])
 			stepLabel := wrapANSI("2", fmt.Sprintf("STEP %d", number))
 			duration := renderDurationSuffix(m[3], s.opts)
-			prefix := ""
+			prefix := s.flushDownloads(m[1])
 			if session := s.pnpmSessions[m[1]]; session != nil {
-				prefix = s.labelSessionOutput(m[1], session.flushPending(s.opts))
+				prefix += s.labelSessionOutput(m[1], session.flushPending(s.opts))
 				delete(s.pnpmSessions, m[1])
 			}
 			branch := "╰─"
@@ -278,6 +281,8 @@ func (s *dockerBuildSteps) tryFormatHeader(text string) (string, bool) {
 func (s *dockerBuildSteps) formatChildLine(key, elapsed, rawBody string) string {
 	number := s.numbers[key]
 	body := strings.TrimSpace(rawBody)
+ if rendered, handled := s.collectDownload(key, body); handled { return rendered }
+ pending := s.flushDownloads(key)
 
 	baseTool := s.stepTools[key]
 	if baseTool == "" {
@@ -306,7 +311,7 @@ func (s *dockerBuildSteps) formatChildLine(key, elapsed, rawBody string) string 
 		}
 		if detected == PNPM || detected == Generic || tool == PNPM {
 			if rendered, handled := session.consume(body, s.opts); handled {
-				return s.labelSessionOutput(key, rendered)
+				return pending + s.labelSessionOutput(key, rendered)
 			}
 		}
 	}
@@ -315,11 +320,11 @@ func (s *dockerBuildSteps) formatChildLine(key, elapsed, rawBody string) string 
 	child := s.children[key]
 
 	if diag := parseNestedDockerDiagnostic(tool, body); diag != nil && s.opts.Mode == Transform {
-		return renderDockerNestedDiagnostic(number, child, elapsed, tool, baseTool, diag, s.opts)
+		return pending + renderDockerNestedDiagnostic(number, child, elapsed, tool, baseTool, diag, s.opts)
 	}
 
 	rendered := renderDockerNestedBody(tool, body, s.opts)
-	return renderDockerNestedStep(number, child, elapsed, tool, baseTool, rendered, s.opts)
+	return pending + renderDockerNestedStep(number, child, elapsed, tool, baseTool, rendered, s.opts)
 }
 
 func renderDockerNestedStep(number, child int, elapsed string, tool, baseTool Tool, rendered string, opts Options) string {

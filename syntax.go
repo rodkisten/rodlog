@@ -1,6 +1,7 @@
 package rodlog
 
 import (
+ "github.com/rodkisten/rodlog/ui"
 	"encoding/json"
 	"regexp"
 	"strings"
@@ -138,7 +139,7 @@ func highlightSourceLine(source, file string, theme SyntaxTheme) string {
 	source = expanded.String()
 	trimmed := strings.TrimSpace(source)
 	if len(theme.Tokens)==0 && (strings.HasPrefix(trimmed, "//") || strings.HasPrefix(trimmed, "/*") || strings.HasPrefix(trimmed, "*/")) {
-		return wrapANSI("2;90", source)
+		return wrapANSI(ui.Style(ui.Dim, (SemanticColors{}).Style(RoleSubtle)), source)
 	}
 	lang := theme.Lexer
 	if lang == "" {

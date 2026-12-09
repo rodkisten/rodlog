@@ -429,7 +429,13 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 		}
 	}
 
-	if sp.isDefaultColoredTransform() && event.Tool == NodeTest && event.Diagnostic == nil {
+	if sp.isDefaultColoredTransform() && event.Diagnostic == nil && !ansiPattern.MatchString(text) {
+  if rendered,ok:=renderPrismPackages(text,event.Tool,sp.opts);ok{
+   _,err:=io.WriteString(sp.dst,rendered)
+   return err
+  }
+ }
+ if sp.isDefaultColoredTransform() && event.Tool == NodeTest && event.Diagnostic == nil {
   if rendered, ok := renderPrismTAP(text,sp.opts); ok {
    _,err:=io.WriteString(sp.dst,rendered)
    return err

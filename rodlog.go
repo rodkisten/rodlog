@@ -66,6 +66,8 @@ type Event struct {
 }
 
 type Options struct {
+ // OriginColors overrides Chroma origin SGR styles independently of severity.
+ OriginColors map[string]string
 	Mode               Mode
 	Tool               Tool
 	Color              bool

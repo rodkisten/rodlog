@@ -157,14 +157,14 @@ func (s *dockerBuildSteps) format(text string) (string, bool) {
 			if s.opts.ASCIISymbols {
 				branch = "\\-"
 			}
-			return prefix + fmt.Sprintf(
+			return prefix + s.labelSessionOutput(m[1], fmt.Sprintf(
 				"%s %s %s  %s%s\n",
 				wrapANSI("2", branch),
 				wrapANSI(s.statusColor(m[2]), symbol),
 				stepLabel,
 				statusText,
 				duration,
-			), true
+			)), true
 		}
 	}
 
@@ -320,11 +320,11 @@ func (s *dockerBuildSteps) formatChildLine(key, elapsed, rawBody string) string 
 	child := s.children[key]
 
 	if diag := parseNestedDockerDiagnostic(tool, body); diag != nil && s.opts.Mode == Transform {
-		return pending + renderDockerNestedDiagnostic(number, child, elapsed, tool, baseTool, diag, s.opts)
+		return pending + s.labelSessionOutput(key, renderDockerNestedDiagnostic(number, child, elapsed, tool, baseTool, diag, s.opts))
 	}
 
 	rendered := renderDockerNestedBody(tool, body, s.opts)
-	return pending + renderDockerNestedStep(number, child, elapsed, tool, baseTool, rendered, s.opts)
+	return pending + s.labelSessionOutput(key, renderDockerNestedStep(number, child, elapsed, tool, baseTool, rendered, s.opts))
 }
 
 func renderDockerNestedStep(number, child int, elapsed string, tool, baseTool Tool, rendered string, opts Options) string {

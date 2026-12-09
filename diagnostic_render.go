@@ -137,7 +137,7 @@ func renderDiagnosticWithDetail(d *Diagnostic, colors SemanticColors, icons Diag
 		}
 		if hiddenMessageLines > 0 {
 			fmt.Fprintf(&out, "  %s\n",
-				wrapANSI("2", diagnosticCount(hiddenMessageLines, "more compiler line")+" · --detail=verbose"),
+				wrapANSI(ui.Dim, diagnosticCount(hiddenMessageLines, "more compiler line")+" · --detail=verbose"),
 			)
 		}
 	}
@@ -244,22 +244,22 @@ func renderQuickFixes(out *strings.Builder, d *Diagnostic, colors SemanticColors
 			if location != "" {
 				fmt.Fprintf(out, "    %s %s\n",
 					wrapANSI(colors.Style(RoleLocation), icons.Location),
-					wrapANSI("2", location),
+					wrapANSI(ui.Dim, location),
 				)
 			}
 			renderFixTextChange(out, change, colors, theme)
 		}
 
 		if changeLimit < len(fix.Changes) {
-			fmt.Fprintf(out, "    %s\n", wrapANSI("2", diagnosticCount(len(fix.Changes)-changeLimit, "more edit")))
+			fmt.Fprintf(out, "    %s\n", wrapANSI(ui.Dim, diagnosticCount(len(fix.Changes)-changeLimit, "more edit")))
 		}
 	}
 	if limit < len(fixes) {
-		fmt.Fprintf(out, "  %s\n", wrapANSI("2", diagnosticCount(len(fixes)-limit, "more quick fix")+" · --detail=verbose"))
+		fmt.Fprintf(out, "  %s\n", wrapANSI(ui.Dim, diagnosticCount(len(fixes)-limit, "more quick fix")+" · --detail=verbose"))
 	}
 	if hiddenLowConfidence > 0 {
 		fmt.Fprintf(out, "  %s\n",
-			wrapANSI("2", diagnosticCount(hiddenLowConfidence, "low-confidence quick fix")+" hidden · --detail=verbose"),
+			wrapANSI(ui.Dim, diagnosticCount(hiddenLowConfidence, "low-confidence quick fix")+" hidden · --detail=verbose"),
 		)
 	}
 }
@@ -394,7 +394,7 @@ func renderRelatedDiagnostics(out *strings.Builder, parent *Diagnostic, colors S
 		if len(candidates) > 1 {
 			fmt.Fprintf(out, "  %s %s\n",
 				wrapANSI(colors.Style(RoleWarning), icons.Candidate),
-				wrapANSI("1", diagnosticCount(len(candidates), "candidate signature")),
+				wrapANSI(ui.Bold, diagnosticCount(len(candidates), "candidate signature")),
 			)
 			doc := ""
 			for i, item := range candidates {
@@ -406,7 +406,7 @@ func renderRelatedDiagnostics(out *strings.Builder, parent *Diagnostic, colors S
 				if loc := formatDiagnosticLocation(item); loc != "" {
 					fmt.Fprintf(out, "       %s %s\n",
 						wrapANSI(colors.Style(RoleLocation), icons.Location),
-						wrapANSI("2", loc),
+						wrapANSI(ui.Dim, loc),
 					)
 				}
 				if doc == "" && item.Documentation != "" {
@@ -414,7 +414,7 @@ func renderRelatedDiagnostics(out *strings.Builder, parent *Diagnostic, colors S
 				}
 			}
 			if doc != "" {
-				fmt.Fprintf(out, "    %s %s\n", wrapANSI(colors.Style(RoleInfo), icons.Documentation), wrapANSI("2", doc))
+				fmt.Fprintf(out, "    %s %s\n", wrapANSI(colors.Style(RoleInfo), icons.Documentation), wrapANSI(ui.Dim, doc))
 			}
 			for _, item := range related {
 				if strings.Contains(strings.ToLower(item.Message), "resolved or recovery signature") {
@@ -483,20 +483,20 @@ func renderRelatedDiagnostics(out *strings.Builder, parent *Diagnostic, colors S
 			}
 			fmt.Fprintf(out, "  %s %s", wrapANSI(colors.Style(RoleInfo), icons.Definition), label)
 			if location != "" {
-				fmt.Fprintf(out, "  %s %s", wrapANSI(colors.Style(RoleLocation), icons.Location), wrapANSI("2", location))
+				fmt.Fprintf(out, "  %s %s", wrapANSI(colors.Style(RoleLocation), icons.Location), wrapANSI(ui.Dim, location))
 			}
 			out.WriteByte('\n')
 			fmt.Fprintf(out, "    %s %s\n", wrapANSI(colors.Style(RoleInfo), icons.Signature), renderSignatureFocusWithDetail(item, colors, theme, detail))
 			renderSignatureFocusHint(out, item, colors, icons)
 			if item.Documentation != "" && detail != DetailCompact {
-				fmt.Fprintf(out, "    %s %s\n", wrapANSI(colors.Style(RoleInfo), icons.Documentation), wrapANSI("2", item.Documentation))
+				fmt.Fprintf(out, "    %s %s\n", wrapANSI(colors.Style(RoleInfo), icons.Documentation), wrapANSI(ui.Dim, item.Documentation))
 			}
 			continue
 		}
 
 		fmt.Fprintf(out, "  %s", wrapANSI(colors.Style(RoleInfo), icons.Related))
 		if location != "" {
-			fmt.Fprintf(out, " %s %s", wrapANSI(colors.Style(RoleLocation), icons.Location), wrapANSI("2", location))
+			fmt.Fprintf(out, " %s %s", wrapANSI(colors.Style(RoleLocation), icons.Location), wrapANSI(ui.Dim, location))
 		}
 		if item.Message != "" {
 			fmt.Fprintf(out, "  %s", item.Message)
@@ -504,7 +504,7 @@ func renderRelatedDiagnostics(out *strings.Builder, parent *Diagnostic, colors S
 		out.WriteByte('\n')
 	}
 	if hidden > 0 {
-		fmt.Fprintf(out, "  %s %s\n", wrapANSI("2", "…"), wrapANSI("2", diagnosticCount(hidden, "more related detail")+" · --detail=verbose"))
+		fmt.Fprintf(out, "  %s %s\n", wrapANSI(ui.Dim, "…"), wrapANSI(ui.Dim, diagnosticCount(hidden, "more related detail")+" · --detail=verbose"))
 	}
 }
 
@@ -569,7 +569,7 @@ func renderSignatureFocus(item *Diagnostic, colors SemanticColors, theme SyntaxT
 	prefix := highlightSourceLine(plain[:start], "signature.ts", theme)
 	focus := highlightSourceLine(plain[start:end], "signature.ts", theme)
 	suffix := highlightSourceLine(plain[end:], "signature.ts", theme)
-	focus = wrapANSI("1;4;"+colors.Style(RoleError), ansiPattern.ReplaceAllString(focus, ""))
+	focus = wrapANSI(ui.Style(ui.Bold, ui.Underline, colors.Style(RoleError)), ansiPattern.ReplaceAllString(focus, ""))
 	return prefix + focus + suffix
 }
 
@@ -583,7 +583,7 @@ func renderSignatureFocusHint(out *strings.Builder, item *Diagnostic, colors Sem
 	}
 	fmt.Fprintf(out, "      %s %s\n",
 		wrapANSI(colors.Style(RoleError), icons.Explanation),
-		wrapANSI("2", label),
+		wrapANSI(ui.Dim, label),
 	)
 }
 
@@ -685,7 +685,7 @@ func highlightTypeDifference(expected, received string, colors SemanticColors) (
 		suffix++
 	}
 	render := func(value []rune, color string) string {
-		return wrapANSI("2", string(value[:prefix])) + wrapANSI("1;"+color, string(value[prefix:len(value)-suffix])) + wrapANSI("2", string(value[len(value)-suffix:]))
+		return wrapANSI(ui.Dim, string(value[:prefix])) + wrapANSI(ui.Style(ui.Bold, color), string(value[prefix:len(value)-suffix])) + wrapANSI(ui.Dim, string(value[len(value)-suffix:]))
 	}
 	return render(a, colors.Style(RoleSuccess)), render(b, colors.Style(RoleError))
 }

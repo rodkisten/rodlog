@@ -16,8 +16,11 @@ func (s *prismSpacing) apply(out []byte) []byte {
  if len(out)==0 { return out }
  clean := strings.TrimSpace(ansi.Strip(string(out)))
  block := json.Valid([]byte(clean)) && (strings.HasPrefix(clean,"{") || strings.HasPrefix(clean,"["))
+ first:=strings.SplitN(string(out),"\n",2)[0]
+ match:=prismPill.FindStringSubmatch(first)
+ diagnostic:=len(match)>1 && (match[1]=="ERROR" || match[1]=="WARNING" || match[1]=="WARN" || match[1]=="FATAL") && strings.Contains(strings.TrimRight(string(out),"\r\n"),"\n")
  var b strings.Builder
- if block && s.hasOutput && !s.blank { b.WriteByte('\n') }
+ if (block || (diagnostic && !s.previousPill)) && s.hasOutput && !s.blank { b.WriteByte('\n') }
  for _, line := range strings.SplitAfter(string(out),"\n") {
   if line=="" { continue }
   pill := prismPill.MatchString(line)

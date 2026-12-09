@@ -8,10 +8,10 @@ import (
 // BadgeStyle decorates a normalized semantic foreground using bold reverse video.
 // It does not change the underlying text or add padding to literal log streams.
 func BadgeStyle(foreground string) string {
- if foreground == "" || foreground == "2" {
+ if foreground == "" || foreground == Dim {
   foreground = "37"
  }
- return foreground + ";1;7"
+ return Style(foreground, Bold, Reverse)
 }
 
 // Badge renders a standalone visual label with optional symmetric padding.

@@ -94,18 +94,18 @@ func presetRules(tool Tool, p SemanticPreset) []highlightRule {
 	}
 	sort.Strings(names)
 	for _, name := range names {
-		color := "36"
+		color := RoleLocation
 		switch name {
 		case "error_code":
-			color = "31"
+			color = RoleError
 		case "environment":
-			color = "35"
+			color = RoleCode
 		case "scope":
-			color = "33"
+			color = RoleWarning
 		case "package", "path", "type":
-			color = "36"
+			color = RoleLocation
 		case "value":
-			color = "35"
+			color = RoleCode
 		}
 		rules = append(rules, highlightRule{expression: regexp.MustCompile(tokens[name]), color: color, priority: 12})
 	}
@@ -116,7 +116,7 @@ func HighlightWithPreset(line string, tool Tool, p SemanticPreset, palette Seman
 	rules := append([]highlightRule{}, presetRules(tool, p)...)
 	rules = append(rules, diagnosticRules...)
 	if tool == TypeScript {
-		rules = append(rules, highlightRule{expression: regexp.MustCompile(`\x27[^\x27\r\n]+\x27`), color: "35", priority: 11})
+		rules = append(rules, highlightRule{expression: regexp.MustCompile(`\x27[^\x27\r\n]+\x27`), color: RoleCode, priority: 11})
 	}
 	return highlightWithRules(line, palette, rules)
 }

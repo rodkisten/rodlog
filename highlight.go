@@ -13,7 +13,7 @@ const (
 
 type highlightRule struct {
 	expression *regexp.Regexp
-	color      string
+	color      SemanticRole
 	priority   int
 }
 
@@ -24,77 +24,77 @@ type highlightSpan struct {
 }
 
 var diagnosticRules = []highlightRule{
- {expression: regexp.MustCompile(`^\s*--- PASS:`), color: "32", priority: 20},
- {expression: regexp.MustCompile(`^\s*--- FAIL:`), color: "31", priority: 20},
- {expression: regexp.MustCompile(`^\s*--- SKIP:`), color: "33", priority: 20},
+ {expression: regexp.MustCompile(`^\s*--- PASS:`), color: RoleSuccess, priority: 20},
+ {expression: regexp.MustCompile(`^\s*--- FAIL:`), color: RoleError, priority: 20},
+ {expression: regexp.MustCompile(`^\s*--- SKIP:`), color: RoleWarning, priority: 20},
 	{
 		expression: regexp.MustCompile(`^\s*(?:INFO|NOTICE)\b`),
-		color: "info",
+		color: RoleInfo,
 		priority: 13,
 	},
 	{
 		expression: regexp.MustCompile(`^\s*(?:DEBUG|TRACE)\b`),
-		color: "2",
+		color: RoleMuted,
 		priority: 13,
 	},
 	{
 		expression: regexp.MustCompile(`\b(?:ERESOLVE|ENOENT|EACCES|EPERM|EADDRINUSE|ECONNREFUSED|ETIMEDOUT|ENOMEM|SIGKILL|SIGTERM|OOMKilled|PERMISSION_DENIED|UNAUTHENTICATED|DEADLINE_EXCEEDED)\b`),
-		color:      "31",
+		color:      RoleError,
 		priority:   12,
 	},
 	{
 		expression: regexp.MustCompile(`\bTS[0-9]{4,5}\b|\berror\[E[0-9]{4}\]\b|\b(?:panic|fatal error):`),
-		color:      "35",
+		color:      RoleCode,
 		priority:   11,
 	},
 	{
 		expression: regexp.MustCompile(`\bexit(?:ed with)? code[:\s]+[1-9][0-9]*\b|\bHTTP[/\s]+[45][0-9]{2}\b|\bstatus[:\s]+[45][0-9]{2}\b`),
-		color:      "31",
+		color:      RoleError,
 		priority:   10,
 	},
 	{
 		expression: regexp.MustCompile(`(?:[[:alnum:]_@./-]+)\.(?:[cm]?[tj]sx?|py|go|rs|json|ya?ml|toml|sh|sql|css|html|md):[0-9]+(?::[0-9]+)?`),
-		color:      "36",
+		color:      RoleLocation,
 		priority:   9,
 	},
 	{
 		expression: regexp.MustCompile(`(?:[[:alnum:]_@./-]+)\.(?:[cm]?[tj]sx?|py|go|rs)\([0-9]+,[0-9]+\)`),
-		color:      "4;36",
+		color:      RoleLink,
 		priority:   9,
 	},
 	{
 		expression: regexp.MustCompile(`\b(?:ERROR|Error|error|FAILED|Failed|failed|FAILURE|Failure|FATAL|Fatal)\b|ERR!`),
-		color:      "31",
+		color:      RoleError,
 		priority:   8,
 	},
 	{
 		expression: regexp.MustCompile(`\b(?:WARN|WARNING|Warning|warning|DEPRECATED|Deprecated|deprecated)\b`),
-		color:      "33",
+		color:      RoleWarning,
 		priority:   7,
 	},
 	{
 		expression: regexp.MustCompile(`https?://[^\s"'<>()\]]+`),
-		color:      "4;36",
+		color:      RoleLink,
 		priority:   7,
 	},
 	{
 		expression: regexp.MustCompile(`\b(?:SUCCESS|Success|success|PASSED|Passed|passed|DONE|Done|done|CACHED|Healthy)\b`),
-		color:      "32",
+		color:      RoleSuccess,
 		priority:   6,
 	},
 	{
 		expression: regexp.MustCompile(`\b(?:FROM|WORKDIR|COPY|RUN|ADD|ARG|ENV|ENTRYPOINT|CMD|EXPOSE|VOLUME|USER|HEALTHCHECK|SHELL)\b`),
-		color:      "36",
+		color:      RoleLocation,
 		priority:   4,
 	},
 	{
 		expression: regexp.MustCompile(`\b[0-9]+(?:\.[0-9]+)?(?:ms|s|m|KB|MB|GB|KiB|MiB|GiB)\b`),
-		color:      "2",
+		color:      RoleMuted,
 		priority:   3,
 	},
 	{
 		expression: regexp.MustCompile(`\b(?:npm|npx|pnpm|yarn|bun|node|tsc|vitest|jest|playwright|vite|esbuild|tsdown|go|cargo|rustc|python|uv|ruff|docker|kubectl|terraform|gcloud|wrangler|git|gh)\b`),
-		color:      "2",
+		color:      RoleMuted,
 		priority:   2,
 	},
 }
@@ -120,7 +120,7 @@ func highlightWithRules(s string, palette SemanticColors, rules []highlightRule)
 		if rule.expression == nil {
 			continue
 		}
-		color := semanticRuleColor(rule.color, palette)
+		color := palette.Style(rule.color)
 		if color == "" {
 			continue
 		}

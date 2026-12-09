@@ -319,13 +319,13 @@ func collapseShellSpans(spans []shellSemanticSpan) []shellSemanticSpan {
 func styleShellSemantic(text string, kind shellSemanticKind, opts Options) string {
 	switch kind {
 	case shellSemanticCommand:
-		return wrapANSI("1;"+semanticColor(opts.SemanticColors.Info, "36"), text)
+		return wrapANSI(ui.Style(ui.Bold, opts.SemanticColors.Style(RoleInfo)), text)
 	case shellSemanticAction:
-		return wrapANSI("1;"+semanticColor(opts.SemanticColors.Success, "32"), text)
+		return wrapANSI(ui.Style(ui.Bold, opts.SemanticColors.Style(RoleSuccess)), text)
 	case shellSemanticFlag:
-		return wrapANSI(semanticColor(opts.SemanticColors.Code, "35"), text)
+		return wrapANSI(opts.SemanticColors.Style(RoleCode), text)
 	case shellSemanticOperator:
-		return wrapANSI("1;"+semanticColor(opts.SemanticColors.Code, "35"), text)
+		return wrapANSI(ui.Style(ui.Bold, opts.SemanticColors.Style(RoleCode)), text)
 	default:
 		return text
 	}

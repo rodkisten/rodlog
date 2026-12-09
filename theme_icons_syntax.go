@@ -29,6 +29,7 @@ type DiagnosticIcons struct {
 }
 
 type SyntaxTheme struct {
+ Tokens map[string]string `toml:"tokens"`
 	Style   string `toml:"style"`
 	Profile string `toml:"profile"`
 	Lexer   string `toml:"lexer"`
@@ -264,6 +265,7 @@ func ParseDiagnosticIcons(input DiagnosticIcons) (DiagnosticIcons, error) {
 }
 
 func ParseSyntaxTheme(input SyntaxTheme) (SyntaxTheme, error) {
+ if _, err := syntaxOverrideStyle(input); err != nil { return SyntaxTheme{}, err }
 	if input.Style != "" {
 		if strings.TrimSpace(input.Style) != input.Style || styles.Get(input.Style) == nil {
 			return SyntaxTheme{}, fmt.Errorf("syntax.style: unknown Chroma style %q", input.Style)

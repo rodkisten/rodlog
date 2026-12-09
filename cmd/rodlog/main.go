@@ -203,13 +203,43 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	enableColor := *color == "always" || (*color == "auto" && os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb" && isTerminal(stdout))
 
+	palette, paletteErr := rodlog.ResolvePalette(config.Palette)
+	if paletteErr != nil {
+		fmt.Fprintln(stderr, paletteErr)
+		return 2
+	}
+	// Resolve aliases after flag and environment precedence has been applied.
+	for _, field := range []*string{semanticError, semanticWarning, semanticSuccess, semanticInfo, semanticMuted, semanticCode, semanticLocation, hlCode, hlLocation, hlURL, hlError, hlWarning, hlSuccess, hlDuration, hlCLI, dockerBadgeText, dockerDone, dockerCached, dockerError, dockerDivider} {
+		if value, ok := palette[*field]; ok {
+			*field = value
+		}
+	}
+	if value, ok := palette[*dockerBadgeBG]; ok {
+		*dockerBadgeBG = rodlog.PaletteBackground(value)
+	}
+	for _, field := range []*string{&config.Semantic.Divider,&config.Semantic.Border,&config.Semantic.Link,&config.Semantic.Subtle} {
+ if value,ok:=palette[*field];ok { *field=value }
+ }
+ origins := make(map[string]string, len(config.Semantic.OriginColors))
+	for name, value := range config.Semantic.OriginColors {
+		origins[name], paletteErr = palette.ResolveColor(value)
+		if paletteErr != nil {
+			fmt.Fprintln(stderr, "semantic.origins."+name+":", paletteErr)
+			return 2
+		}
+	}
+	separator := fallback(config.Docker.Colors.Separator, themeBundle.Docker.Separator)
+	if value, ok := palette[separator]; ok {
+		separator = value
+	}
+
 	dockerColors, colorErr := rodlog.ParseDockerColors(rodlog.DockerColors{
 		BadgeBackground: fallback(*dockerBadgeBG, themeBundle.Docker.BadgeBackground),
 		BadgeText:       fallback(*dockerBadgeText, themeBundle.Docker.BadgeText),
 		Done:            fallback(*dockerDone, themeBundle.Docker.Done),
 		Cached:          fallback(*dockerCached, themeBundle.Docker.Cached),
 		Error:           fallback(*dockerError, themeBundle.Docker.Error),
-		Separator:       themeBundle.Docker.Separator,
+		Separator:       separator,
 	})
 	if colorErr != nil {
 		fmt.Fprintln(stderr, colorErr)
@@ -227,6 +257,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	semanticColors, semanticErr := rodlog.ParseSemanticColors(rodlog.SemanticColors{
+		OriginColors: origins,
+ Divider: config.Semantic.Divider,
+ Border: config.Semantic.Border,
+ Link: config.Semantic.Link,
+ Subtle: config.Semantic.Subtle,
 		Error:    fallback(*semanticError, fallback(*hlError, themeBundle.Semantic.Error)),
 		Warning:  fallback(*semanticWarning, fallback(*hlWarning, themeBundle.Semantic.Warning)),
 		Success:  fallback(*semanticSuccess, fallback(*hlSuccess, themeBundle.Semantic.Success)),
@@ -261,7 +296,13 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	syntaxTheme, syntaxErr := rodlog.ParseSyntaxTheme(rodlog.SyntaxTheme{
+	syntaxTokens := make(map[string]string, len(config.Syntax.Tokens))
+ for name, value := range config.Syntax.Tokens {
+  if resolved, ok := palette[value]; ok { value = resolved }
+  syntaxTokens[name] = value
+ }
+ syntaxTheme, syntaxErr := rodlog.ParseSyntaxTheme(rodlog.SyntaxTheme{
+  Tokens: syntaxTokens,
 		Style:   fallback(*syntaxStyle, themeBundle.Syntax.Style),
 		Profile: fallback(*syntaxProfile, themeBundle.Syntax.Profile),
 		Lexer:   *syntaxLexer,

@@ -658,7 +658,7 @@ func Render(ev Event, opts Options) []byte {
 	}
 
 	if ev.Tool == Docker {
-		if colored, ok := highlightDocker(text); ok {
+		if colored, ok := highlightDockerWithColors(text, opts.SemanticColors); ok {
 			return finalize(colored)
 		}
 	}

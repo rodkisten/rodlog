@@ -31,7 +31,12 @@ func prismEventOrigin(event Event) ui.Origin {
 }
 
 func prismProcessBadge(opts Options,origin ui.Origin,label string,role ui.Role) string {
- return prismTerminal(opts.SemanticColors,opts.Color).ProcessBadge(origin,label,role,prismOriginPalette(opts))
+ terminal := prismTerminal(opts.SemanticColors,opts.Color)
+ palette := prismOriginPalette(opts)
+ if opts.ViewportWidth > 0 && opts.ViewportWidth <= 32 {
+  return terminal.CompactProcessBadge(origin,label,role,palette)
+ }
+ return terminal.ProcessBadge(origin,label,role,palette)
 }
 
 // prismOriginPalette overlays caller settings without mutating shared defaults.

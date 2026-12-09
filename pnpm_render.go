@@ -1,6 +1,7 @@
 package rodlog
 
 import (
+ "github.com/rodkisten/rodlog/ui"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -68,10 +69,10 @@ func highlightPNPMMode(input string, opts Options, includeTool bool) (string, bo
 	colors := opts.SemanticColors
 	icons := resolveDiagnosticIcons(opts.DiagnosticIcons, !opts.ASCIISymbols)
 
-	info := semanticColor(colors.Info, "36")
-	success := semanticColor(colors.Success, "32")
-	warning := semanticColor(colors.Warning, "33")
-	muted := semanticColor(colors.Muted, "2")
+	info := colors.Style(RoleInfo)
+	success := colors.Style(RoleSuccess)
+	warning := colors.Style(RoleWarning)
+	muted := colors.Style(RoleMuted)
 
 	if m := pnpmProgress.FindStringSubmatch(line); m != nil {
 		parts := []string{
@@ -104,7 +105,7 @@ func highlightPNPMMode(input string, opts Options, includeTool bool) (string, bo
 		level := warning
 		symbol := icons.Warning
 		if strings.HasPrefix(m[1], "ERR_") {
-			level = semanticColor(colors.Error, "31")
+			level = colors.Style(RoleError)
 			symbol = icons.Error
 		}
 		return pnpmStatusPrefix(level, symbol, includeTool) +
@@ -327,9 +328,9 @@ func (s *pnpmSession) renderIntro(opts Options) string {
 	s.IntroEmitted = true
 
 	icons := resolveDiagnosticIcons(opts.DiagnosticIcons, !opts.ASCIISymbols)
-	info := semanticColor(opts.SemanticColors.Info, "36")
-	code := semanticColor(opts.SemanticColors.Code, "35")
-	muted := semanticColor(opts.SemanticColors.Muted, "90")
+	info := opts.SemanticColors.Style(RoleInfo)
+	code := opts.SemanticColors.Style(RoleCode)
+	muted := opts.SemanticColors.Style(RoleSubtle)
 
 	scope := s.Scope
 	if scope == "" {
@@ -341,10 +342,10 @@ func (s *pnpmSession) renderIntro(opts Options) string {
 	parts = append(parts, s.Qualifiers...)
 
 	var out strings.Builder
-	fmt.Fprintf(&out, "  %s %s\n", wrapANSI(info, icons.Definition), wrapANSI("1;"+code, scope))
+	fmt.Fprintf(&out, "  %s %s\n", wrapANSI(info, icons.Definition), wrapANSI(ui.Style(ui.Bold, code), scope))
 	fmt.Fprintf(&out, "    %s\n", wrapANSI(muted, strings.Join(parts, " · ")))
 	if s.PackagePath != "" {
-		fmt.Fprintf(&out, "    %s\n", wrapANSI("2;"+muted, s.PackagePath))
+		fmt.Fprintf(&out, "    %s\n", wrapANSI(ui.Style(ui.Dim, muted), s.PackagePath))
 	}
 	return out.String()
 }
@@ -356,9 +357,9 @@ func (s *pnpmSession) renderSummary(opts Options) string {
 	s.SummaryEmitted = true
 
 	icons := resolveDiagnosticIcons(opts.DiagnosticIcons, !opts.ASCIISymbols)
-	info := semanticColor(opts.SemanticColors.Info, "36")
-	success := semanticColor(opts.SemanticColors.Success, "32")
-	warning := semanticColor(opts.SemanticColors.Warning, "33")
+	info := opts.SemanticColors.Style(RoleInfo)
+	success := opts.SemanticColors.Style(RoleSuccess)
+	warning := opts.SemanticColors.Style(RoleWarning)
 
 	var out strings.Builder
 	out.WriteString(s.renderIntro(opts))
@@ -366,7 +367,7 @@ func (s *pnpmSession) renderSummary(opts Options) string {
 	if s.CorepackVersion != "" {
 		fmt.Fprintf(&out, "    %s  %-12s %s\n",
 			wrapANSI(info, "↓"),
-			wrapANSI("2", "corepack"), "pnpm "+s.CorepackVersion)
+			wrapANSI(ui.Dim, "corepack"), "pnpm "+s.CorepackVersion)
 	}
 	if s.FirstProgress != nil && s.LastProgress != nil {
 		renderPNPMDeltaRow(&out, "resolved", s.FirstProgress.Resolved, s.LastProgress.Resolved, opts, false)
@@ -377,22 +378,22 @@ func (s *pnpmSession) renderSummary(opts Options) string {
 	if s.LockfileCurrent {
 		fmt.Fprintf(&out, "    %s  %-12s %s\n",
 			wrapANSI(success, icons.Success),
-			wrapANSI("2", "lockfile"), wrapANSI(success, "unchanged"))
+			wrapANSI(ui.Dim, "lockfile"), wrapANSI(success, "unchanged"))
 	}
 	if s.Deprecated > 0 {
 		fmt.Fprintf(&out, "    %s  %-12s %s\n",
 			wrapANSI(warning, icons.Warning),
-			wrapANSI("2", "deprecated"), diagnosticCount(s.Deprecated, "dependency"))
+			wrapANSI(ui.Dim, "deprecated"), diagnosticCount(s.Deprecated, "dependency"))
 	}
 	for _, nodeWarn := range s.NodeWarnings {
 		fmt.Fprintf(&out, "    %s  %-12s %s\n",
 			wrapANSI(warning, icons.Warning),
-			wrapANSI("2", "node"), truncatePNPMText(nodeWarn, 68))
+			wrapANSI(ui.Dim, "node"), truncatePNPMText(nodeWarn, 68))
 	}
 	if s.Duration != "" {
 		fmt.Fprintf(&out, "    %s  %-12s %s\n",
 			wrapANSI(success, icons.Success),
-			wrapANSI("1;"+success, "pnpm"),
+			wrapANSI(ui.Style(ui.Bold, success), "pnpm"),
 			renderDuration(s.Duration, opts))
 	}
 	return out.String()
@@ -414,15 +415,15 @@ func (s *pnpmSession) flushPending(opts Options) string {
 }
 
 func renderPNPMDeltaRow(out *strings.Builder, label string, first, last int, opts Options, success bool) {
-	valueColor := semanticColor(opts.SemanticColors.Info, "36")
+	valueColor := opts.SemanticColors.Style(RoleInfo)
 	if success {
-		valueColor = semanticColor(opts.SemanticColors.Success, "32")
+		valueColor = opts.SemanticColors.Style(RoleSuccess)
 	}
 	value := wrapANSI(valueColor, strconv.Itoa(last))
 	if first != last {
-		value = wrapANSI("2", strconv.Itoa(first)) + " " + wrapANSI("2", "→") + " " + value
+		value = wrapANSI(ui.Dim, strconv.Itoa(first)) + " " + wrapANSI(ui.Dim, "→") + " " + value
 	}
-	fmt.Fprintf(out, "       %-12s %s\n", wrapANSI("2", label), value)
+	fmt.Fprintf(out, "       %-12s %s\n", wrapANSI(ui.Dim, label), value)
 }
 
 func truncatePNPMText(value string, maxRunes int) string {

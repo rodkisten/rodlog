@@ -111,7 +111,7 @@ func renderDiagnosticWithDetail(d *Diagnostic, colors SemanticColors, icons Diag
 
 	codeBadge := ""
 	if d.Code != "" {
-		codeBadge = " " + wrapANSI(semanticColor(colors.Info, "36"), "["+d.Code+"]")
+		codeBadge = " " + wrapANSI(colors.Style(RoleInfo), "["+d.Code+"]")
 	}
 
 	var out strings.Builder
@@ -119,7 +119,7 @@ func renderDiagnosticWithDetail(d *Diagnostic, colors SemanticColors, icons Diag
 
 	fmt.Fprintf(&out, "%s%s%s\n",
 		(ui.Terminal{Color: true, Palette: ui.Palette{role: levelColor}}).ProcessBadge(prismOrigin(d.Tool), label, role, prismOriginPalette(Options{SemanticColors:colors})) + " " + wrapANSI(levelColor, marker),
-		wrapANSI(semanticColor(colors.Location, "2"), strings.TrimRight("  "+location, " ")),
+		wrapANSI(colors.Style(RoleMutedLocation), strings.TrimRight("  "+location, " ")),
 		codeBadge,
 	)
 
@@ -137,7 +137,7 @@ func renderDiagnosticWithDetail(d *Diagnostic, colors SemanticColors, icons Diag
 		}
 		if hiddenMessageLines > 0 {
 			fmt.Fprintf(&out, "  %s\n",
-				wrapANSI("2", diagnosticCount(hiddenMessageLines, "more compiler line")+" · --detail=verbose"),
+				wrapANSI(ui.Dim, diagnosticCount(hiddenMessageLines, "more compiler line")+" · --detail=verbose"),
 			)
 		}
 	}
@@ -243,23 +243,23 @@ func renderQuickFixes(out *strings.Builder, d *Diagnostic, colors SemanticColors
 			}
 			if location != "" {
 				fmt.Fprintf(out, "    %s %s\n",
-					wrapANSI(semanticColor(colors.Location, "36"), icons.Location),
-					wrapANSI("2", location),
+					wrapANSI(colors.Style(RoleLocation), icons.Location),
+					wrapANSI(ui.Dim, location),
 				)
 			}
 			renderFixTextChange(out, change, colors, theme)
 		}
 
 		if changeLimit < len(fix.Changes) {
-			fmt.Fprintf(out, "    %s\n", wrapANSI("2", diagnosticCount(len(fix.Changes)-changeLimit, "more edit")))
+			fmt.Fprintf(out, "    %s\n", wrapANSI(ui.Dim, diagnosticCount(len(fix.Changes)-changeLimit, "more edit")))
 		}
 	}
 	if limit < len(fixes) {
-		fmt.Fprintf(out, "  %s\n", wrapANSI("2", diagnosticCount(len(fixes)-limit, "more quick fix")+" · --detail=verbose"))
+		fmt.Fprintf(out, "  %s\n", wrapANSI(ui.Dim, diagnosticCount(len(fixes)-limit, "more quick fix")+" · --detail=verbose"))
 	}
 	if hiddenLowConfidence > 0 {
 		fmt.Fprintf(out, "  %s\n",
-			wrapANSI("2", diagnosticCount(hiddenLowConfidence, "low-confidence quick fix")+" hidden · --detail=verbose"),
+			wrapANSI(ui.Dim, diagnosticCount(hiddenLowConfidence, "low-confidence quick fix")+" hidden · --detail=verbose"),
 		)
 	}
 }
@@ -393,20 +393,20 @@ func renderRelatedDiagnostics(out *strings.Builder, parent *Diagnostic, colors S
 		}
 		if len(candidates) > 1 {
 			fmt.Fprintf(out, "  %s %s\n",
-				wrapANSI(semanticColor(colors.Warning, "33"), icons.Candidate),
-				wrapANSI("1", diagnosticCount(len(candidates), "candidate signature")),
+				wrapANSI(colors.Style(RoleWarning), icons.Candidate),
+				wrapANSI(ui.Bold, diagnosticCount(len(candidates), "candidate signature")),
 			)
 			doc := ""
 			for i, item := range candidates {
 				fmt.Fprintf(out, "    %d  %s %s\n", i+1,
-					wrapANSI(semanticColor(colors.Info, "36"), icons.Signature),
+					wrapANSI(colors.Style(RoleInfo), icons.Signature),
 					renderSignatureFocusWithDetail(item, colors, theme, detail),
 				)
 				renderSignatureFocusHint(out, item, colors, icons)
 				if loc := formatDiagnosticLocation(item); loc != "" {
 					fmt.Fprintf(out, "       %s %s\n",
-						wrapANSI(semanticColor(colors.Location, "36"), icons.Location),
-						wrapANSI("2", loc),
+						wrapANSI(colors.Style(RoleLocation), icons.Location),
+						wrapANSI(ui.Dim, loc),
 					)
 				}
 				if doc == "" && item.Documentation != "" {
@@ -414,7 +414,7 @@ func renderRelatedDiagnostics(out *strings.Builder, parent *Diagnostic, colors S
 				}
 			}
 			if doc != "" {
-				fmt.Fprintf(out, "    %s %s\n", wrapANSI(semanticColor(colors.Info, "36"), icons.Documentation), wrapANSI("2", doc))
+				fmt.Fprintf(out, "    %s %s\n", wrapANSI(colors.Style(RoleInfo), icons.Documentation), wrapANSI(ui.Dim, doc))
 			}
 			for _, item := range related {
 				if strings.Contains(strings.ToLower(item.Message), "resolved or recovery signature") {
@@ -481,22 +481,22 @@ func renderRelatedDiagnostics(out *strings.Builder, parent *Diagnostic, colors S
 			case strings.Contains(lower, "type declared"):
 				label = "Type declared here"
 			}
-			fmt.Fprintf(out, "  %s %s", wrapANSI(semanticColor(colors.Info, "36"), icons.Definition), label)
+			fmt.Fprintf(out, "  %s %s", wrapANSI(colors.Style(RoleInfo), icons.Definition), label)
 			if location != "" {
-				fmt.Fprintf(out, "  %s %s", wrapANSI(semanticColor(colors.Location, "36"), icons.Location), wrapANSI("2", location))
+				fmt.Fprintf(out, "  %s %s", wrapANSI(colors.Style(RoleLocation), icons.Location), wrapANSI(ui.Dim, location))
 			}
 			out.WriteByte('\n')
-			fmt.Fprintf(out, "    %s %s\n", wrapANSI(semanticColor(colors.Info, "36"), icons.Signature), renderSignatureFocusWithDetail(item, colors, theme, detail))
+			fmt.Fprintf(out, "    %s %s\n", wrapANSI(colors.Style(RoleInfo), icons.Signature), renderSignatureFocusWithDetail(item, colors, theme, detail))
 			renderSignatureFocusHint(out, item, colors, icons)
 			if item.Documentation != "" && detail != DetailCompact {
-				fmt.Fprintf(out, "    %s %s\n", wrapANSI(semanticColor(colors.Info, "36"), icons.Documentation), wrapANSI("2", item.Documentation))
+				fmt.Fprintf(out, "    %s %s\n", wrapANSI(colors.Style(RoleInfo), icons.Documentation), wrapANSI(ui.Dim, item.Documentation))
 			}
 			continue
 		}
 
-		fmt.Fprintf(out, "  %s", wrapANSI(semanticColor(colors.Info, "36"), icons.Related))
+		fmt.Fprintf(out, "  %s", wrapANSI(colors.Style(RoleInfo), icons.Related))
 		if location != "" {
-			fmt.Fprintf(out, " %s %s", wrapANSI(semanticColor(colors.Location, "36"), icons.Location), wrapANSI("2", location))
+			fmt.Fprintf(out, " %s %s", wrapANSI(colors.Style(RoleLocation), icons.Location), wrapANSI(ui.Dim, location))
 		}
 		if item.Message != "" {
 			fmt.Fprintf(out, "  %s", item.Message)
@@ -504,7 +504,7 @@ func renderRelatedDiagnostics(out *strings.Builder, parent *Diagnostic, colors S
 		out.WriteByte('\n')
 	}
 	if hidden > 0 {
-		fmt.Fprintf(out, "  %s %s\n", wrapANSI("2", "…"), wrapANSI("2", diagnosticCount(hidden, "more related detail")+" · --detail=verbose"))
+		fmt.Fprintf(out, "  %s %s\n", wrapANSI(ui.Dim, "…"), wrapANSI(ui.Dim, diagnosticCount(hidden, "more related detail")+" · --detail=verbose"))
 	}
 }
 
@@ -569,7 +569,7 @@ func renderSignatureFocus(item *Diagnostic, colors SemanticColors, theme SyntaxT
 	prefix := highlightSourceLine(plain[:start], "signature.ts", theme)
 	focus := highlightSourceLine(plain[start:end], "signature.ts", theme)
 	suffix := highlightSourceLine(plain[end:], "signature.ts", theme)
-	focus = wrapANSI("1;4;"+semanticColor(colors.Error, "31"), ansiPattern.ReplaceAllString(focus, ""))
+	focus = wrapANSI(ui.Style(ui.Bold, ui.Underline, colors.Style(RoleError)), ansiPattern.ReplaceAllString(focus, ""))
 	return prefix + focus + suffix
 }
 
@@ -582,8 +582,8 @@ func renderSignatureFocusHint(out *strings.Builder, item *Diagnostic, colors Sem
 		label = "expected here"
 	}
 	fmt.Fprintf(out, "      %s %s\n",
-		wrapANSI(semanticColor(colors.Error, "31"), icons.Explanation),
-		wrapANSI("2", label),
+		wrapANSI(colors.Style(RoleError), icons.Explanation),
+		wrapANSI(ui.Dim, label),
 	)
 }
 
@@ -617,13 +617,13 @@ func relatedPriority(item *Diagnostic) int {
 func resolveDiagnosticHeader(level Level, colors SemanticColors, icons DiagnosticIcons) (heading, color string) {
 	switch level {
 	case Warning:
-		return iconOrDefault(icons.Warning, "⚠") + " WARNING", semanticColor(colors.Warning, "33")
+		return iconOrDefault(icons.Warning, "⚠") + " WARNING", colors.Style(RoleWarning)
 	case Success:
-		return iconOrDefault(icons.Success, "✓") + " SUCCESS", semanticColor(colors.Success, "32")
+		return iconOrDefault(icons.Success, "✓") + " SUCCESS", colors.Style(RoleSuccess)
 	case Info:
-		return iconOrDefault(icons.Info, "ℹ") + " INFO", semanticColor(colors.Info, "36")
+		return iconOrDefault(icons.Info, "ℹ") + " INFO", colors.Style(RoleInfo)
 	default:
-		return iconOrDefault(icons.Error, "✖") + " ERROR", semanticColor(colors.Error, "31")
+		return iconOrDefault(icons.Error, "✖") + " ERROR", colors.Style(RoleError)
 	}
 }
 
@@ -667,10 +667,10 @@ func highlightTypeScriptMessage(message string, colors SemanticColors) string {
 		if len(spans) != 6 {
 			continue
 		}
-		return message[:spans[2]] + wrapANSI(semanticColor(colors.Error, "31"), message[spans[2]:spans[3]]) + message[spans[3]:spans[4]] + wrapANSI(semanticColor(colors.Success, "32"), message[spans[4]:spans[5]]) + message[spans[5]:]
+		return message[:spans[2]] + wrapANSI(colors.Style(RoleError), message[spans[2]:spans[3]]) + message[spans[3]:spans[4]] + wrapANSI(colors.Style(RoleSuccess), message[spans[4]:spans[5]]) + message[spans[5]:]
 	}
 	return tsOverload.ReplaceAllStringFunc(message, func(match string) string {
-		return wrapANSI(semanticColor(colors.Warning, "33"), match)
+		return wrapANSI(colors.Style(RoleWarning), match)
 	})
 }
 
@@ -685,9 +685,9 @@ func highlightTypeDifference(expected, received string, colors SemanticColors) (
 		suffix++
 	}
 	render := func(value []rune, color string) string {
-		return wrapANSI("2", string(value[:prefix])) + wrapANSI("1;"+color, string(value[prefix:len(value)-suffix])) + wrapANSI("2", string(value[len(value)-suffix:]))
+		return wrapANSI(ui.Dim, string(value[:prefix])) + wrapANSI(ui.Style(ui.Bold, color), string(value[prefix:len(value)-suffix])) + wrapANSI(ui.Dim, string(value[len(value)-suffix:]))
 	}
-	return render(a, semanticColor(colors.Success, "32")), render(b, semanticColor(colors.Error, "31"))
+	return render(a, colors.Style(RoleSuccess)), render(b, colors.Style(RoleError))
 }
 
 func prismDiagnosticStatus(level Level)(string,ui.Role){

@@ -1,12 +1,12 @@
 package rodlog
 
 import (
+ "github.com/rodkisten/rodlog/ui"
 	"encoding/json"
 	"regexp"
 	"strings"
 
 	"github.com/alecthomas/chroma/v2/lexers"
-	"github.com/alecthomas/chroma/v2/quick"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/mattn/go-runewidth"
@@ -33,7 +33,7 @@ func SyntaxHighlightWithTheme(text, language string, theme SyntaxTheme) (string,
 	}
 
 	formatter := resolveChromaFormatter(theme.Profile)
-	if err := quick.Highlight(&out, text, language, formatter, style); err != nil {
+	if err := highlightSyntaxTokens(&out, text, language, formatter, style, theme); err != nil {
 		return text, err
 	}
 	colored := stripSyntaxBackground(out.String())
@@ -75,11 +75,11 @@ func StyleSeverity(text string, level Level) string {
 	var color string
 	switch level {
 	case Error:
-		color = "9"
+		color = defaultSeverityError
 	case Warning:
-		color = "11"
+		color = defaultSeverityWarning
 	case Success:
-		color = "10"
+		color = defaultSeveritySuccess
 	default:
 		return text
 	}
@@ -138,8 +138,8 @@ func highlightSourceLine(source, file string, theme SyntaxTheme) string {
 	}
 	source = expanded.String()
 	trimmed := strings.TrimSpace(source)
-	if strings.HasPrefix(trimmed, "//") || strings.HasPrefix(trimmed, "/*") || strings.HasPrefix(trimmed, "*/") {
-		return wrapANSI("2;90", source)
+	if len(theme.Tokens)==0 && (strings.HasPrefix(trimmed, "//") || strings.HasPrefix(trimmed, "/*") || strings.HasPrefix(trimmed, "*/")) {
+		return wrapANSI(ui.Style(ui.Dim, (SemanticColors{}).Style(RoleSubtle)), source)
 	}
 	lang := theme.Lexer
 	if lang == "" {

@@ -12,6 +12,7 @@ var vitestCount = regexp.MustCompile(`([0-9]+) (passed|failed|skipped)`)
 var tapCount = regexp.MustCompile(`^# (pass|fail|skipped) ([0-9]+)\s*$`)
 
 type prismTestSummary struct {
+ goPackages map[string]int
  vitest map[string]int
  tap map[string]int
  tapActive bool
@@ -19,6 +20,13 @@ type prismTestSummary struct {
 
 func (s *prismTestSummary) observe(text string, tool Tool) {
  clean:=strings.TrimSpace(text)
+ if tool==GoCompiler {
+  if m:=goPackageResult.FindStringSubmatch(clean);m!=nil {
+   if s.goPackages==nil {s.goPackages=make(map[string]int)}
+   key:=map[string]string{"ok":"passed","FAIL":"failed","?":"skipped"}[m[1]]
+   s.goPackages[key]++
+  }
+ }
  if tool==Vitest {
   if m:=vitestTotals.FindStringSubmatch(clean);m!=nil {
    counts:=make(map[string]int)
@@ -41,7 +49,7 @@ func (s *prismTestSummary) observe(text string, tool Tool) {
 func (s *prismTestSummary) render(opts Options) string {
  terminal:=prismTerminal(opts.SemanticColors,opts.Color)
  var out strings.Builder
- for _,entry:=range []struct{name string;counts map[string]int}{{"Vitest",s.vitest},{"Node Test",s.tap}} {
+ for _,entry:=range []struct{name string;counts map[string]int}{{"Go packages",s.goPackages},{"Vitest",s.vitest},{"Node Test",s.tap}} {
   if len(entry.counts)==0{continue}
   out.WriteString("\n"+terminal.Render(ui.StepLine(entry.name+" · reported totals"))+"\n")
   var nodes []ui.Node

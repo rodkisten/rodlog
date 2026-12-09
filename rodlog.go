@@ -360,8 +360,7 @@ func (sp *streamProcessor) flushNPM() error {
 	sp.npmBytes = 0
 
 	if sp.isDefaultColoredTransform() {
-		_, err := io.WriteString(sp.dst, RenderNPMCard(lines, sp.opts))
-		return err
+		return sp.emitPrism(renderPrismNPMCard(lines, sp.opts))
 	}
 	_, err := io.WriteString(sp.dst, strings.Join(lines, ""))
 	return err

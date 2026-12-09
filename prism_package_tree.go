@@ -1,7 +1,6 @@
 package rodlog
 
 import (
- "io"
  "strings"
  "github.com/rodkisten/rodlog/ui"
 )
@@ -35,6 +34,5 @@ func (sp *streamProcessor) flushPackageTree()error{
  }
  rendered:=terminal.Render(ui.Tree(ui.StepLine(strings.TrimSpace(lines[0])),children...))+"\n"
  if sp.opts.ASCIISymbols { rendered=strings.Join(lines,"") }
- _,err:=io.WriteString(sp.dst,string(sp.spacing.apply([]byte(rendered))))
- return err
+ return sp.emitPrism(rendered)
 }

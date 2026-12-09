@@ -442,10 +442,9 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
    return err
   }
  }
- if sp.isDefaultColoredTransform() && event.Tool == NodeTest && event.Diagnostic == nil {
+ if sp.isDefaultColoredTransform() && (event.Tool == NodeTest || sp.testSummary.tapActive) && event.Diagnostic == nil && !ansiPattern.MatchString(text) {
   if rendered, ok := renderPrismTAP(text,sp.opts); ok {
-   _,err:=io.WriteString(sp.dst,rendered)
-   return err
+   return sp.emitPrism(rendered)
   }
  }
  if sp.isDefaultColoredTransform() && event.Tool == Vitest && !ansiPattern.MatchString(text) {

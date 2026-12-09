@@ -292,6 +292,8 @@ type streamProcessor struct {
  testSummary prismTestSummary
  rustText []string
  rustTextBytes int
+ pythonTrace []string
+ pythonTraceBytes int
 }
 
 func newStreamProcessor(opts Options, renderer Renderer, dst io.Writer) *streamProcessor {
@@ -322,6 +324,7 @@ func (sp *streamProcessor) isDefaultColoredTransform() bool {
 }
 
 func (sp *streamProcessor) flushAll() error {
+ if err:=sp.flushPythonTrace();err!=nil{return err}
  if err:=sp.flushRustText();err!=nil{return err}
  if err:=sp.flushTAPAssertion();err!=nil{return err}
  if err:=sp.flushVitestAssertion(); err!=nil { return err }
@@ -398,7 +401,8 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 		return fmt.Errorf("write diagnostic card: %w", err)
 	}
 
-	if handled, err := sp.bufferRustText(text); handled || err != nil { return err }
+	if handled, err := sp.bufferPythonTrace(text); handled || err != nil { return err }
+ if handled, err := sp.bufferRustText(text); handled || err != nil { return err }
  if handled, err := sp.bufferTAPAssertion(text); handled || err != nil { return err }
  if handled, err := sp.bufferVitestAssertion(text); handled || err != nil { return err }
  if handled, err := sp.bufferJSON(text); handled || err != nil { return err }

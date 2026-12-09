@@ -70,3 +70,18 @@ func (p NamedPalette) ResolveColor(value string) (string, error) {
 	}
 	return ColorSGR(value, false)
 }
+
+// PaletteBackground converts a resolved foreground color to its background form.
+// Legacy composite SGR styles remain unchanged.
+func PaletteBackground(value string) string {
+	if strings.HasPrefix(value, "38;") {
+		return "48;" + strings.TrimPrefix(value, "38;")
+	}
+	switch value {
+	case "30", "31", "32", "33", "34", "35", "36", "37",
+		"90", "91", "92", "93", "94", "95", "96", "97":
+		return string(value[0]+1) + value[1:]
+	default:
+		return value
+	}
+}

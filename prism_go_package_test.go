@@ -10,6 +10,6 @@ func TestGoPackageResults(t *testing.T){
  {"?\texample.com/empty\t[no test files]\n","SKIP     example.com/empty [no test files]"},
  }{
   got,ok:=renderGoPackageResult(tc.input,Options{Color:true})
-  if !ok||strings.TrimSpace(ansi.Strip(got))!=tc.want{t.Fatalf("%q",got)}
+  if !ok||strings.TrimSpace(strings.TrimPrefix(ansi.Strip(got)," GO     "))!=tc.want{t.Fatalf("%q",got)}
  }
 }

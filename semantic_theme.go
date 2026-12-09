@@ -43,7 +43,17 @@ func ParseSemanticColors(input SemanticColors) (SemanticColors, error) {
 		}
 		*field.value = normalized
 	}
-	return input, nil
+	if len(input.OriginColors)>0 {
+ normalizedOrigins:=make(map[string]string,len(input.OriginColors))
+ for name,value:=range input.OriginColors {
+  if value==""{continue}
+  normalized,err:=ColorSGR(value,false)
+  if err!=nil{return SemanticColors{},fmt.Errorf("semantic.origins.%s: %w",name,err)}
+  normalizedOrigins[name]=normalized
+ }
+ input.OriginColors=normalizedOrigins
+ }
+ return input, nil
 }
 
 func semanticRuleColor(original string, colors SemanticColors) string {

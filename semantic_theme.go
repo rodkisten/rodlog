@@ -3,6 +3,7 @@ package rodlog
 import "fmt"
 
 type SemanticColors struct {
+ OriginColors map[string]string `toml:"origins"`
 	Error    string `toml:"error"`
 	Warning  string `toml:"warning"`
 	Success  string `toml:"success"`
@@ -42,11 +43,23 @@ func ParseSemanticColors(input SemanticColors) (SemanticColors, error) {
 		}
 		*field.value = normalized
 	}
-	return input, nil
+	if len(input.OriginColors)>0 {
+ normalizedOrigins:=make(map[string]string,len(input.OriginColors))
+ for name,value:=range input.OriginColors {
+  if value==""{continue}
+  normalized,err:=ColorSGR(value,false)
+  if err!=nil{return SemanticColors{},fmt.Errorf("semantic.origins.%s: %w",name,err)}
+  normalizedOrigins[name]=normalized
+ }
+ input.OriginColors=normalizedOrigins
+ }
+ return input, nil
 }
 
 func semanticRuleColor(original string, colors SemanticColors) string {
 	switch original {
+	case "info":
+		return semanticColor(colors.Info, "36")
 	case "31":
 		return semanticColor(colors.Error, original)
 	case "33":

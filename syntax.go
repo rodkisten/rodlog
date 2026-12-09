@@ -1,12 +1,14 @@
 package rodlog
 
 import (
+	"encoding/json"
 	"regexp"
 	"strings"
 
 	"github.com/alecthomas/chroma/v2/lexers"
 	"github.com/alecthomas/chroma/v2/quick"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/mattn/go-runewidth"
 )
 
@@ -34,7 +36,17 @@ func SyntaxHighlightWithTheme(text, language string, theme SyntaxTheme) (string,
 	if err := quick.Highlight(&out, text, language, formatter, style); err != nil {
 		return text, err
 	}
-	return out.String(), nil
+	colored := stripSyntaxBackground(out.String())
+ // Some lexers normalize whitespace or append a newline. Never let
+ // highlighting change the visible source.
+ if ansi.Strip(colored) != text {
+  if ansi.Strip(strings.TrimSuffix(colored, "\n")) == text {
+   colored = strings.TrimSuffix(colored, "\n")
+  } else {
+   return text, nil
+  }
+ }
+ return colored, nil
 }
 
 func resolveChromaFormatter(profile string) string {
@@ -79,8 +91,7 @@ func syntaxLanguage(text string) string {
 	if trimmed == "" {
 		return ""
 	}
-	if (strings.HasPrefix(trimmed, "{") && strings.HasSuffix(trimmed, "}")) ||
-		(strings.HasPrefix(trimmed, "[") && strings.HasSuffix(trimmed, "]")) {
+	if (strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[")) && json.Valid([]byte(trimmed)) {
 		return "json"
 	}
 	if strings.HasPrefix(trimmed, "$ ") || strings.HasPrefix(trimmed, "#!/bin/bash") || strings.HasPrefix(trimmed, "#!/bin/sh") || strings.HasPrefix(trimmed, "#!/usr/bin/env ") {

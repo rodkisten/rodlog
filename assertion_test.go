@@ -15,7 +15,7 @@ func TestAssertionCard(t *testing.T) {
 		}
 		output := string(renderDiagnostic(d))
 		for _, expected := range []string{"Expected: 4", "Received: 3", "AssertionError: expected 3 to be 4"} {
-			if !strings.Contains(output, expected) {
+			if !strings.Contains(ansiPattern.ReplaceAllString(output, ""), expected) {
 				t.Errorf("%s: missing %q in %q", tool, expected, output)
 			}
 		}

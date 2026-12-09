@@ -2,6 +2,7 @@ package rodlog
 
 import (
 	"sort"
+	"github.com/rodkisten/rodlog/ui"
 	"strings"
 
 	"mvdan.cc/sh/v3/syntax"
@@ -166,18 +167,17 @@ func highlightShellCommandAST(source string, opts Options) string {
 	})
 	spans = collapseShellSpans(spans)
 
-	var out strings.Builder
+	parts := make([]ui.Span, 0, len(spans)*2+1)
 	cursor := 0
 	for _, span := range spans {
 		if span.Start < cursor || span.Start < 0 || span.End > len(source) {
 			continue
 		}
-		out.WriteString(source[cursor:span.Start])
-		out.WriteString(styleShellSemantic(source[span.Start:span.End], span.Kind, opts))
+		parts = append(parts, ui.Span{Text:source[cursor:span.Start], Role:ui.Text}, ui.Span{Text:source[span.Start:span.End], Role:shellPrismRole(span.Kind)})
 		cursor = span.End
 	}
-	out.WriteString(source[cursor:])
-	return out.String()
+	parts = append(parts, ui.Span{Text:source[cursor:], Role:ui.Text})
+	return shellPrismTerminal(opts).Render(ui.CommandLine(parts...))
 }
 
 func shellNodeOffsets(source string, node syntax.Node) (int, int, bool) {
@@ -329,4 +329,22 @@ func styleShellSemantic(text string, kind shellSemanticKind, opts Options) strin
 	default:
 		return text
 	}
+}
+
+func shellPrismRole(kind shellSemanticKind) ui.Role {
+ switch kind {
+ case shellSemanticCommand: return ui.Primary
+ case shellSemanticAction: return ui.Success
+ case shellSemanticFlag: return ui.Accent
+ case shellSemanticOperator: return ui.Flag
+ default: return ui.Text
+ }
+}
+
+func shellPrismTerminal(opts Options) ui.Terminal {
+ terminal := prismTerminal(opts.SemanticColors,true)
+ terminal.Palette[ui.Primary] = "1;"+terminal.Palette[ui.Primary]
+ terminal.Palette[ui.Success] = "1;"+terminal.Palette[ui.Success]
+ terminal.Palette[ui.Flag] = "1;"+terminal.Palette[ui.Accent]
+ return terminal
 }

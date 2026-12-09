@@ -4,6 +4,7 @@ package rodlog
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"regexp"
@@ -65,6 +66,8 @@ type Event struct {
 }
 
 type Options struct {
+ // OriginColors overrides Chroma origin SGR styles independently of severity.
+ OriginColors map[string]string
 	Mode               Mode
 	Tool               Tool
 	Color              bool
@@ -220,6 +223,9 @@ func (e *Engine) Process(ctx context.Context, src io.Reader, dst io.Writer) erro
 	}
 
 	sp := newStreamProcessor(e.Options, e.Renderer, dst)
+	if e.Options.Detail == DetailCompact && e.Options.Mode == Transform && e.Renderer == nil {
+		return sp.processTimed(ctx, src)
+	}
 	reader := bufio.NewReaderSize(src, defaultReadBufferBytes)
 
 	for {
@@ -260,6 +266,7 @@ type streamProcessor struct {
 	currentTool Tool
 
 	counts    map[Level]int
+	logCounts map[Level]int
 	seen      map[string]int
 	grouped   map[string]map[Level]int
 	lastGroup string
@@ -272,6 +279,26 @@ type streamProcessor struct {
 	diagLines []string
 	diagBytes int
 	diagTool  Tool
+	jsonLines []string
+	jsonBytes int
+	progress map[progressKey]*progressGroup
+	progressOrder []progressKey
+ lifecycle lifecycleTracker
+ surface progressSurface
+ spacing prismSpacing
+ goTree goTestTree
+ vitestAssertion []string
+ vitestAssertionBytes int
+ tapAssertion []string
+ tapAssertionBytes int
+ testSummary prismTestSummary
+ rustText []string
+ rustTextBytes int
+ pythonTrace []string
+ pythonTraceBytes int
+ packageProgressPending string
+ packageTree []string
+ packageTreeBytes int
 }
 
 func newStreamProcessor(opts Options, renderer Renderer, dst io.Writer) *streamProcessor {
@@ -290,6 +317,7 @@ func newStreamProcessor(opts Options, renderer Renderer, dst io.Writer) *streamP
 		dst:         dst,
 		currentTool: Generic,
 		counts:      map[Level]int{Error: 0, Warning: 0},
+		logCounts: make(map[Level]int),
 		seen:        make(map[string]int),
 		grouped:     make(map[string]map[Level]int),
 		buildSteps:  steps,
@@ -301,6 +329,14 @@ func (sp *streamProcessor) isDefaultColoredTransform() bool {
 }
 
 func (sp *streamProcessor) flushAll() error {
+ if err:=sp.flushPackageTree();err!=nil{return err}
+ if err:=sp.flushPackageProgress();err!=nil{return err}
+ if err:=sp.flushPythonTrace();err!=nil{return err}
+ if err:=sp.flushRustText();err!=nil{return err}
+ if err:=sp.flushTAPAssertion();err!=nil{return err}
+ if err:=sp.flushVitestAssertion(); err!=nil { return err }
+	if err := sp.flushProgress(); err != nil { return err }
+	if err := sp.flushJSON(); err != nil { return err }
 	if err := sp.flushNPM(); err != nil {
 		return err
 	}
@@ -326,8 +362,7 @@ func (sp *streamProcessor) flushNPM() error {
 	sp.npmBytes = 0
 
 	if sp.isDefaultColoredTransform() {
-		_, err := io.WriteString(sp.dst, RenderNPMCard(lines, sp.opts))
-		return err
+		return sp.emitPrism(renderPrismNPMCard(lines, sp.opts))
 	}
 	_, err := io.WriteString(sp.dst, strings.Join(lines, ""))
 	return err
@@ -372,9 +407,26 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 		return fmt.Errorf("write diagnostic card: %w", err)
 	}
 
+	if handled, err := sp.bufferPackageTree(text); handled || err != nil { return err }
+ if handled, err := sp.bufferPackageProgress(text); handled || err != nil { return err }
+ if handled, err := sp.bufferPythonTrace(text); handled || err != nil { return err }
+ if handled, err := sp.bufferRustText(text); handled || err != nil { return err }
+ if handled, err := sp.bufferTAPAssertion(text); handled || err != nil { return err }
+ if handled, err := sp.bufferVitestAssertion(text); handled || err != nil { return err }
+ if handled, err := sp.bufferJSON(text); handled || err != nil { return err }
+
+	// Known BuildKit steps own their children before generic aggregation.
+	if !sp.shouldFormatDockerStep(text) {
+		if handled, err := sp.aggregateProgress(text); handled || err != nil { return err }
+	}
+
 	event := AnalyzeLine(text, sp.opts.Tool, sp.currentTool)
 	sp.currentTool = event.Tool
+ sp.testSummary.observe(text,event.Tool)
 	event.Sequence = sp.seq
+	if event.Diagnostic == nil {
+		if level, ok := explicitLogLevel(text); ok { sp.logCounts[level]++ }
+	}
 
 	if sp.shouldFormatDockerStep(text) {
 		if formatted, ok := sp.buildSteps.format(text); ok {
@@ -385,8 +437,33 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 		}
 	}
 
-	if event.Diagnostic != nil {
-		event.DiagnosticOccurrence = sp.recordDiagnostic(event.Diagnostic)
+	if sp.isDefaultColoredTransform() && event.Diagnostic == nil && !ansiPattern.MatchString(text) {
+  if rendered,ok:=renderPrismPackages(text,event.Tool,sp.opts);ok{
+   return sp.emitPrism(rendered)
+  }
+ }
+ if sp.isDefaultColoredTransform() && (event.Tool == NodeTest || sp.testSummary.tapActive) && event.Diagnostic == nil && !ansiPattern.MatchString(text) {
+  if rendered, ok := renderPrismTAP(text,sp.opts); ok {
+   return sp.emitPrism(rendered)
+  }
+ }
+ if sp.isDefaultColoredTransform() && event.Tool == Vitest && !ansiPattern.MatchString(text) {
+  if rendered, ok := renderPrismVitestResult(text, sp.opts); ok {
+   return sp.emitPrism(rendered)
+  }
+ }
+
+ if sp.isDefaultColoredTransform() && (event.Tool == GoCompiler || goPackageResult.MatchString(strings.TrimRight(text,"\r\n")) || ((strings.TrimSpace(text)=="PASS" || strings.TrimSpace(text)=="FAIL") && sp.goTree.active != nil)) && !ansiPattern.MatchString(text) {
+  if rendered,ok:=renderGoPackageResult(text,sp.opts);ok{return sp.emitPrism(rendered)}
+ }
+ if sp.isDefaultColoredTransform() && event.Diagnostic == nil && !ansiPattern.MatchString(text) {
+  if rendered, ok := sp.goTree.render(text,sp.opts); ok {
+   return sp.emitPrism(rendered)
+  }
+ }
+
+ if event.Diagnostic != nil {
+		if event.Tool != Vitest && event.Tool != NodeTest { event.DiagnosticOccurrence = sp.recordDiagnostic(event.Diagnostic) }
 		if sp.isDefaultColoredTransform() {
 			skip, groupErr := sp.trackDiagnosticGroup(event.Diagnostic)
 			if groupErr != nil {
@@ -409,6 +486,9 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 		out = rawLine
 	}
 
+	if sp.isDefaultColoredTransform() && renderErr == nil {
+		out = sp.spacing.apply(out)
+	}
 	if _, writeErr := sp.dst.Write(out); writeErr != nil {
 		return fmt.Errorf("write output: %w", writeErr)
 	}
@@ -419,7 +499,7 @@ func (sp *streamProcessor) tryBufferNPMLine(text string) bool {
 	if !sp.isDefaultColoredTransform() {
 		return false
 	}
-	isNPM := sp.opts.Tool == NPM || (sp.opts.Tool == Auto && (sp.currentTool == NPM || Detect(text) == NPM))
+	isNPM := sp.opts.Tool == NPM || (sp.opts.Tool == Auto && (len(sp.npmLines) > 0 || sp.currentTool == NPM || Detect(text) == NPM))
 	if !isNPM {
 		return false
 	}
@@ -484,7 +564,7 @@ func (sp *streamProcessor) shouldFormatDockerStep(text string) bool {
 	if sp.renderer != nil || !sp.opts.Color || sp.opts.Mode == Raw {
 		return false
 	}
-	if sp.currentTool == Docker || buildKitFinalError.MatchString(text) || buildKitSolveError.MatchString(text) {
+	if sp.currentTool == Docker || buildKitHeader.MatchString(text) || buildKitFinalError.MatchString(text) || buildKitSolveError.MatchString(text) {
 		return true
 	}
 	if m := buildKitChild.FindStringSubmatch(text); m != nil && sp.buildSteps.numbers[m[1]] > 0 {
@@ -532,35 +612,32 @@ func (sp *streamProcessor) trackDiagnosticGroup(diag *Diagnostic) (skip bool, er
 }
 
 func (sp *streamProcessor) writeSummary() error {
-	if !sp.isDefaultColoredTransform() || sp.counts[Error]+sp.counts[Warning] == 0 {
+	if !sp.isDefaultColoredTransform() {
 		return nil
 	}
 
-	icons := resolveDiagnosticIcons(sp.opts.DiagnosticIcons, !sp.opts.ASCIISymbols)
-	divider := "┄"
-	if sp.opts.ASCIISymbols {
-		divider = "-"
+	if summary:=sp.testSummary.render(sp.opts);summary!="" { if _,err:=io.WriteString(sp.dst,summary);err!=nil{return err} }
+ if sp.counts[Error]+sp.counts[Warning] > 0 {
+		if _, err := io.WriteString(sp.dst, prismDiagnosticSummary(sp.opts, sp.counts[Error], sp.counts[Warning], len(sp.grouped))); err != nil { return err }
 	}
-	total := sp.counts[Error] + sp.counts[Warning]
-	if _, err := fmt.Fprintf(sp.dst, "\n\x1b[2;90m%s\x1b[0m\n", strings.Repeat(divider, 28)); err != nil {
+	if sp.logCounts[Error]+sp.logCounts[Warning] > 0 {
+		_, err := io.WriteString(sp.dst, prismLogSummary(sp.opts, sp.logCounts))
 		return err
 	}
-	if _, err := fmt.Fprintf(sp.dst, "  \x1b[1m%s Diagnostics\x1b[0m  %s · %s\n",
-		icons.Summary, diagnosticCount(total, "diagnostic"), diagnosticCount(len(sp.grouped), "affected group")); err != nil {
-		return err
-	}
-	_, err := fmt.Fprintf(sp.dst, "  \x1b[31m%s %s\x1b[0m   \x1b[33m%s %s\x1b[0m\n",
-		icons.Error, diagnosticCount(sp.counts[Error], "error"), icons.Warning, diagnosticCount(sp.counts[Warning], "warning"))
-	return err
+	return nil
 }
 
 func Render(ev Event, opts Options) []byte {
-	if opts.Mode == Raw || !opts.Color {
+	if opts.Mode == Raw { return []byte(ev.Text) }
+	if !opts.Color {
+		if opts.Mode == Transform && ev.Diagnostic == nil {
+			if pretty, ok := renderJSONObject(ev.Text, opts); ok { return []byte(pretty) }
+		}
 		return []byte(ev.Text)
 	}
 
 	finalize := func(value string) []byte {
-		return []byte(decorateRenderedDurations(value, opts))
+		return []byte(wrapViewport(decorateRenderedDurations(value, opts), opts.ViewportWidth))
 	}
 
 	text := ev.Text
@@ -574,9 +651,10 @@ func Render(ev Event, opts Options) []byte {
 	}
 
 	if opts.Mode == Transform {
-		if table, ok := JSONTable(strings.TrimSpace(text), opts.Color); ok {
-			return finalize(table)
+		if strings.HasPrefix(strings.TrimSpace(text), "[") && json.Valid([]byte(text)) {
+			if table, ok := renderDataTable(strings.TrimSpace(text), opts); ok { return finalize(strings.TrimRight(table, "\r\n") + "\n") }
 		}
+		if colored, ok := renderJSONObject(text, opts); ok { return finalize(colored) }
 	}
 
 	if ev.Tool == Docker {
@@ -617,7 +695,13 @@ func Render(ev Event, opts Options) []byte {
 		}
 	}
 
+	if opts.Mode == Transform {
+		if rendered, ok := renderPrismGoTest(text, opts); ok { return finalize(rendered) }
+		if rendered, ok := renderPrismBuild(text, opts); ok { return finalize(rendered) }
+	}
+
 	if highlighted := highlightLineWithColors(text, opts.SemanticColors); highlighted != text {
+		if opts.Mode == Transform { highlighted = layoutSeverityBadge(highlighted) }
 		return finalize(highlighted)
 	}
 

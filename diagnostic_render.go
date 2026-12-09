@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/rodkisten/rodlog/ui"
 )
 
 const (
@@ -99,6 +101,9 @@ func renderDiagnosticWithDetail(d *Diagnostic, colors SemanticColors, icons Diag
 	}
 	icons = resolveDiagnosticIcons(icons, true)
 	heading, levelColor := resolveDiagnosticHeader(d.Level, colors, icons)
+ label, role := prismDiagnosticStatus(d.Level)
+ // Keep configured icons outside the fixed-width status badge.
+ marker := strings.TrimSpace(strings.TrimSuffix(heading, label))
 	location := formatDiagnosticLocation(d)
 	if hasEmbeddedSource(d.Spans) || len(d.SourceLines) > 0 {
 		location = ""
@@ -113,11 +118,12 @@ func renderDiagnosticWithDetail(d *Diagnostic, colors SemanticColors, icons Diag
 	out.Grow(defaultDiagBufferBytes + len(d.Message))
 
 	fmt.Fprintf(&out, "%s%s%s\n",
-		wrapANSI("1;7;"+levelColor, " "+heading+" "),
+		(ui.Terminal{Color: true, Palette: ui.Palette{role: levelColor}}).ProcessBadge(prismOrigin(d.Tool), label, role, prismOriginPalette(Options{SemanticColors:colors})) + " " + wrapANSI(levelColor, marker),
 		wrapANSI(semanticColor(colors.Location, "2"), strings.TrimRight("  "+location, " ")),
 		codeBadge,
 	)
 
+	terminal := prismTerminal(colors, true)
 	message := strings.TrimSpace(d.Message)
 	if message != "" {
 		lines, hiddenMessageLines := diagnosticMessageLines(d, message, detail)
@@ -138,7 +144,7 @@ func renderDiagnosticWithDetail(d *Diagnostic, colors SemanticColors, icons Diag
 
 	if len(d.SourceLines) > 0 {
 		fmt.Fprintf(&out, "  %s %s\n", wrapANSI(levelColor, "-->"), formatDiagnosticLocation(d))
-		out.WriteString(renderDiagnosticSourceLines(d, d.SourceLines, theme))
+		out.WriteString(renderDiagnosticSourceLines(d, d.SourceLines, theme, colors))
 	} else if len(d.Spans) > 0 && hasEmbeddedSource(d.Spans) {
 		out.WriteString(renderDiagnosticSpans(d.Spans, levelColor, colors, theme))
 	} else if d.File != "" && d.Line > 0 && d.Line <= maxDiagnosticLineNumber {
@@ -149,16 +155,9 @@ func renderDiagnosticWithDetail(d *Diagnostic, colors SemanticColors, icons Diag
 
 	if d.Tool == Vitest || d.Tool == NodeTest {
 		if m := runnerAssertion.FindStringSubmatch(message); m != nil {
-			successColor := semanticColor(colors.Success, "32")
-			errorColor := semanticColor(colors.Error, "31")
-			fmt.Fprintf(&out, "  %s\n  %s\n",
-				wrapANSI(successColor, "Expected: "+m[2]),
-				wrapANSI(errorColor, "Received: "+m[1]),
-			)
+			out.WriteString(terminal.Render(ui.Comparison(m[2], m[1])))
 		}
 	}
-
-	infoColor := semanticColor(colors.Info, "36")
 
 	typePairRendered := false
 	if pair := tsTypePair.FindStringSubmatch(message); d.Tool == TypeScript && pair != nil && (d.Code == "TS2322" || d.Code == "TS2345") {
@@ -167,19 +166,19 @@ func renderDiagnosticWithDetail(d *Diagnostic, colors SemanticColors, icons Diag
 		typePairRendered = true
 	} else if explanation := diagnosticExplanation(d); explanation != "" {
 		prefix := iconOrDefault(icons.Explanation, "↳")
-		fmt.Fprintf(&out, "  %s\n", wrapANSI(infoColor, prefix+" "+explanation))
+		out.WriteString(terminal.Render(ui.Annotation(ui.Info, prefix, "", explanation)))
 	}
 
 	if suggestion := diagnosticSuggestion(d); suggestion != "" && !typePairRendered {
 		prefix := iconOrDefault(icons.Suggestion, "💡")
-		fmt.Fprintf(&out, "  %s\n", wrapANSI(infoColor, prefix+" "+suggestion))
+		out.WriteString(terminal.Render(ui.Annotation(ui.Info, prefix, "", suggestion)))
 	}
 
 	for _, note := range d.Notes {
-		fmt.Fprintf(&out, "  %s %s %s\n", wrapANSI(infoColor, icons.Note), wrapANSI(infoColor, "note:"), note)
+		out.WriteString(terminal.Render(ui.Annotation(ui.Info, icons.Note, "note:", note)))
 	}
 	for _, help := range d.Help {
-		fmt.Fprintf(&out, "  %s %s %s\n", wrapANSI(semanticColor(colors.Success, "32"), icons.Help), wrapANSI(semanticColor(colors.Success, "32"), "help:"), help)
+		out.WriteString(terminal.Render(ui.Annotation(ui.Success, icons.Help, "help:", help)))
 	}
 	renderQuickFixes(&out, d, colors, icons, theme, detail)
 	renderRelatedDiagnostics(&out, d, colors, icons, theme, detail)
@@ -221,11 +220,7 @@ func renderQuickFixes(out *strings.Builder, d *Diagnostic, colors SemanticColors
 		if detail == DetailVerbose && quickFixLowConfidence(fix) {
 			label = "Low-confidence fix"
 		}
-		fmt.Fprintf(out, "  %s %s: %s\n",
-			wrapANSI(semanticColor(colors.Warning, "33"), icons.Suggestion),
-			wrapANSI("1", label),
-			fix.Description,
-		)
+		out.WriteString(prismTerminal(colors, true).Render(ui.Annotation(ui.Warning, icons.Suggestion, label+":", fix.Description)))
 
 		changeLimit := len(fix.Changes)
 		switch detail {
@@ -294,11 +289,9 @@ func diagnosticMessageLines(d *Diagnostic, message string, detail DiagnosticDeta
 	}
 
 	limit := len(lines)
-	maxRunes := 88
 	switch detail {
 	case DetailCompact:
 		limit = min(limit, 4)
-		maxRunes = 68
 	default:
 		limit = min(limit, 8)
 	}
@@ -306,17 +299,12 @@ func diagnosticMessageLines(d *Diagnostic, message string, detail DiagnosticDeta
 	if d.Code == "TS2769" || strings.Contains(strings.ToLower(message), "no overload matches this call") {
 		if detail == DetailCompact {
 			limit = min(len(lines), 3)
-			maxRunes = 64
 		} else {
 			limit = min(len(lines), 5)
-			maxRunes = 76
 		}
 	}
 
 	visible := append([]string(nil), lines[:limit]...)
-	for i := range visible {
-		visible[i] = truncateDiagnosticLine(visible[i], maxRunes)
-	}
 	return visible, len(lines) - limit
 }
 
@@ -339,17 +327,12 @@ func renderFixTextChange(out *strings.Builder, change DiagnosticTextChange, colo
 		file = change.File
 	}
 
+	terminal := prismTerminal(colors, true)
 	for _, line := range oldLines {
-		fmt.Fprintf(out, "    %s %s\n",
-			wrapANSI(semanticColor(colors.Error, "31"), "-"),
-			highlightSourceLine(line, file, theme),
-		)
+		out.WriteString(terminal.Render(ui.DiffLine(false, highlightSourceLine(line, file, theme))))
 	}
 	for _, line := range newLines {
-		fmt.Fprintf(out, "    %s %s\n",
-			wrapANSI(semanticColor(colors.Success, "32"), "+"),
-			highlightSourceLine(line, file, theme),
-		)
+		out.WriteString(terminal.Render(ui.DiffLine(true, highlightSourceLine(line, file, theme))))
 	}
 }
 
@@ -705,4 +688,13 @@ func highlightTypeDifference(expected, received string, colors SemanticColors) (
 		return wrapANSI("2", string(value[:prefix])) + wrapANSI("1;"+color, string(value[prefix:len(value)-suffix])) + wrapANSI("2", string(value[len(value)-suffix:]))
 	}
 	return render(a, semanticColor(colors.Success, "32")), render(b, semanticColor(colors.Error, "31"))
+}
+
+func prismDiagnosticStatus(level Level)(string,ui.Role){
+ switch level {
+ case Warning:return "WARNING",ui.Warning
+ case Success:return "SUCCESS",ui.Success
+ case Info:return "INFO",ui.Info
+ default:return "ERROR",ui.Error
+ }
 }

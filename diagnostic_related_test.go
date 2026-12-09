@@ -196,8 +196,8 @@ func TestTypeScriptLongCompilerMessageIsCollapsedOutsideVerbose(t *testing.T) {
 	if !strings.Contains(normal, "6 more compiler lines · --detail=verbose") || strings.Contains(normal, "detail 9") {
 		t.Fatalf("normal detail did not collapse long compiler message: %q", normal)
 	}
-	if strings.Contains(normal, "dominate a narrow terminal") {
-		t.Fatalf("normal overload line was not truncated: %q", normal)
+	if !strings.Contains(normal, "dominate a narrow terminal") {
+		t.Fatalf("normal overload line lost its original content: %q", normal)
 	}
 	verbose := ansiPattern.ReplaceAllString(string(renderDiagnosticWithDetail(
 		d, SemanticColors{}, resolveDiagnosticIcons(DiagnosticIcons{}, true), SyntaxTheme{}, DetailVerbose,
@@ -259,7 +259,7 @@ func TestLinkedDiagnosticUsesVitestStyleErrorBlock(t *testing.T) {
 	if !strings.HasPrefix(plain, strings.Repeat("┄", responsiveDividerWidth(Options{}))+"\n") {
 		t.Fatalf("diagnostic block separator missing: %q", plain)
 	}
-	if !strings.Contains(raw, "\x1b[1;7;38;2;247;118;142m") {
+	if !strings.Contains(raw, "\x1b[38;2;247;118;142;1;7m") {
 		t.Fatalf("ERROR severity badge is not highlighted: %q", raw)
 	}
 }

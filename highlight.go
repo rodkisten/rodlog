@@ -24,6 +24,19 @@ type highlightSpan struct {
 }
 
 var diagnosticRules = []highlightRule{
+ {expression: regexp.MustCompile(`^\s*--- PASS:`), color: "32", priority: 20},
+ {expression: regexp.MustCompile(`^\s*--- FAIL:`), color: "31", priority: 20},
+ {expression: regexp.MustCompile(`^\s*--- SKIP:`), color: "33", priority: 20},
+	{
+		expression: regexp.MustCompile(`^\s*(?:INFO|NOTICE)\b`),
+		color: "info",
+		priority: 13,
+	},
+	{
+		expression: regexp.MustCompile(`^\s*(?:DEBUG|TRACE)\b`),
+		color: "2",
+		priority: 13,
+	},
 	{
 		expression: regexp.MustCompile(`\b(?:ERESOLVE|ENOENT|EACCES|EPERM|EADDRINUSE|ECONNREFUSED|ETIMEDOUT|ENOMEM|SIGKILL|SIGTERM|OOMKilled|PERMISSION_DENIED|UNAUTHENTICATED|DEADLINE_EXCEEDED)\b`),
 		color:      "31",
@@ -122,6 +135,10 @@ func highlightWithRules(s string, palette SemanticColors, rules []highlightRule)
 				priority: rule.priority,
 			})
 		}
+	}
+
+	if match := severityPrefix.FindStringSubmatchIndex(s); match != nil {
+		spans = append(spans, highlightSpan{start:match[2], end:match[3], color:severityBadgeStyle(s[match[2]:match[3]], palette), priority:100})
 	}
 
 	if len(spans) == 0 {

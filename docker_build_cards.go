@@ -9,6 +9,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+ "github.com/rodkisten/rodlog/ui"
 )
 
 const (
@@ -61,6 +62,8 @@ type dockerBuildSteps struct {
 	composeStyles  map[string]lipgloss.Style
 	composeMaxName int
 	lastKey        string
+ visibleKey string
+ downloadBatches map[string]*dockerDownloadBatch
 	next           int
 	separator      string
 	colors         DockerColors
@@ -68,6 +71,7 @@ type dockerBuildSteps struct {
 	stepTools      map[string]Tool
 	activeTools    map[string]Tool
 	pnpmSessions   map[string]*pnpmSession
+ goTrees map[string]*goTestTree
 }
 
 func newDockerBuildSteps() *dockerBuildSteps {
@@ -85,7 +89,7 @@ func newDockerBuildSteps() *dockerBuildSteps {
 }
 
 func (s *dockerBuildSteps) flushPending() string {
-	if s == nil || len(s.pnpmSessions) == 0 {
+	if s == nil {
 		return ""
 	}
 
@@ -96,8 +100,9 @@ func (s *dockerBuildSteps) flushPending() string {
 			if stepNumber != number {
 				continue
 			}
+			out.WriteString(s.flushDownloads(key))
 			if session := s.pnpmSessions[key]; session != nil {
-				out.WriteString(session.flushPending(s.opts))
+				out.WriteString(s.labelSessionOutput(key, session.flushPending(s.opts)))
 				delete(s.pnpmSessions, key)
 			}
 			break
@@ -115,18 +120,21 @@ func (s *dockerBuildSteps) format(text string) (string, bool) {
 		clear(s.stepTools)
 		clear(s.activeTools)
 		clear(s.pnpmSessions)
+ clear(s.goTrees)
 		s.next = 0
 		s.lastKey = ""
+ s.visibleKey = ""
+ clear(s.downloadBatches)
 		return text, true
 	}
 
 	if m := buildKitFinalError.FindStringSubmatch(text); m != nil {
-		badge := dockerFinalErrorStyle.Render("✖ STEP " + m[1] + " ERROR")
+		badge := prismProcessBadge(s.opts,ui.Docker,"ERROR",ui.Error)+" STEP "+m[1]
 		return badge + "  " + m[2] + "\n", true
 	}
 
 	if m := buildKitSolveError.FindStringSubmatch(text); m != nil {
-		badge := dockerFinalErrorStyle.Render("✖ BUILD ERROR")
+		badge := prismProcessBadge(s.opts,ui.Docker,"ERROR",ui.Error)+" BUILD ERROR"
 		return badge + "  " + m[1] + "\n", true
 	}
 
@@ -140,26 +148,28 @@ func (s *dockerBuildSteps) format(text string) (string, bool) {
 			if m[2] == "CACHED" {
 				symbol = icons.Info
 			}
-			statusText := s.renderStatus(m[2])
+			role:=ui.Success
+ if m[2]=="ERROR"{role=ui.Error};if m[2]=="CACHED"{role=ui.Info}
+ statusText := prismProcessBadge(s.opts,ui.Docker,m[2],role)
 			stepLabel := wrapANSI("2", fmt.Sprintf("STEP %d", number))
 			duration := renderDurationSuffix(m[3], s.opts)
-			prefix := ""
+			prefix := s.flushDownloads(m[1])
 			if session := s.pnpmSessions[m[1]]; session != nil {
-				prefix = session.flushPending(s.opts)
+				prefix += s.labelSessionOutput(m[1], session.flushPending(s.opts))
 				delete(s.pnpmSessions, m[1])
 			}
 			branch := "╰─"
 			if s.opts.ASCIISymbols {
 				branch = "\\-"
 			}
-			return prefix + fmt.Sprintf(
+			return prefix + s.labelSessionOutput(m[1], fmt.Sprintf(
 				"%s %s %s  %s%s\n",
 				wrapANSI("2", branch),
 				wrapANSI(s.statusColor(m[2]), symbol),
 				stepLabel,
 				statusText,
 				duration,
-			), true
+			)), true
 		}
 	}
 
@@ -168,7 +178,7 @@ func (s *dockerBuildSteps) format(text string) (string, bool) {
 	}
 
 	if m := buildKitLegacySuccess.FindStringSubmatch(text); m != nil {
-		badge := dockerSuccessBadgeStyle.Render("✔ " + m[1])
+		badge := prismProcessBadge(s.opts,ui.Docker,"SUCCESS",ui.Success)+" "+m[1]
 		return fmt.Sprintf("%s  %s\n", badge, highlightLine(m[2])), true
 	}
 
@@ -220,6 +230,7 @@ func (s *dockerBuildSteps) tryFormatHeader(text string) (string, bool) {
 	s.next++
 	s.numbers[key] = s.next
 	s.lastKey = key
+ s.visibleKey = key
 	if tool := detectDockerRunTool(command); tool != Generic {
 		s.stepTools[key] = tool
 		s.activeTools[key] = tool
@@ -254,7 +265,7 @@ func (s *dockerBuildSteps) tryFormatHeader(text string) (string, bool) {
 		&out,
 		"%s %s",
 		wrapANSI("1;"+stepAccentForeground(s.opts), node),
-		renderParentStepLabel(s.next, stage, s.opts),
+		prismTerminal(s.opts.SemanticColors,s.opts.Color).OriginBadge(ui.Docker,prismOriginPalette(s.opts))+" "+renderParentStepLabel(s.next, stage, s.opts),
 	)
 	if tool := s.stepTools[key]; tool != Generic {
 		fmt.Fprintf(
@@ -275,6 +286,8 @@ func (s *dockerBuildSteps) tryFormatHeader(text string) (string, bool) {
 func (s *dockerBuildSteps) formatChildLine(key, elapsed, rawBody string) string {
 	number := s.numbers[key]
 	body := strings.TrimSpace(rawBody)
+ if rendered, handled := s.collectDownload(key, body); handled { return rendered }
+ pending := s.flushDownloads(key)
 
 	baseTool := s.stepTools[key]
 	if baseTool == "" {
@@ -303,7 +316,7 @@ func (s *dockerBuildSteps) formatChildLine(key, elapsed, rawBody string) string 
 		}
 		if detected == PNPM || detected == Generic || tool == PNPM {
 			if rendered, handled := session.consume(body, s.opts); handled {
-				return rendered
+				return pending + s.labelSessionOutput(key, rendered)
 			}
 		}
 	}
@@ -311,12 +324,21 @@ func (s *dockerBuildSteps) formatChildLine(key, elapsed, rawBody string) string 
 	s.children[key]++
 	child := s.children[key]
 
-	if diag := parseNestedDockerDiagnostic(tool, body); diag != nil && s.opts.Mode == Transform {
-		return renderDockerNestedDiagnostic(number, child, elapsed, tool, baseTool, diag, s.opts)
+	if s.opts.Mode == Transform && s.opts.Color && !ansiPattern.MatchString(body) && (tool == GoCompiler || goTestRun.MatchString(body) || goTestResult.MatchString(body) || goPackageResult.MatchString(body)) {
+  if s.goTrees == nil { s.goTrees = make(map[string]*goTestTree) }
+  tree := s.goTrees[key]
+  if tree == nil { tree = &goTestTree{}; s.goTrees[key] = tree }
+  rendered, ok := tree.render(body,s.opts)
+  if !ok { rendered,ok = renderPrismGoTest(body,s.opts) }
+  if !ok { rendered,ok = renderGoPackageResult(body,s.opts) }
+  if ok { return pending + s.labelSessionOutput(key,renderDockerNestedStep(number,child,elapsed,GoCompiler,baseTool,rendered,s.opts)) }
+ }
+ if diag := parseNestedDockerDiagnostic(tool, body); diag != nil && s.opts.Mode == Transform {
+		return pending + s.labelSessionOutput(key, renderDockerNestedDiagnostic(number, child, elapsed, tool, baseTool, diag, s.opts))
 	}
 
 	rendered := renderDockerNestedBody(tool, body, s.opts)
-	return renderDockerNestedStep(number, child, elapsed, tool, baseTool, rendered, s.opts)
+	return pending + s.labelSessionOutput(key, renderDockerNestedStep(number, child, elapsed, tool, baseTool, rendered, s.opts))
 }
 
 func renderDockerNestedStep(number, child int, elapsed string, tool, baseTool Tool, rendered string, opts Options) string {
@@ -343,7 +365,10 @@ func renderDockerNestedStep(number, child int, elapsed string, tool, baseTool To
 	// ANSI-aware wrapping preserves SGR colors and OSC8 hyperlinks emitted by
 	// nested tool renderers. Never strip/re-highlight here: Docker owns only
 	// hierarchy and indentation, while pnpm/TypeScript own their semantics.
-	wrapped := ansi.Wrap(styled, 54, "/:@")
+	width := 54
+ if opts.ViewportWidth > 0 { width = max(1, opts.ViewportWidth - max(ansi.StringWidth(prefix)+2,5)) }
+ if opts.ViewportWidth > 0 && ansi.StringWidth(prefix)+2 >= opts.ViewportWidth-8 { prefix += "\n"+wrapANSI("2", "│    "); if opts.ASCIISymbols { prefix = strings.ReplaceAll(prefix,"│","|") }; width = max(1,opts.ViewportWidth-7) }
+ wrapped := ansi.Wrap(styled, width, "/:@")
 	lines := strings.Split(wrapped, "\n")
 
 	var out strings.Builder
@@ -469,8 +494,8 @@ func renderDockerInstruction(command string, opts Options) string {
 		width := 48
 		if opts.ViewportWidth > 0 {
 			width = opts.ViewportWidth - 12
-			if width < 24 {
-				width = 24
+			if width < 8 {
+				width = 8
 			}
 			if width > 68 {
 				width = 68
@@ -517,7 +542,9 @@ func renderDockerInstruction(command string, opts Options) string {
 	}
 
 	var out strings.Builder
-	for i, line := range wrapDockerPlain(command, 54) {
+	width := 54
+ if opts.ViewportWidth > 0 { width = max(1,opts.ViewportWidth-3) }
+ for i, line := range wrapDockerPlain(command, width) {
 		prefix := "├─ "
 		if opts.ASCIISymbols {
 			prefix = "+- "
@@ -541,8 +568,8 @@ func wrapShellANSIWords(text string, width int) []string {
 	if text == "" {
 		return nil
 	}
-	if width < 16 {
-		width = 16
+	if width < 1 {
+		width = 1
 	}
 
 	words := strings.Fields(text)
@@ -795,4 +822,12 @@ func renderSGR(text string, codes ...string) string {
 	}
 
 	return "\x1b[" + strings.Join(valid, "m\x1b[") + "m" + text + "\x1b[0m"
+}
+
+// labelSessionOutput identifies resumed package output without changing its contents.
+func (s *dockerBuildSteps) labelSessionOutput(key, rendered string) string {
+ if rendered == "" { return "" }
+ if s.visibleKey == key { return rendered }
+ s.visibleKey = key
+ return "\n"+renderParentStepLabel(s.numbers[key], "", s.opts)+" "+wrapANSI("2", "continued (#"+key+")")+"\n"+rendered
 }

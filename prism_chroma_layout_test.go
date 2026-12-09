@@ -16,3 +16,14 @@ func TestChromaNarrowViewport(t *testing.T){
  }
  if m:=prismPill.FindStringSubmatch(badge);len(m)!=2||m[1]!="ERROR"{t.Fatal(m)}
 }
+
+func TestChromaDecorativeRule(t *testing.T) {
+ for _, width := range []int{24,44,80,120} {
+  input := "\x1b[90m"+strings.Repeat("┄",160)+"\x1b[0m\n"
+  got := wrapPrismSurface(input,width)
+  if strings.Count(got,"\n")!=1 || ansi.StringWidth(strings.TrimSuffix(got,"\n"))!=width {
+   t.Fatalf("width %d: %q",width,got)
+  }
+  if !strings.Contains(got,"\x1b[90m") || !strings.Contains(got,"\x1b[0m") { t.Fatal("lost ANSI styling") }
+ }
+}

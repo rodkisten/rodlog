@@ -157,7 +157,7 @@ separator = "#7AA2F7"
 	if strings.Contains(plain, strings.Repeat("┄", 8)) {
 		t.Fatalf("legacy separator color unexpectedly created a default divider: %q", plain)
 	}
-	for _, want := range []string{"●  DOCKER  STEP     STEP 1", "●  DOCKER  STEP     STEP 2", "├─", "╰─"} {
+	for _, want := range []string{"●  DOCKER  STEP 1", "●  DOCKER  STEP 2", "├─", "╰─"} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("timeline symbol %q missing: %q", want, plain)
 		}

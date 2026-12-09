@@ -265,7 +265,7 @@ func (s *dockerBuildSteps) tryFormatHeader(text string) (string, bool) {
 		&out,
 		"%s %s",
 		wrapANSI("1;"+stepAccentForeground(s.opts), node),
-		prismProcessBadge(s.opts,ui.Docker,"STEP",ui.Info)+" "+renderParentStepLabel(s.next, stage, s.opts),
+		prismTerminal(s.opts.SemanticColors,s.opts.Color).OriginBadge(ui.Docker,prismOriginPalette(s.opts))+" "+renderParentStepLabel(s.next, stage, s.opts),
 	)
 	if tool := s.stepTools[key]; tool != Generic {
 		fmt.Fprintf(

@@ -101,6 +101,9 @@ func renderDiagnosticWithDetail(d *Diagnostic, colors SemanticColors, icons Diag
 	}
 	icons = resolveDiagnosticIcons(icons, true)
 	heading, levelColor := resolveDiagnosticHeader(d.Level, colors, icons)
+ label, role := prismDiagnosticStatus(d.Level)
+ // Keep configured icons outside the fixed-width status badge.
+ marker := strings.TrimSpace(strings.TrimSuffix(heading, label))
 	location := formatDiagnosticLocation(d)
 	if hasEmbeddedSource(d.Spans) || len(d.SourceLines) > 0 {
 		location = ""
@@ -115,7 +118,7 @@ func renderDiagnosticWithDetail(d *Diagnostic, colors SemanticColors, icons Diag
 	out.Grow(defaultDiagBufferBytes + len(d.Message))
 
 	fmt.Fprintf(&out, "%s%s%s\n",
-		(ui.Terminal{Color: true, Palette: ui.Palette{ui.Error: levelColor}}).Badge(heading, ui.Error, 1),
+		(ui.Terminal{Color: true, Palette: ui.Palette{role: levelColor}}).StatusBadge(label, role) + " " + wrapANSI(levelColor, marker),
 		wrapANSI(semanticColor(colors.Location, "2"), strings.TrimRight("  "+location, " ")),
 		codeBadge,
 	)
@@ -685,4 +688,13 @@ func highlightTypeDifference(expected, received string, colors SemanticColors) (
 		return wrapANSI("2", string(value[:prefix])) + wrapANSI("1;"+color, string(value[prefix:len(value)-suffix])) + wrapANSI("2", string(value[len(value)-suffix:]))
 	}
 	return render(a, semanticColor(colors.Success, "32")), render(b, semanticColor(colors.Error, "31"))
+}
+
+func prismDiagnosticStatus(level Level)(string,ui.Role){
+ switch level {
+ case Warning:return "WARNING",ui.Warning
+ case Success:return "SUCCESS",ui.Success
+ case Info:return "INFO",ui.Info
+ default:return "ERROR",ui.Error
+ }
 }

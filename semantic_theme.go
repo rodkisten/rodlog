@@ -3,6 +3,7 @@ package rodlog
 import "fmt"
 
 type SemanticColors struct {
+ OriginColors map[string]string `toml:"origins"`
 	Error    string `toml:"error"`
 	Warning  string `toml:"warning"`
 	Success  string `toml:"success"`

@@ -26,6 +26,10 @@ const (
 
 // OriginBadge renders a fixed-width origin label using the supplied palette.
 func (t Terminal) OriginBadge(origin Origin, palette OriginPalette) string {
+ return t.originBadge(origin,palette,6)
+}
+
+func (t Terminal) originBadge(origin Origin, palette OriginPalette, width int) string {
  if origin=="" {origin=Generic}
  label:=string(origin)
  if !t.Color{return label}
@@ -33,11 +37,17 @@ func (t Terminal) OriginBadge(origin Origin, palette OriginPalette) string {
  if style==""{style=palette[Generic]}
  if style==""{style=DefaultOriginPalette()[Generic]}
  originTerminal:=Terminal{Color:true,Palette:Palette{Accent:style}}
- return originTerminal.Badge(label+strings.Repeat(" ",max(0,6-ansi.StringWidth(label))),Accent,1)
+ return originTerminal.Badge(label+strings.Repeat(" ",max(0,width-ansi.StringWidth(label))),Accent,1)
 }
 
 // ProcessBadge combines independent origin and severity segments.
 func (t Terminal) ProcessBadge(origin Origin,label string,role Role,palette OriginPalette) string {
  if !t.Color{return "["+t.OriginBadge(origin,palette)+" | "+label+"]"}
  return t.OriginBadge(origin,palette)+t.StatusBadge(label,role)
+}
+
+// CompactProcessBadge retains both labels without fixed-width padding.
+func (t Terminal) CompactProcessBadge(origin Origin, label string, role Role, palette OriginPalette) string {
+ if !t.Color { return t.ProcessBadge(origin,label,role,palette) }
+ return t.originBadge(origin,palette,0)+t.Badge(label,role,1)
 }

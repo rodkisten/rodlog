@@ -9,6 +9,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+ "github.com/rodkisten/rodlog/ui"
 )
 
 const (
@@ -128,12 +129,12 @@ func (s *dockerBuildSteps) format(text string) (string, bool) {
 	}
 
 	if m := buildKitFinalError.FindStringSubmatch(text); m != nil {
-		badge := dockerFinalErrorStyle.Render("✖ STEP " + m[1] + " ERROR")
+		badge := prismProcessBadge(s.opts,ui.Docker,"ERROR",ui.Error)+" STEP "+m[1]
 		return badge + "  " + m[2] + "\n", true
 	}
 
 	if m := buildKitSolveError.FindStringSubmatch(text); m != nil {
-		badge := dockerFinalErrorStyle.Render("✖ BUILD ERROR")
+		badge := prismProcessBadge(s.opts,ui.Docker,"ERROR",ui.Error)+" BUILD ERROR"
 		return badge + "  " + m[1] + "\n", true
 	}
 
@@ -147,7 +148,9 @@ func (s *dockerBuildSteps) format(text string) (string, bool) {
 			if m[2] == "CACHED" {
 				symbol = icons.Info
 			}
-			statusText := s.renderStatus(m[2])
+			role:=ui.Success
+ if m[2]=="ERROR"{role=ui.Error};if m[2]=="CACHED"{role=ui.Info}
+ statusText := prismProcessBadge(s.opts,ui.Docker,m[2],role)
 			stepLabel := wrapANSI("2", fmt.Sprintf("STEP %d", number))
 			duration := renderDurationSuffix(m[3], s.opts)
 			prefix := s.flushDownloads(m[1])
@@ -175,7 +178,7 @@ func (s *dockerBuildSteps) format(text string) (string, bool) {
 	}
 
 	if m := buildKitLegacySuccess.FindStringSubmatch(text); m != nil {
-		badge := dockerSuccessBadgeStyle.Render("✔ " + m[1])
+		badge := prismProcessBadge(s.opts,ui.Docker,"SUCCESS",ui.Success)+" "+m[1]
 		return fmt.Sprintf("%s  %s\n", badge, highlightLine(m[2])), true
 	}
 
@@ -262,7 +265,7 @@ func (s *dockerBuildSteps) tryFormatHeader(text string) (string, bool) {
 		&out,
 		"%s %s",
 		wrapANSI("1;"+stepAccentForeground(s.opts), node),
-		renderParentStepLabel(s.next, stage, s.opts),
+		prismProcessBadge(s.opts,ui.Docker,"STEP",ui.Info)+" "+renderParentStepLabel(s.next, stage, s.opts),
 	)
 	if tool := s.stepTools[key]; tool != Generic {
 		fmt.Fprintf(

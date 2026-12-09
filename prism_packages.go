@@ -11,6 +11,7 @@ var npmInstallResult = regexp.MustCompile(`^(added|removed|changed) [0-9]+ packa
 
 // renderPrismPackages preserves reported counts and durations.
 func renderPrismPackages(text string, tool Tool, opts Options)(string,bool){
+ if !opts.Color { colored:=opts;colored.Color=true;_,ok:=renderPrismPackages(text,tool,colored);return text,ok }
  clean:=strings.TrimRight(text,"\r\n")
  terminal:=prismTerminal(opts.SemanticColors,opts.Color)
  role:=ui.Info

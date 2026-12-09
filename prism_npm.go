@@ -10,7 +10,7 @@ func renderPrismNPMCard(lines []string,opts Options) string {
  if len(lines)==0{return ""}
  terminal:=prismTerminal(opts.SemanticColors,opts.Color)
  var out strings.Builder
- out.WriteString(terminal.ProcessBadge(ui.NPM,"ERROR",ui.Error,prismOriginPalette(opts))+" NPM ERROR\n")
+ out.WriteString(terminal.ProcessBadge(ui.NPM,"ERROR",ui.Error,prismOriginPalette(opts))+"\n")
  for _,line:=range lines{
   content:=normalizeNPMLine(line)
   if content==""{continue}

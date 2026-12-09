@@ -22,6 +22,12 @@ func wrapPrismSurface(rendered string,width int) string {
  if width<24{return wrapViewport(rendered,width)}
  lines:=strings.Split(rendered,"\n")
  for i,line:=range lines{
+  // Decorative rules are shortened, never wrapped into multiple rows.
+  plain:=strings.TrimSpace(ansi.Strip(line))
+  if ansi.StringWidth(line)>width && plain!="" && strings.Trim(plain,"─━┄┈═.-")=="" {
+   lines[i]=ansi.Truncate(line,width,"")
+   continue
+  }
   badge:=prismPill.FindString(line)
   if badge==""{lines[i]=ansi.Wrap(line,width,"");continue}
   prefix:=badge

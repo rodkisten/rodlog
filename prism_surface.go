@@ -34,7 +34,7 @@ func wrapPrismSurface(rendered string,width int) string {
   rest:=strings.TrimPrefix(line,badge)
   if strings.HasPrefix(rest," "){prefix+=" ";rest=rest[1:]}
   indent:=ansi.StringWidth(prefix)
-  if indent>=width-16 && indent<=width && strings.TrimSpace(rest)!="" {
+  if indent>=width-16 && indent>=17 && indent<=width && strings.TrimSpace(rest)!="" {
    lines[i]=strings.TrimSuffix(prefix," ")+"\n  "+strings.ReplaceAll(ansi.Wrap(rest,width-2,""),"\n","\n  ")
    continue
   }

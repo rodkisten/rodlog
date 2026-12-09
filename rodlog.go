@@ -285,6 +285,8 @@ type streamProcessor struct {
  surface progressSurface
  spacing prismSpacing
  goTree goTestTree
+ vitestAssertion []string
+ vitestAssertionBytes int
 }
 
 func newStreamProcessor(opts Options, renderer Renderer, dst io.Writer) *streamProcessor {
@@ -315,6 +317,7 @@ func (sp *streamProcessor) isDefaultColoredTransform() bool {
 }
 
 func (sp *streamProcessor) flushAll() error {
+ if err:=sp.flushVitestAssertion(); err!=nil { return err }
 	if err := sp.flushProgress(); err != nil { return err }
 	if err := sp.flushJSON(); err != nil { return err }
 	if err := sp.flushNPM(); err != nil {
@@ -388,7 +391,8 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 		return fmt.Errorf("write diagnostic card: %w", err)
 	}
 
-	if handled, err := sp.bufferJSON(text); handled || err != nil { return err }
+	if handled, err := sp.bufferVitestAssertion(text); handled || err != nil { return err }
+ if handled, err := sp.bufferJSON(text); handled || err != nil { return err }
 
 	// Known BuildKit steps own their children before generic aggregation.
 	if !sp.shouldFormatDockerStep(text) {

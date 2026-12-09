@@ -8,7 +8,7 @@ import (
 )
 
 // Only recognize leading Prism status pills, not arbitrary ANSI content.
-var prismPill = regexp.MustCompile(`^[ \t]*\x1b\[[0-9;]+;1;7m[ ]*(INFO|NOTICE|WARN|WARNING|ERROR|FATAL|SUCCESS|DEBUG|TRACE|STEP|DONE|PASS|FAIL|SKIP)[ ]*\x1b\[0m`)
+var prismPill = regexp.MustCompile(`^[ \t]*(?:\x1b\[[0-9;]+;1;7m[ ]*(?:GO|RUST|TSC|PNPM|NPM|DOCKER|VITEST|PYTHON|NODE|SHELL|ORB|LOG|GCLOUD|CF)[ ]*\x1b\[0m)?\x1b\[[0-9;]+;1;7m[ ]*(INFO|NOTICE|WARN|WARNING|ERROR|FATAL|SUCCESS|DEBUG|TRACE|STEP|DONE|PASS|FAIL|SKIP)[ ]*\x1b\[0m`)
 
 type prismSpacing struct { previousPill bool; previousBlock bool; hasOutput bool; blank bool }
 

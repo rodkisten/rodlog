@@ -289,6 +289,7 @@ type streamProcessor struct {
  vitestAssertionBytes int
  tapAssertion []string
  tapAssertionBytes int
+ testSummary prismTestSummary
 }
 
 func newStreamProcessor(opts Options, renderer Renderer, dst io.Writer) *streamProcessor {
@@ -405,6 +406,7 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 
 	event := AnalyzeLine(text, sp.opts.Tool, sp.currentTool)
 	sp.currentTool = event.Tool
+ sp.testSummary.observe(text,event.Tool)
 	event.Sequence = sp.seq
 	if event.Diagnostic == nil {
 		if level, ok := explicitLogLevel(text); ok { sp.logCounts[level]++ }
@@ -593,7 +595,8 @@ func (sp *streamProcessor) writeSummary() error {
 		return nil
 	}
 
-	if sp.counts[Error]+sp.counts[Warning] > 0 {
+	if summary:=sp.testSummary.render(sp.opts);summary!="" { if _,err:=io.WriteString(sp.dst,summary);err!=nil{return err} }
+ if sp.counts[Error]+sp.counts[Warning] > 0 {
 		if _, err := io.WriteString(sp.dst, prismDiagnosticSummary(sp.opts, sp.counts[Error], sp.counts[Warning], len(sp.grouped))); err != nil { return err }
 	}
 	if sp.logCounts[Error]+sp.logCounts[Warning] > 0 {

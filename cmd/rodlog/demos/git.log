@@ -1,0 +1,9 @@
+Cloning into 'jardim'...
+remote: Counting objects: 100% (12482/12482), done.
+remote: Compressing objects: 100% (4200/4200), done.
+Receiving objects: 25% (3120/12482), 15.50 MiB | 24.80 MiB/s
+Receiving objects: 78% (9736/12482), 48.20 MiB | 24.80 MiB/s
+Receiving objects: 100% (12482/12482), 62.00 MiB | 24.80 MiB/s, done.
+Resolving deltas: 100% (8400/8400), done.
+Updating files: 100% (776/776), done.
+Writing objects: 100% (42/42), 18.40 KiB | 2.00 MiB/s, done.

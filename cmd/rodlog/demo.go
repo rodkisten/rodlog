@@ -11,7 +11,7 @@ import (
 var demos embed.FS
 
 func runDemo(args []string, stdout, stderr io.Writer) int {
-	names := []string{"rust", "typescript", "go", "npm", "pnpm", "docker"}
+	names := []string{"rust", "typescript", "go", "npm", "pnpm", "docker", "git"}
 	name := "all"
 	if len(args) > 0 {
 		name = args[0]
@@ -37,13 +37,17 @@ func runDemo(args []string, stdout, stderr io.Writer) int {
 		if tool == "docker" || tool == "npm" {
 			mode = "enhance"
 		}
-		flags := append([]string{"--tool=" + tool, "--mode=" + mode, "--color=always"}, args...)
+		selectedTool := tool
+		if tool == "git" {
+			selectedTool = "auto"
+		}
+		flags := append([]string{"--tool=" + selectedTool, "--mode=" + mode, "--color=always"}, args...)
 		if code := run(flags, strings.NewReader(string(data)), stdout, stderr); code != 0 {
 			return code
 		}
 	}
 	if !found {
-		fmt.Fprintln(stderr, "usage: rodlog demo [all|list|rust|typescript|go|npm|pnpm|docker] [flags]")
+		fmt.Fprintln(stderr, "usage: rodlog demo [all|list|rust|typescript|go|npm|pnpm|docker|git] [flags]")
 		return 2
 	}
 	return 0

@@ -438,6 +438,7 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 	}
 
 	if sp.isDefaultColoredTransform() && event.Diagnostic == nil && !ansiPattern.MatchString(text) {
+  if rendered, ok := RenderGitProgress(text, sp.opts); ok { return sp.emitPrism(rendered) }
   if rendered,ok:=renderPrismPackages(text,event.Tool,sp.opts);ok{
    return sp.emitPrism(rendered)
   }

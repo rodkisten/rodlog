@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory() as temp:
     env = dict(os.environ, HOME=temp, ZDOTDIR=temp, XDG_CONFIG_HOME=str(root / "config"),
                PATH=str(bin_dir) + ":" + os.environ["PATH"], TERM="xterm-256color")
     for key in ("RODLOG_TERMINAL_ACTIVE", "RODLOG_TERMINAL", "RODLOG_MODE",
-                "RODLOG_COLOR", "NO_COLOR", "RODLOG_CONFIG"):
+                "RODLOG_COLOR", "NO_COLOR", "RODLOG_CONFIG", "RODLOG_TERMINAL_PILL", "RODLOG_TERMINAL_MARKER"):
         env.pop(key, None)
     env["RODLOG_ENTER_RECOVERY"] = "0"
     # Disable runner-specific global startup (e.g. compinit prompts) for the
@@ -59,9 +59,18 @@ with tempfile.TemporaryDirectory() as temp:
         assert (root / "redirected").read_text() == "raw"
         assert output.count(b"STARTUP_MARKER") == 1
         if real_binary:
-            os.write(master, b"printf 'ERROR %s\\n' terminal_check; printf 'xyz_%s\\n' untouched\n")
+            os.write(master, b"printf 'ERROR %s\\n' terminal_check; printf 'WARNING %s\\n' second; printf 'xyz_%s\\n' untouched\n")
             read_until(b"xyz_untouched")
             assert b"\x1b[" in output and b"ERROR\x1b[0m terminal_check" in output, bytes(output)
+            pill = "⟮ rodlog ⟯".encode()
+            assert output.count(pill) == 1, bytes(output)
+            assert b";rodlog;" not in output, bytes(output)
+            os.write(master, b"printf 'xyz_%s\\n' rawonly\n")
+            read_until(b"xyz_rawonly")
+            assert output.count(pill) == 1, bytes(output)
+            os.write(master, b"printf 'ERROR %s\\n' next_check\n")
+            read_until(b"next_check\r\n")
+            assert output.count(pill) == 2, bytes(output)
         os.write(master, b"sleep 10\n")
         time.sleep(0.1)
         os.write(master, b"\x03")

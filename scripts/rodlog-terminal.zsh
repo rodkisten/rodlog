@@ -19,6 +19,10 @@ _rodlog_terminal_bootstrap() {
   [[ $(command script --version 2>/dev/null) == *util-linux* ]] || return 0
 
   local -x RODLOG_TERMINAL_ACTIVE=1
+  local -x RODLOG_TERMINAL_MARKER=""
+  if [[ ${RODLOG_TERMINAL_PILL:-1} != 0 ]] && "$binary" terminal-filter --check-pill >/dev/null 2>&1; then
+    RODLOG_TERMINAL_MARKER="${RANDOM}${RANDOM}$$"
+  fi
   # Login startup has already run in the outer shell; only run .zshrc again.
   local invocation="${(q)shell} -i"
   command script --quiet --flush --return --command "$invocation" /dev/null |

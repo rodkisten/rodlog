@@ -44,7 +44,11 @@ its semantic highlighter without wrapping or rewriting individual commands.
 Unknown text, pre-colored lines, control sequences, alternate-screen content,
 long lines and partial output are forwarded as-is; redirected output and
 pipeline payloads never enter the filter. No transcript is stored. The terminal
-stream adds SGR colors only, not diagnostic cards or summaries. Set
+stream adds SGR colors only, not diagnostic cards or summaries. A centered,
+dimmed dotted Rodlog pill appears once before the first enhanced line of each
+interactive command. Raw and unrecognized commands have no pill. Set
+`RODLOG_TERMINAL_PILL=0` before starting Zsh to hide the pill without disabling
+highlighting. Set
 `RODLOG_TERMINAL=0` before starting Zsh to bypass it; unsupported systems and
 older Rodlog binaries keep the regular shell.
 

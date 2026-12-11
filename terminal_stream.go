@@ -13,13 +13,19 @@ import (
 // It never delays a prompt while waiting for a newline.
 type TerminalStream struct {
 	Colors                     SemanticColors
+	// Marker enables the session-scoped, invisible Zsh command protocol.
+	Marker                     string
+	Width                      func() int
+	NoColor                    bool
+	active, indicated          bool
+	pending                    []byte
 	partial, alternate, styled bool
 	state                      byte
 	sequence                   []byte
 }
 
 // TransformChunk preserves read boundaries when partial output must be forwarded.
-func (s *TerminalStream) TransformChunk(chunk []byte) []byte {
+func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 	var out bytes.Buffer
 	for len(chunk) > 0 {
 		n := bytes.IndexByte(chunk, '\n')
@@ -30,7 +36,7 @@ func (s *TerminalStream) TransformChunk(chunk []byte) []byte {
 			n = len(chunk)
 		}
 		part := chunk[:n]
-		safe := complete && !s.partial && !s.alternate && !s.styled && s.state == 0
+		safe := !s.NoColor && complete && !s.partial && !s.alternate && !s.styled && s.state == 0
 		for i, b := range part {
 			if b == '\r' && i+1 < len(part) && part[i+1] == '\n' && s.state == 0 {
 				continue
@@ -40,7 +46,12 @@ func (s *TerminalStream) TransformChunk(chunk []byte) []byte {
 			}
 		}
 		if safe && len(part) <= 8192 && plainTerminalText(part) {
-			out.WriteString(highlightLineWithColors(string(part), s.Colors))
+			colored := highlightLineWithColors(string(part), s.Colors)
+			if colored != string(part) && s.active && !s.indicated {
+				out.WriteString(s.commandPill())
+				s.indicated = true
+			}
+			out.WriteString(colored)
 		} else {
 			out.Write(part)
 		}
@@ -161,6 +172,11 @@ func (s *TerminalStream) Copy(dst io.Writer, src io.Reader) error {
 			}
 		}
 		if err == io.EOF {
+			if len(s.pending) > 0 {
+				_, err := dst.Write(s.pending)
+				s.pending = nil
+				return err
+			}
 			return nil
 		}
 		if err != nil {

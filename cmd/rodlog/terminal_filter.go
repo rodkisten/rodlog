@@ -9,20 +9,27 @@ import (
 
 // runTerminalFilter is a fail-open terminal transport, not the rich log parser.
 func runTerminalFilter(args []string, stdin io.Reader, stdout io.Writer) int {
-	if len(args) == 1 && args[0] == "--check" {
+	if len(args) == 1 && (args[0] == "--check" || args[0] == "--check-pill") {
 		return 0
 	}
 	if len(args) != 0 {
 		return 2
 	}
-	if os.Getenv("NO_COLOR") != "" || os.Getenv("TERM") == "dumb" || os.Getenv("RODLOG_MODE") == "raw" || os.Getenv("RODLOG_COLOR") == "never" {
+	raw := os.Getenv("NO_COLOR") != "" || os.Getenv("TERM") == "dumb" || os.Getenv("RODLOG_MODE") == "raw" || os.Getenv("RODLOG_COLOR") == "never"
+	marker := os.Getenv("RODLOG_TERMINAL_MARKER")
+	if raw && marker == "" {
 		_, err := io.Copy(stdout, stdin)
 		if err != nil {
 			return 1
 		}
 		return 0
 	}
-	stream := rodlog.TerminalStream{Colors: terminalColors()}
+	stream := rodlog.TerminalStream{
+		Colors: terminalColors(),
+		Marker: marker,
+		NoColor: raw,
+		Width: func() int { return terminalColumns(stdout) },
+	}
 	if err := stream.Copy(stdout, stdin); err != nil {
 		return 1
 	}

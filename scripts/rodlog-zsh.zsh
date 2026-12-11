@@ -2,6 +2,11 @@
 _rodlog_zsh_init() {
   emulate -L zsh
   [[ -o interactive ]] || return 0
+  if [[ -n ${RODLOG_TERMINAL_MARKER:-} ]]; then
+    autoload -Uz add-zsh-hook
+    add-zsh-hook preexec _rodlog_terminal_begin
+    add-zsh-hook precmd _rodlog_terminal_end
+  fi
   (( $+commands[rodlog] )) || return 0
 
   local directory=${1:A:h}
@@ -17,6 +22,14 @@ _rodlog_zsh_init() {
     rodlog-enable-enter-recovery
   fi
   return 0
+}
+
+# These OSC boundaries are consumed by the active session filter, not printed.
+_rodlog_terminal_begin() {
+  printf '\033]777;rodlog;%s;begin\007' "$RODLOG_TERMINAL_MARKER"
+}
+_rodlog_terminal_end() {
+  printf '\033]777;rodlog;%s;end\007' "$RODLOG_TERMINAL_MARKER"
 }
 
 _rodlog_zsh_init "${(%):-%x}"

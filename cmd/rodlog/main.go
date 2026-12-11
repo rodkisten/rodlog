@@ -22,6 +22,8 @@ import (
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) > 0 {
 		switch args[0] {
+		case "terminal-filter":
+			return runTerminalFilter(args[1:], stdin, stdout)
 		case "orb":
 			return runOrb(args[1:], stdin, stdout, stderr)
 		case "shell":

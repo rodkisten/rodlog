@@ -26,6 +26,27 @@ scripts/build-docker-typescript-fixture.sh \
 ./rodlog init-config > ~/.config/rodlog/config.toml
 ```
 
+## Zsh integration
+
+From the Rodlog checkout, after installing the binary on PATH:
+
+```sh
+sh scripts/install-zsh.sh
+```
+
+Start a new Zsh session. The installer copies hooks into the XDG config
+directory and appends one source line to the existing Zsh configuration.
+Re-running it updates hooks without duplicating the entry.
+
+- `rlog pnpm build`, `rlog go test ./...`, `rlog docker build .`: streaming diagnostics.
+- `rlog-raw` and `rlog-color`: raw and forced-color variants.
+- Smart Enter uses Rodtui when available. Accepting a suggestion edits the
+  buffer; a second Enter is required for execution.
+- Set `RODLOG_ENTER_RECOVERY=0` before sourcing to disable Smart Enter on startup,
+  or run `rodlog-disable-enter-recovery` in the current session.
+- Existing commands, pipelines and clipboard functions are untouched by default.
+- Alternatively, source `scripts/rodlog-zsh.zsh` after all ZLE plugins.
+
 ## 🎨 Configurable Highlighting Flags
 
 - `--theme`: `default`, `tokyo-night`, `dracula`, `catppuccin`, `github-dark`, `nord`

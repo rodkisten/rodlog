@@ -26,8 +26,11 @@ _rodlog_accept_line() {
     # Código 3 significa ausência de candidatos; outros erros preservam o buffer.
     local -i recovery_status
     zle -I
-    corrected=$(command rodlog shell recover-buffer "$BUFFER")
-    recovery_status=$?
+    if corrected=$(command rodlog shell recover-buffer "$BUFFER"); then
+      recovery_status=0
+    else
+      recovery_status=$?
+    fi
     case $recovery_status in
       0)
         BUFFER=$corrected

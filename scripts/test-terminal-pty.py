@@ -22,9 +22,13 @@ with tempfile.TemporaryDirectory() as temp:
         stub.chmod(0o755)
     env = dict(os.environ, HOME=temp, ZDOTDIR=temp, XDG_CONFIG_HOME=str(root / "config"),
                PATH=str(bin_dir) + ":" + os.environ["PATH"], TERM="xterm-256color")
-    env.pop("RODLOG_TERMINAL_ACTIVE", None)
-    env.pop("RODLOG_TERMINAL", None)
+    for key in ("RODLOG_TERMINAL_ACTIVE", "RODLOG_TERMINAL", "RODLOG_MODE",
+                "RODLOG_COLOR", "NO_COLOR", "RODLOG_CONFIG"):
+        env.pop(key, None)
     env["RODLOG_ENTER_RECOVERY"] = "0"
+    # Disable runner-specific global startup (e.g. compinit prompts) for the
+    # isolated test session only; user shell configuration is never changed.
+    (root / ".zshenv").write_text("unsetopt GLOBAL_RCS\n")
     (root / ".zshrc").write_text("PROMPT='rodlog-test> '\nprint -r -- STARTUP_MARKER\n")
     subprocess.run(["sh", str(here / "install-zsh.sh")], env=env, check=True)
     pid, master = pty.fork()

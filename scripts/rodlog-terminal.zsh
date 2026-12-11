@@ -9,9 +9,13 @@ _rodlog_terminal_bootstrap() {
 
   local binary=${commands[rodlog]:-$HOME/.local/bin/rodlog}
   local shell=${commands[zsh]:-}
-  [[ -x $binary && -n $shell && -x $shell ]] || return 0
+  [[ -n $shell && -x $shell ]] || return 0
   (( $+commands[script] )) || return 0
-  "$binary" terminal-filter --check >/dev/null 2>&1 || return 0
+  if [[ ! -x $binary ]] || ! "$binary" terminal-filter --check >/dev/null 2>&1; then
+    # A stale PATH entry must not hide a newly installed standard binary.
+    binary="$HOME/.local/bin/rodlog"
+    [[ -x $binary ]] && "$binary" terminal-filter --check >/dev/null 2>&1 || return 0
+  fi
   [[ $(command script --version 2>/dev/null) == *util-linux* ]] || return 0
 
   local -x RODLOG_TERMINAL_ACTIVE=1

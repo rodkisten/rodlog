@@ -4,6 +4,7 @@ import os
 import pathlib
 import pty
 import select
+import shutil
 import subprocess
 import tempfile
 import time
@@ -26,9 +27,11 @@ with tempfile.TemporaryDirectory() as temp:
                 "RODLOG_COLOR", "NO_COLOR", "RODLOG_CONFIG", "RODLOG_TERMINAL_PILL", "RODLOG_TERMINAL_MARKER"):
         env.pop(key, None)
     env["RODLOG_ENTER_RECOVERY"] = "0"
+    env["SHELL"] = shutil.which("zsh")
+    env["RODLOG_EXPECTED_SHELL"] = env["SHELL"]
     # Disable runner-specific global startup (e.g. compinit prompts) for the
     # isolated test session only; user shell configuration is never changed.
-    (root / ".zshenv").write_text("unsetopt GLOBAL_RCS\n")
+    (root / ".zshenv").write_text('unsetopt GLOBAL_RCS\nprint -r -- startup >> "$HOME/zshenv-invocations"\n')
     (root / ".zshrc").write_text("PROMPT='rodlog-test> '\nprint -r -- STARTUP_MARKER\n")
     subprocess.run(["sh", str(here / "install-zsh.sh")], env=env, check=True)
     pid, master = pty.fork()
@@ -58,6 +61,10 @@ with tempfile.TemporaryDirectory() as temp:
         assert b"PTY_OK" in output
         assert (root / "redirected").read_text() == "raw"
         assert output.count(b"STARTUP_MARKER") == 1
+        # No intermediary Zsh -c: only outer interactive shell and PTY child.
+        assert (root / "zshenv-invocations").read_text().splitlines() == ["startup", "startup"]
+        os.write(master, b'[[ "$SHELL" == "$RODLOG_EXPECTED_SHELL" ]] && printf "SHELL_%s\\n" OK\n')
+        read_until(b"SHELL_OK")
         if real_binary:
             os.write(master, b"printf 'ERROR %s\\n' terminal_check; printf 'WARNING %s\\n' second; printf 'xyz_%s\\n' untouched\n")
             read_until(b"xyz_untouched")

@@ -59,6 +59,14 @@ zsh -fi -c '
     fi
     return 0
   }
+  # Common valid Git commands must never launch the recovery executable.
+  : > "$RODLOG_CAPTURE"
+  for valid in "git status" "git   diff" "git -C /tmp status" "git" "git push"; do
+    BUFFER=$valid
+    delegated=0
+    _rodlog_accept_line
+    [[ $delegated == 1 && ! -s $RODLOG_CAPTURE ]]
+  done
   for recovery in 0 3 17; do
     BUFFER="git sttaus"
     delegated=0

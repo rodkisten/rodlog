@@ -41,10 +41,15 @@ func (s *TerminalStream) TransformChunk(chunk []byte) []byte {
 }
 
 func markerSuffix(data, marker []byte) int {
-	for n := min(len(data), len(marker)-1); n > 0; n-- {
-		if bytes.Equal(data[len(data)-n:], marker[:n]) {
-			return n
-		}
+	// Every marker starts with ESC and contains no further ESC. Ordinary
+	// keystrokes and text therefore need no suffix comparison at all.
+	index := bytes.LastIndexByte(data, 0x1b)
+	if index < 0 {
+		return 0
+	}
+	n := len(data) - index
+	if n < len(marker) && bytes.Equal(data[index:], marker[:n]) {
+		return n
 	}
 	return 0
 }

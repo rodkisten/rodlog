@@ -17,16 +17,30 @@ _rodlog_accept_line() {
     return $?
   fi
   local -i _rodlog_enter_active=1
-  local corrected first
+  local corrected first binary subcommand rest
   # Identifica somente o primeiro token literal, sem avaliar expansões.
   first=${BUFFER%%[[:space:]]*}
+  # Fast-path common valid Git commands without starting a process.
+  if [[ $first == git ]]; then
+    rest=${BUFFER#git}
+    rest=${rest#${rest%%[![:space:]]*}}
+    subcommand=${rest%%[[:space:]]*}
+    case $subcommand in
+      ''|-*|add|am|archive|bisect|blame|branch|checkout|cherry-pick|clean|clone|commit|config|diff|fetch|grep|init|log|merge|mv|pull|push|rebase|reflog|remote|reset|restore|revert|rm|show|stash|status|switch|tag|worktree)
+        zle _rodlog_previous_accept_line
+        return $?
+        ;;
+    esac
+  fi
   # Respeita aliases, funções e comandos internos existentes.
   if [[ -n $first && $first != *[^a-zA-Z0-9_.-]* ]] && (( ! $+aliases[$first] && ! $+functions[$first] && ! $+builtins[$first] && ! $+reswords[$first] && $+commands[rodlog] && $+commands[rodtui] )) && { [[ $first == git ]] || (( ! $+commands[$first] )); }; then
     # Uma única chamada descobre candidatos e abre o seletor, se necessário.
     # Código 3 significa ausência de candidatos; outros erros preservam o buffer.
     local -i recovery_status
     zle -I
-    if corrected=$(command rodlog shell recover-buffer "$BUFFER"); then
+    binary="$HOME/.local/bin/rodlog"
+    [[ -x $binary ]] || binary=${commands[rodlog]}
+    if corrected=$("$binary" shell recover-buffer "$BUFFER"); then
       recovery_status=0
     else
       recovery_status=$?

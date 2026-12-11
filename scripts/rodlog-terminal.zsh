@@ -7,25 +7,30 @@ _rodlog_terminal_bootstrap() {
   [[ -z ${RODLOG_TERMINAL_ACTIVE:-} && ${TERM:-dumb} != dumb ]] || return 0
   [[ $OSTYPE == linux* ]] || return 0
 
-  local binary=${commands[rodlog]:-$HOME/.local/bin/rodlog}
+  # Prefer the installed executable over version-manager shims.
+  local binary="$HOME/.local/bin/rodlog"
   local shell=${commands[zsh]:-}
   [[ -n $shell && -x $shell ]] || return 0
   (( $+commands[script] )) || return 0
-  if [[ ! -x $binary ]] || ! "$binary" terminal-filter --check >/dev/null 2>&1; then
-    # A stale PATH entry must not hide a newly installed standard binary.
-    binary="$HOME/.local/bin/rodlog"
-    [[ -x $binary ]] && "$binary" terminal-filter --check >/dev/null 2>&1 || return 0
-  fi
-  [[ $(command script --version 2>/dev/null) == *util-linux* ]] || return 0
+  [[ -x $binary ]] || binary=${commands[rodlog]:-}
+  [[ -n $binary && -x $binary ]] || return 0
 
   local -x RODLOG_TERMINAL_ACTIVE=1
   local -x RODLOG_TERMINAL_MARKER=""
-  if [[ ${RODLOG_TERMINAL_PILL:-1} != 0 ]] && "$binary" terminal-filter --check-pill >/dev/null 2>&1; then
-    RODLOG_TERMINAL_MARKER="${RANDOM}${RANDOM}$$"
+  # The new capability probe also confirms terminal-filter support.
+  if "$binary" terminal-filter --check-pill >/dev/null 2>&1; then
+    [[ ${RODLOG_TERMINAL_PILL:-1} == 0 ]] || RODLOG_TERMINAL_MARKER="${RANDOM}${RANDOM}$$"
+  elif ! "$binary" terminal-filter --check >/dev/null 2>&1; then
+    return 0
   fi
-  # Login startup has already run in the outer shell; only run .zshrc again.
-  local invocation="${(q)shell} -i"
-  command script --quiet --flush --return --command "$invocation" /dev/null |
+  [[ $(command script --version 2>/dev/null) == *util-linux* ]] || return 0
+
+  # util-linux script normally starts $SHELL -c before Zsh -i, which would
+  # source .zshenv twice. Use /bin/sh for this internal exec-only launcher,
+  # restoring the user's SHELL variable inside the child.
+  local original_shell=${SHELL:-$shell}
+  local invocation="SHELL=${(qq)original_shell} exec ${(qq)shell} -i"
+  SHELL=/bin/sh command script --quiet --flush --return --command "$invocation" /dev/null |
     "$binary" terminal-filter
   local -a result=( "${pipestatus[@]}" )
   exit "${result[1]}"

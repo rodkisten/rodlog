@@ -1,0 +1,66 @@
+package main
+
+import (
+	"io"
+	"os"
+
+	"github.com/rodkisten/rodlog"
+)
+
+// runTerminalFilter is a fail-open terminal transport, not the rich log parser.
+func runTerminalFilter(args []string, stdin io.Reader, stdout io.Writer) int {
+	if len(args) == 1 && args[0] == "--check" {
+		return 0
+	}
+	if len(args) != 0 {
+		return 2
+	}
+	if os.Getenv("NO_COLOR") != "" || os.Getenv("TERM") == "dumb" || os.Getenv("RODLOG_MODE") == "raw" || os.Getenv("RODLOG_COLOR") == "never" {
+		_, err := io.Copy(stdout, stdin)
+		if err != nil {
+			return 1
+		}
+		return 0
+	}
+	stream := rodlog.TerminalStream{Colors: terminalColors()}
+	if err := stream.Copy(stdout, stdin); err != nil {
+		return 1
+	}
+	return 0
+}
+
+func terminalColors() rodlog.SemanticColors {
+	path, _ := findConfigPath(nil)
+	config, _ := loadConfig(path)
+	theme, err := rodlog.ResolveTheme(env("RODLOG_THEME", fallback(config.Theme, "tokyo-night")))
+	if err != nil {
+		theme, _ = rodlog.ResolveTheme("tokyo-night")
+	}
+	colors := theme.Semantic
+	palette, err := rodlog.ResolvePalette(config.Palette)
+	if err != nil {
+		palette = rodlog.NamedPalette{}
+	}
+	for _, pair := range []struct {
+		dst   *string
+		value string
+	}{
+		{&colors.Error, env("RODLOG_SEMANTIC_ERROR", config.Semantic.Error)},
+		{&colors.Warning, env("RODLOG_SEMANTIC_WARNING", config.Semantic.Warning)},
+		{&colors.Success, env("RODLOG_SEMANTIC_SUCCESS", config.Semantic.Success)},
+		{&colors.Info, env("RODLOG_SEMANTIC_INFO", config.Semantic.Info)},
+		{&colors.Muted, env("RODLOG_SEMANTIC_MUTED", config.Semantic.Muted)},
+		{&colors.Code, env("RODLOG_SEMANTIC_CODE", config.Semantic.Code)},
+		{&colors.Location, env("RODLOG_SEMANTIC_LOCATION", config.Semantic.Location)},
+	} {
+		if pair.value != "" {
+			if value, err := palette.ResolveColor(pair.value); err == nil {
+				*pair.dst = value
+			}
+		}
+	}
+	if normalized, err := rodlog.ParseSemanticColors(colors); err == nil {
+		return normalized
+	}
+	return rodlog.SemanticColors{}
+}

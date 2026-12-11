@@ -35,8 +35,18 @@ sh scripts/install-zsh.sh
 ```
 
 Start a new Zsh session. The installer copies hooks into the XDG config
-directory and appends one source line to the existing Zsh configuration.
-Re-running it updates hooks without duplicating the entry.
+directory, prepends the terminal bootstrap, and appends the ZLE loader.
+Re-running it updates hooks without duplicating either entry.
+
+On Linux with util-linux `script`, Rodlog automatically sits between the Zsh
+PTY and the visible terminal. All terminal-bound stdout and stderr pass through
+its semantic highlighter without wrapping or rewriting individual commands.
+Unknown text, pre-colored lines, control sequences, alternate-screen content,
+long lines and partial output are forwarded as-is; redirected output and
+pipeline payloads never enter the filter. No transcript is stored. The terminal
+stream adds SGR colors only, not diagnostic cards or summaries. Set
+`RODLOG_TERMINAL=0` before starting Zsh to bypass it; unsupported systems and
+older Rodlog binaries keep the regular shell.
 
 - `rlog pnpm build`, `rlog go test ./...`, `rlog docker build .`: streaming diagnostics.
 - `rlog-raw` and `rlog-color`: raw and forced-color variants.

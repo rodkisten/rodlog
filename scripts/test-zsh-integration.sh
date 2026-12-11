@@ -9,6 +9,8 @@ printf '# existing config\n' > "$ZDOTDIR/.zshrc"
 sh "$here/install-zsh.sh"
 sh "$here/install-zsh.sh"
 test "$(grep -Fc '# rodlog zsh integration' "$ZDOTDIR/.zshrc")" -eq 1
+test "$(grep -Fc '# rodlog terminal bootstrap' "$ZDOTDIR/.zshrc")" -eq 1
+head -n 1 "$ZDOTDIR/.zshrc" | grep -Fxq '# rodlog terminal bootstrap'
 grep -Fxq '# existing config' "$ZDOTDIR/.zshrc"
 
 cat > "$tmp/bin/rodlog" <<'SH'

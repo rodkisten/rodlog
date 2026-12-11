@@ -48,6 +48,7 @@ func TestTerminalStreamAcrossChunks(t *testing.T) {
 		"\x1b[31mstyled\n",
 		"ERROR inherits style\n",
 		"\x1b[0m\n",
+		"\x1b[27m\x1b[24m prompt\r\n",
 	}
 	for _, chunk := range raw {
 		if got := string(s.TransformChunk([]byte(chunk))); got != chunk {

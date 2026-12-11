@@ -112,14 +112,34 @@ func (s *TerminalStream) scan(b byte) bool {
 func (s *TerminalStream) finishCSI(final byte) {
 	params := string(s.sequence)
 	if final == 'm' {
-		// Conservative: only a full reset permits further inserted SGR codes.
-		s.styled = params != "" && params != "0"
+		s.updateSGR(params)
 	}
 	if (final == 'h' || final == 'l') && strings.HasPrefix(params, "?") {
 		for _, mode := range strings.Split(params[1:], ";") {
 			if mode == "47" || mode == "1047" || mode == "1049" {
 				s.alternate = final == 'h'
 			}
+		}
+	}
+}
+
+// updateSGR recognizes standard reset-only sequences used by ZLE prompts.
+// Unknown and enabling styles keep the conservative passthrough state until
+// a full reset. Extended color components must never be treated as resets.
+func (s *TerminalStream) updateSGR(params string) {
+	if params == "" {
+		s.styled = false
+		return
+	}
+	for _, param := range strings.Split(params, ";") {
+		switch param {
+		case "", "0":
+			s.styled = false
+		case "22", "23", "24", "25", "27", "28", "29", "39", "49", "54", "55", "59":
+			// Removing one attribute does not imply that others are inactive.
+		default:
+			s.styled = true
+			return
 		}
 	}
 }

@@ -112,7 +112,7 @@ func TestTerminalPillAfterZshPromptSP(t *testing.T) {
 	begin, end := "\x1b]777;rodlog;42;begin\x07", "\x1b]777;rodlog;42;end\x07"
 	s.TransformChunk([]byte(begin + "ERROR one\r\n"))
 	// Zsh emits its partial-line guard before precmd, even after a newline.
-	for _, part := range []string{"\x1b[1m\x1b[7m%\x1b[27m\x1b[0m     \r ", "\r\r"} {
+	for _, part := range []string{"\x1b[1m\x1b[7m%\x1b[27m\x1b[0m     \r ", "\r"} {
 		if got := string(s.TransformChunk([]byte(part))); got != part {
 			t.Fatalf("prompt guard changed: %q", got)
 		}

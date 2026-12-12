@@ -40,8 +40,9 @@ func parseCloudflareTail(input string) *BuildEvent {
 			Label:     m[1] + " " + cloudflarePath(m[2]),
 			Level:     cloudflareOutcome(m[3]),
 			Metadata: map[string]json.RawMessage{
-				"outcome":   cloudflareJSONValue(m[3]),
-				"timestamp": cloudflareJSONValue(m[4]),
+				"outcome":      cloudflareJSONValue(m[3]),
+				"rodlogOrigin": cloudflareJSONValue(cloudflareOrigin(m[2])),
+				"timestamp":    cloudflareJSONValue(m[4]),
 			},
 		}
 	}
@@ -82,6 +83,10 @@ func parseCloudflareTail(input string) *BuildEvent {
 		namespace = script
 	}
 
+	metadata["rodlogOrigin"] = cloudflareJSONValue(
+		cloudflareOrigin(event.Request.URL),
+	)
+
 	return &BuildEvent{
 		Namespace: namespace,
 		Kind:      "cloudflare.request",
@@ -121,4 +126,13 @@ func cloudflarePath(raw string) string {
 func cloudflareJSONValue(value string) json.RawMessage {
 	raw, _ := json.Marshal(value)
 	return raw
+}
+
+// cloudflareOrigin identifies request hosts without exposing credentials.
+func cloudflareOrigin(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(u.Scheme + "://" + u.Host)
 }

@@ -103,6 +103,13 @@ func renderCloudflareTail(event *BuildEvent, opts Options) (string, bool) {
 	var logs []json.RawMessage
 	if json.Unmarshal(event.Metadata["logs"], &logs) == nil {
 		for _, entry := range logs {
+			if rendered, ok := renderCloudflareConsoleEntry(
+				entry, opts,
+			); ok {
+				out.WriteString(rendered)
+				continue
+			}
+
 			if rendered, ok := renderJSONObject(string(entry), opts); ok {
 				out.WriteString(rendered)
 			} else {

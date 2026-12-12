@@ -35,7 +35,7 @@ func (s *TerminalStream) TransformChunk(chunk []byte) []byte {
 		}
 		out.Write(s.transformOutput(chunk[:index]))
 		if !isBegin && s.active && s.enhanced && !s.NoColor && !s.NoPill &&
-			!s.partial && !s.alternate && s.state == 0 && s.styles == 0 {
+			(!s.partial || s.promptTail == [4]byte{'\r', ' ', '\r', '\r'}) && !s.alternate && s.state == 0 && s.styles == 0 {
 			out.WriteString(s.commandPill())
 		}
 		s.active, s.enhanced = isBegin, false

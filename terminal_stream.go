@@ -22,6 +22,7 @@ type TerminalStream struct {
 	pending                    []byte
 	partial, alternate         bool
 	styles                     uint32
+	promptTail                 [4]byte
 	state                      byte
 	sequence                   []byte
 }
@@ -55,6 +56,12 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 			out.WriteString(colored)
 		} else {
 			out.Write(part)
+		}
+		if len(part) >= len(s.promptTail) {
+			copy(s.promptTail[:], part[len(part)-len(s.promptTail):])
+		} else {
+			copy(s.promptTail[:], s.promptTail[len(part):])
+			copy(s.promptTail[len(s.promptTail)-len(part):], part)
 		}
 		s.partial = !complete
 		chunk = chunk[n:]

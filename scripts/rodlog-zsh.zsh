@@ -2,11 +2,13 @@
 _rodlog_zsh_init() {
   emulate -L zsh
   [[ -o interactive ]] || return 0
-  if [[ -n ${RODLOG_TERMINAL_MARKER:-} && -z ${RODLOG_TERMINAL_OWNER:-} ]]; then
-    typeset -gx RODLOG_TERMINAL_OWNER=$
+  if [[ -n ${RODLOG_TERMINAL_MARKER:-} && ( -z ${RODLOG_TERMINAL_OWNER:-} || ${RODLOG_TERMINAL_OWNER} == $$ ) ]]; then
+    typeset -gx RODLOG_TERMINAL_OWNER=$$
     autoload -Uz add-zsh-hook
     add-zsh-hook preexec _rodlog_terminal_begin
     add-zsh-hook precmd _rodlog_terminal_end
+    # Emit the boundary before prompt plugins print their output.
+    precmd_functions=( _rodlog_terminal_end ${precmd_functions:#_rodlog_terminal_end} )
   fi
   (( $+commands[rodlog] )) || return 0
 

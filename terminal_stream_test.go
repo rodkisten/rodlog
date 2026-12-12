@@ -72,3 +72,47 @@ func TestTerminalStreamCopy(t *testing.T) {
 		t.Fatalf("changed output: %q", output.String())
 	}
 }
+
+func TestTerminalStreamMixedToolsAndPromptReset(t *testing.T) {
+	s := TerminalStream{Marker: "42"}
+	prompt := "\x1b[38;2;0;120;255m\x1b[1mstyled prompt\x1b[39m\x1b[22m"
+	if got := string(s.TransformChunk([]byte(prompt))); got != prompt {
+		t.Fatalf("prompt changed: %q", got)
+	}
+	s.TransformChunk([]byte("\x1b]777;rodlog;42;begin\x07"))
+	for _, line := range []string{
+		"On branch main\r\n",
+		"\tmodified:   README.md\r\n",
+		"ok  \tgithub.com/rodkisten/rodlog\t(cached)\r\n",
+		"?   \tgithub.com/rodkisten/rodlog/ui\t[no test files]\r\n",
+		"FAIL\r\n",
+		"ERROR one\r\n",
+	} {
+		got := string(s.TransformChunk([]byte(line)))
+		if got == line || ansi.Strip(got) != line {
+			t.Fatalf("not colored losslessly: %q", got)
+		}
+	}
+	if got := string(s.TransformChunk([]byte("\x1b[38;2;0;0;0m\r\nERROR inherited\r\n"))); got != "\x1b[38;2;0;0;0m\r\nERROR inherited\r\n" {
+		t.Fatalf("inherited style altered: %q", got)
+	}
+}
+
+func BenchmarkTerminalLatency(b *testing.B) {
+	for _, tc := range []struct{name, input string}{
+		{"mixed", "On branch main\r\nok  \tgithub.com/rodkisten/rodlog\t(cached)\r\nERROR nested\r\n"},
+		{"unknown", "ordinary output\r\n"},
+		{"control", "\x1b[32mERROR native\x1b[0m\r\n"},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			s := TerminalStream{Marker:"42"}
+			data := []byte("\x1b]777;rodlog;42;begin\x07" + tc.input + "\x1b]777;rodlog;42;end\x07")
+			b.ReportAllocs()
+			b.SetBytes(int64(len(data)))
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				s.TransformChunk(data)
+			}
+		})
+	}
+}

@@ -19,7 +19,7 @@ func TestTerminalPillOncePerHighlightedCommand(t *testing.T) {
 	}
 	got := string(s.TransformChunk([]byte(begin[8:] + "ERROR one\r\nWARNING two\r\n" + end)))
 	pill := s.commandPill()
-	if strings.Count(got, pill) != 1 || !strings.HasPrefix(got, pill) {
+	if strings.Count(got, pill) != 1 || !strings.HasSuffix(got, pill) {
 		t.Fatalf("expected a single centered pill: %q", got)
 	}
 	if strings.Contains(got, ";rodlog;") {
@@ -67,7 +67,42 @@ func TestTerminalPillAfterPartialPrompt(t *testing.T) {
 	}
 	begin := "\x1b]777;rodlog;42;begin\x07"
 	got := string(s.TransformChunk([]byte(begin + "ERROR nested\r\n")))
-	if !strings.Contains(got, "ERROR\x1b[0m nested") || strings.Count(got, s.commandPill()) != 1 {
+	if !strings.Contains(got, "ERROR\x1b[0m nested") || strings.Contains(got, s.commandPill()) {
 		t.Fatalf("first command line was not highlighted: %q", got)
+	}
+	if got := string(s.TransformChunk([]byte("\x1b]777;rodlog;42;end\x07"))); got != s.commandPill() {
+		t.Fatalf("missing end pill: %q", got)
+	}
+}
+
+func TestTerminalPillStreamingAndSuppression(t *testing.T) {
+	begin, end := "\x1b]777;rodlog;42;begin\x07", "\x1b]777;rodlog;42;end\x07"
+	for _, tc := range []struct {
+		name string
+		stream TerminalStream
+		tail string
+		want bool
+	}{
+		{"normal", TerminalStream{Marker:"42"}, "", true},
+		{"disabled", TerminalStream{Marker:"42", NoPill:true}, "", false},
+		{"raw", TerminalStream{Marker:"42", NoColor:true}, "", false},
+		{"partial", TerminalStream{Marker:"42"}, "partial", false},
+		{"alternate", TerminalStream{Marker:"42"}, "\x1b[?1049h", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := tc.stream
+			out := string(s.TransformChunk([]byte(begin + "ERROR one\r\n")))
+			if strings.Contains(out, s.commandPill()) || !strings.Contains(out, "one") {
+				t.Fatalf("premature pill or lost output: %q", out)
+			}
+			s.TransformChunk([]byte(tc.tail))
+			endOut := string(s.TransformChunk([]byte(end)))
+			if (endOut == s.commandPill()) != tc.want {
+				t.Fatalf("unexpected end: %q", endOut)
+			}
+			if got := s.TransformChunk([]byte(end)); len(got) != 0 {
+				t.Fatalf("duplicate pill: %q", got)
+			}
+		})
 	}
 }

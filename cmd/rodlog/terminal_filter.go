@@ -9,7 +9,7 @@ import (
 
 // runTerminalFilter is a fail-open terminal transport, not the rich log parser.
 func runTerminalFilter(args []string, stdin io.Reader, stdout io.Writer) int {
-	if len(args) == 1 && (args[0] == "--check" || args[0] == "--check-pill") {
+	if len(args) == 1 && (args[0] == "--check" || args[0] == "--check-pill" || args[0] == "--check-pty-v2") {
 		return 0
 	}
 	if len(args) != 0 {
@@ -28,6 +28,7 @@ func runTerminalFilter(args []string, stdin io.Reader, stdout io.Writer) int {
 		Colors: terminalColors(),
 		Marker: marker,
 		NoColor: raw,
+		NoPill: os.Getenv("RODLOG_TERMINAL_PILL") == "0",
 		Width: func() int { return terminalColumns(stdout) },
 	}
 	if err := stream.Copy(stdout, stdin); err != nil {

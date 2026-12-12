@@ -34,7 +34,11 @@ func (s *TerminalStream) TransformChunk(chunk []byte) []byte {
 			index, length = i, len(begin)
 		}
 		out.Write(s.transformOutput(chunk[:index]))
-		s.active, s.indicated = isBegin, false
+		if !isBegin && s.active && s.enhanced && !s.NoColor && !s.NoPill &&
+			!s.partial && !s.alternate && s.state == 0 && s.styles == 0 {
+			out.WriteString(s.commandPill())
+		}
+		s.active, s.enhanced = isBegin, false
 		// A preexec marker starts a new command after ZLE has rendered its
 		// prompt. A partial prompt must not suppress the first output line.
 		// Keep CSI/OSC and alternate-screen state intact.

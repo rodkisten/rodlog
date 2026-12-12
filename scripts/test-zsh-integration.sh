@@ -7,7 +7,15 @@ export HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/config" ZDOTDIR="$tmp/zdot"
 mkdir -p "$HOME" "$ZDOTDIR" "$tmp/bin"
 printf '# existing config\n' > "$ZDOTDIR/.zshrc"
 sh "$here/install-zsh.sh"
+# Simulate the user's disabled loader and bootstrap, then repair them.
+sed -i '/^\[\[ -r .*rodlog-zsh\.zsh/s/^/# /; /^if \[\[ -r .*rodlog-terminal\.zsh/s/^/#/' "$ZDOTDIR/.zshrc"
+printf '# unrelated disabled hook\n' >> "$ZDOTDIR/.zshrc"
 sh "$here/install-zsh.sh"
+cp "$ZDOTDIR/.zshrc" "$tmp/once"
+sh "$here/install-zsh.sh"
+cmp "$tmp/once" "$ZDOTDIR/.zshrc"
+grep -Fxq '# unrelated disabled hook' "$ZDOTDIR/.zshrc"
+grep -Eq '^\[\[ -r .*rodlog-zsh\.zsh' "$ZDOTDIR/.zshrc"
 test "$(grep -Fc '# rodlog zsh integration' "$ZDOTDIR/.zshrc")" -eq 1
 test "$(grep -Fc '# rodlog terminal bootstrap' "$ZDOTDIR/.zshrc")" -eq 1
 head -n 1 "$ZDOTDIR/.zshrc" | grep -Fxq '# rodlog terminal bootstrap'

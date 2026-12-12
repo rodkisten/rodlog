@@ -36,7 +36,7 @@ sh scripts/install-zsh.sh
 
 Start a new Zsh session. The installer copies hooks into the XDG config
 directory, prepends the terminal bootstrap, and appends the ZLE loader.
-Re-running it updates hooks without duplicating either entry.
+Re-running it updates and repairs commented canonical hooks without duplicating either entry. The PTY selects only binaries supporting the v2 protocol; use `RODLOG_TERMINAL_BINARY=/absolute/path/to/rodlog` for an explicit binary. Restart the full SSH session after updating.
 
 On Linux with util-linux `script`, Rodlog automatically sits between the Zsh
 PTY and the visible terminal. All terminal-bound stdout and stderr pass through
@@ -45,8 +45,7 @@ Unknown text, pre-colored lines, control sequences, alternate-screen content,
 long lines and partial output are forwarded as-is; redirected output and
 pipeline payloads never enter the filter. Nested subshells, shell scripts and functions share the same PTY; stdout/stderr are combined only at terminal display, while shell redirections and pipeline semantics stay native. No transcript is stored. The terminal
 stream adds SGR colors only, not diagnostic cards or summaries. A centered,
-dimmed dotted Rodlog pill appears once before the first enhanced line of each
-interactive command. Raw and unrecognized commands have no pill. Set
+dimmed dotted Rodlog pill appears once at the end of an enhanced command, before the next prompt (when safe to insert). Raw and unrecognized commands have no pill. Set
 `RODLOG_TERMINAL_PILL=0` before starting Zsh to hide the pill without disabling
 highlighting. Set
 `RODLOG_TERMINAL=0` before starting Zsh to bypass it; unsupported systems and

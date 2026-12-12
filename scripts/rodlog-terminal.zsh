@@ -7,22 +7,42 @@ _rodlog_terminal_bootstrap() {
   [[ -z ${RODLOG_TERMINAL_ACTIVE:-} && ${TERM:-dumb} != dumb ]] || return 0
   [[ $OSTYPE == linux* ]] || return 0
 
-  # Prefer the installed executable over version-manager shims.
-  local binary="$HOME/.local/bin/rodlog"
+  local binary candidate
   local shell=${commands[zsh]:-}
   [[ -n $shell && -x $shell ]] || return 0
   (( $+commands[script] )) || return 0
-  [[ -x $binary ]] || binary=${commands[rodlog]:-}
-  [[ -n $binary && -x $binary ]] || return 0
 
-  local -x RODLOG_TERMINAL_ACTIVE=1
-  local -x RODLOG_TERMINAL_MARKER=""
-  # The new capability probe also confirms terminal-filter support.
-  if "$binary" terminal-filter --check-pill >/dev/null 2>&1; then
-    [[ ${RODLOG_TERMINAL_PILL:-1} == 0 ]] || RODLOG_TERMINAL_MARKER="${RANDOM}${RANDOM}$$"
-  elif ! "$binary" terminal-filter --check >/dev/null 2>&1; then
+  # Prefer a compatible binary; never silently downgrade the PTY protocol.
+  local -a candidates
+  if [[ -n ${RODLOG_TERMINAL_BINARY:-} ]]; then
+    candidates=( "$RODLOG_TERMINAL_BINARY" )
+  else
+    candidates=( "$HOME/.local/bin/rodlog" )
+    for candidate in $path; do
+      [[ -n $candidate ]] && candidates+=( "$candidate/rodlog" )
+    done
+  fi
+  local -A seen
+  local -i found=0
+  for candidate in "${candidates[@]}"; do
+    [[ -x $candidate && -f $candidate ]] || continue
+    local resolved=${candidate:A}
+    [[ -z ${seen[$resolved]:-} ]] || continue
+    seen[$resolved]=1
+    found=1
+    if "$candidate" terminal-filter --check-pty-v2 >/dev/null 2>&1; then
+      binary=$candidate
+      break
+    fi
+  done
+  if [[ -z $binary ]]; then
+    (( found )) && print -u2 -- 'rodlog: no compatible PTY v2 binary; rebuild or set RODLOG_TERMINAL_BINARY'
     return 0
   fi
+
+  local -x RODLOG_TERMINAL_ACTIVE=1
+  local -x RODLOG_TERMINAL_MARKER="${RANDOM}${RANDOM}$$"
+  local -x RODLOG_TERMINAL_PILL="${RODLOG_TERMINAL_PILL:-1}"
   [[ $(command script --version 2>/dev/null) == *util-linux* ]] || return 0
 
   # util-linux script normally starts $SHELL -c before Zsh -i, which would

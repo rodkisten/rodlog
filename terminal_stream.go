@@ -17,9 +17,11 @@ type TerminalStream struct {
 	Marker                     string
 	Width                      func() int
 	NoColor                    bool
-	active, indicated          bool
+	NoPill                     bool
+	active, enhanced           bool
 	pending                    []byte
-	partial, alternate, styled bool
+	partial, alternate         bool
+	styles                     uint32
 	state                      byte
 	sequence                   []byte
 }
@@ -36,7 +38,7 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 			n = len(chunk)
 		}
 		part := chunk[:n]
-		safe := !s.NoColor && complete && !s.partial && !s.alternate && !s.styled && s.state == 0
+		safe := !s.NoColor && complete && !s.partial && !s.alternate && s.styles == 0 && s.state == 0
 		for i, b := range part {
 			if b == '\r' && i+1 < len(part) && part[i+1] == '\n' && s.state == 0 {
 				continue
@@ -46,10 +48,9 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 			}
 		}
 		if safe && len(part) <= 8192 && plainTerminalText(part) {
-			colored := highlightLineWithColors(string(part), s.Colors)
-			if colored != string(part) && s.active && !s.indicated {
-				out.WriteString(s.commandPill())
-				s.indicated = true
+			colored := highlightTerminalLine(string(part), s.Colors)
+			if colored != string(part) && s.active {
+				s.enhanced = true
 			}
 			out.WriteString(colored)
 		} else {
@@ -134,23 +135,95 @@ func (s *TerminalStream) finishCSI(final byte) {
 	}
 }
 
-// updateSGR recognizes standard reset-only sequences used by ZLE prompts.
-// Unknown and enabling styles keep the conservative passthrough state until
-// a full reset. Extended color components must never be treated as resets.
+// Track attributes individually so prompt resets do not suppress later output.
+const (
+	styleIntensity uint32 = 1 << iota
+	styleItalic
+	styleUnderline
+	styleBlink
+	styleInverse
+	styleConceal
+	styleStrike
+	styleForeground
+	styleBackground
+	styleFrame
+	styleOverline
+	styleUnderlineColor
+	styleUnknown
+)
+
 func (s *TerminalStream) updateSGR(params string) {
-	if params == "" {
-		s.styled = false
-		return
-	}
-	for _, param := range strings.Split(params, ";") {
-		switch param {
+	fields := strings.Split(params, ";")
+	for i := 0; i < len(fields); i++ {
+		switch fields[i] {
 		case "", "0":
-			s.styled = false
-		case "22", "23", "24", "25", "27", "28", "29", "39", "49", "54", "55", "59":
-			// Removing one attribute does not imply that others are inactive.
+			s.styles = 0
+		case "1", "2":
+			s.styles |= styleIntensity
+		case "22":
+			s.styles &^= styleIntensity
+		case "3", "20":
+			s.styles |= styleItalic
+		case "23":
+			s.styles &^= styleItalic
+		case "4", "21":
+			s.styles |= styleUnderline
+		case "24":
+			s.styles &^= styleUnderline
+		case "5", "6":
+			s.styles |= styleBlink
+		case "25":
+			s.styles &^= styleBlink
+		case "7":
+			s.styles |= styleInverse
+		case "27":
+			s.styles &^= styleInverse
+		case "8":
+			s.styles |= styleConceal
+		case "28":
+			s.styles &^= styleConceal
+		case "9":
+			s.styles |= styleStrike
+		case "29":
+			s.styles &^= styleStrike
+		case "30", "31", "32", "33", "34", "35", "36", "37", "90", "91", "92", "93", "94", "95", "96", "97":
+			s.styles |= styleForeground
+		case "40", "41", "42", "43", "44", "45", "46", "47", "100", "101", "102", "103", "104", "105", "106", "107":
+			s.styles |= styleBackground
+		case "39":
+			s.styles &^= styleForeground
+		case "49":
+			s.styles &^= styleBackground
+		case "51", "52":
+			s.styles |= styleFrame
+		case "54":
+			s.styles &^= styleFrame
+		case "53":
+			s.styles |= styleOverline
+		case "55":
+			s.styles &^= styleOverline
+		case "59":
+			s.styles &^= styleUnderlineColor
+		case "38", "48", "58":
+			switch fields[i] {
+			case "38":
+				s.styles |= styleForeground
+			case "48":
+				s.styles |= styleBackground
+			case "58":
+				s.styles |= styleUnderlineColor
+			}
+			// Color components, including zeros, are not reset commands.
+			if i+1 < len(fields) && fields[i+1] == "5" && i+2 < len(fields) {
+				i += 2
+			} else if i+1 < len(fields) && fields[i+1] == "2" && i+4 < len(fields) {
+				i += 4
+			} else {
+				s.styles |= styleUnknown
+				return
+			}
 		default:
-			s.styled = true
-			return
+			s.styles |= styleUnknown
 		}
 	}
 }

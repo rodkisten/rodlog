@@ -19,11 +19,16 @@ with tempfile.TemporaryDirectory() as temp:
     if real_binary:
         stub.symlink_to(pathlib.Path(real_binary).resolve())
     else:
-        stub.write_text("#!/bin/sh\ncase \"$1:$2\" in terminal-filter:--check) exit 0;; terminal-filter:) cat;; esac\n")
+        stub.write_text("#!/bin/sh\ncase \"$1:$2\" in terminal-filter:--check-pty-v2) exit 0;; terminal-filter:) cat;; esac\n")
         stub.chmod(0o755)
+    # A stale preferred binary must not mask the current binary on PATH.
+    legacy = root / ".local/bin/rodlog"
+    legacy.parent.mkdir(parents=True)
+    legacy.write_text("#!/bin/sh\nexit 2\n")
+    legacy.chmod(0o755)
     env = dict(os.environ, HOME=temp, ZDOTDIR=temp, XDG_CONFIG_HOME=str(root / "config"),
                PATH=str(bin_dir) + ":" + os.environ["PATH"], TERM="xterm-256color")
-    for key in ("RODLOG_TERMINAL_ACTIVE", "RODLOG_TERMINAL_OWNER", "RODLOG_TERMINAL", "RODLOG_MODE",
+    for key in ("RODLOG_TERMINAL_ACTIVE", "RODLOG_TERMINAL_OWNER", "RODLOG_TERMINAL_BINARY", "RODLOG_TERMINAL", "RODLOG_MODE",
                 "RODLOG_COLOR", "NO_COLOR", "RODLOG_CONFIG", "RODLOG_TERMINAL_PILL", "RODLOG_TERMINAL_MARKER"):
         env.pop(key, None)
     env["RODLOG_ENTER_RECOVERY"] = "0"
@@ -39,9 +44,9 @@ with tempfile.TemporaryDirectory() as temp:
         os.execvpe("zsh", ["zsh", "-i"], env)
 
     output = bytearray()
-    def read_until(needle, limit=10):
+    def read_until(needle, limit=10, start=0):
         deadline = time.monotonic() + limit
-        while needle not in output and time.monotonic() < deadline:
+        while needle not in output[start:] and time.monotonic() < deadline:
             if select.select([master], [], [], 0.1)[0]:
                 try:
                     chunk = os.read(master, 65536)
@@ -52,7 +57,7 @@ with tempfile.TemporaryDirectory() as temp:
                 if not chunk:
                     break
                 output.extend(chunk)
-        assert needle in output, bytes(output)
+        assert needle in output[start:], bytes(output)
 
     try:
         read_until(b"rodlog-test>")
@@ -66,18 +71,34 @@ with tempfile.TemporaryDirectory() as temp:
         os.write(master, b'[[ "$SHELL" == "$RODLOG_EXPECTED_SHELL" ]] && printf "SHELL_%s\\n" OK\n')
         read_until(b"SHELL_OK")
         if real_binary:
+            os.write(master, b'[[ "$RODLOG_TERMINAL_OWNER" == $$ ]] && printf "OWNER_%s\\n" OK\n')
+            read_until(b"OWNER_OK\r\n")
             os.write(master, b"printf 'ERROR %s\\n' terminal_check; printf 'WARNING %s\\n' second; printf 'xyz_%s\\n' untouched\n")
-            read_until(b"xyz_untouched")
+            read_until(b"xyz_untouched\r\n")
+            read_until(b"rodlog-test>", start=output.index(b"xyz_untouched\r\n"))
             assert b"\x1b[" in output and b"ERROR\x1b[0m terminal_check" in output, bytes(output)
             pill = "⟮ rodlog ⟯".encode()
             assert output.count(pill) == 1, bytes(output)
+            assert output.index(pill) > output.index(b"xyz_untouched\r\n"), bytes(output)
             assert b";rodlog;" not in output, bytes(output)
+            start = len(output)
+            os.write(master, b"(printf 'On branch %s\\n' mixed_branch; (printf 'ok\\t%s\\t(cached)\\n' example/pkg); printf 'ERROR %s\\n' mixed_error)\n")
+            read_until(b"mixed_error\r\n", start=start)
+            read_until(b"rodlog-test>", start=output.index(b"mixed_error\r\n", start))
+            segment = bytes(output[start:])
+            assert b"On branch mixed_branch\x1b[0m" in segment, segment
+            assert b"ok\texample/pkg\t(cached)\x1b[0m" in segment, segment
+            assert segment.count(pill) == 1, segment
+            assert segment.index(pill) > segment.index(b"mixed_error\r\n"), segment
+
             os.write(master, b"printf 'xyz_%s\\n' rawonly\n")
-            read_until(b"xyz_rawonly")
-            assert output.count(pill) == 1, bytes(output)
+            read_until(b"xyz_rawonly\r\n")
+            read_until(b"rodlog-test>", start=output.index(b"xyz_rawonly\r\n"))
+            assert output.count(pill) == 2, bytes(output)
             os.write(master, b"printf 'ERROR %s\\n' next_check\n")
             read_until(b"next_check\r\n")
-            assert output.count(pill) == 2, bytes(output)
+            read_until(b"rodlog-test>", start=output.index(b"next_check\r\n"))
+            assert output.count(pill) == 3, bytes(output)
             # Each command exercises a different descendant while the parent
             # shell retains a single transport. Tokens are assembled at runtime
             # so matching cannot accidentally succeed on echoed command text.
@@ -116,7 +137,10 @@ with tempfile.TemporaryDirectory() as temp:
             os.write(master, b"(printf 'ERROR %s\\n' streaming_case; sleep 2; printf 'DONE_%s\\n' stream)\n")
             read_until(b"\x1b[0m streaming_case\r\n", limit=1.5)
             assert b"DONE_stream\r\n" not in output
+            assert pill not in output[output.index(b"streaming_case\r\n"):], bytes(output)
             read_until(b"DONE_stream\r\n")
+            read_until(b"rodlog-test>", start=output.index(b"DONE_stream\r\n"))
+            assert pill in output[output.index(b"DONE_stream\r\n"):], bytes(output)
         os.write(master, b"sleep 10\n")
         time.sleep(0.1)
         os.write(master, b"\x03")

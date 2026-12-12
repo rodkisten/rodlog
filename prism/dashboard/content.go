@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
+	"github.com/rodkisten/rodlog/prism/charts"
 	"github.com/rodkisten/rodlog/prism/metrics"
 )
 
@@ -88,7 +89,13 @@ func (m Model) overview() string {
 		"",
 		accentStyle.Render("REQUEST ACTIVITY"),
 		mutedStyle.Render("5-second buckets"),
-		goodStyle.Render(activity(s.Series)),
+		accentStyle.Render(
+			charts.Activity(s.Series, max(1, m.width-2), 4),
+		),
+		mutedStyle.Render(charts.PeakLabel(s.Series)),
+		"",
+		accentStyle.Render("LATENCY PERCENTILES"),
+		latencyContent(s, m.width),
 		"",
 		accentStyle.Render("TOP ENDPOINTS"),
 	)
@@ -158,31 +165,6 @@ func distribution(s metrics.Snapshot, width int) string {
 		))
 
 		used = end
-	}
-
-	return out.String()
-}
-
-func activity(values []int) string {
-	levels := []rune("▁▂▃▄▅▆▇█")
-
-	peak := 0
-
-	for _, value := range values {
-		peak = max(peak, value)
-	}
-
-	var out strings.Builder
-
-	for _, value := range values {
-		if peak == 0 || value == 0 {
-			out.WriteRune('·')
-			continue
-		}
-
-		index := (value*7 + peak/2) / peak
-
-		out.WriteRune(levels[index])
 	}
 
 	return out.String()

@@ -1,0 +1,141 @@
+"""Smoke test for the Linux Zsh PTY transport (no real HOME changes)."""
+import errno
+import os
+import pathlib
+import pty
+import select
+import shutil
+import subprocess
+import tempfile
+import time
+
+here = pathlib.Path(__file__).resolve().parent
+with tempfile.TemporaryDirectory() as temp:
+    root = pathlib.Path(temp)
+    bin_dir = root / "bin"
+    bin_dir.mkdir()
+    stub = bin_dir / "rodlog"
+    real_binary = os.environ.get("RODLOG_BIN")
+    if real_binary:
+        stub.symlink_to(pathlib.Path(real_binary).resolve())
+    else:
+        stub.write_text("#!/bin/sh\ncase \"$1:$2\" in terminal-filter:--check) exit 0;; terminal-filter:) cat;; esac\n")
+        stub.chmod(0o755)
+    env = dict(os.environ, HOME=temp, ZDOTDIR=temp, XDG_CONFIG_HOME=str(root / "config"),
+               PATH=str(bin_dir) + ":" + os.environ["PATH"], TERM="xterm-256color")
+    for key in ("RODLOG_TERMINAL_ACTIVE", "RODLOG_TERMINAL_OWNER", "RODLOG_TERMINAL", "RODLOG_MODE",
+                "RODLOG_COLOR", "NO_COLOR", "RODLOG_CONFIG", "RODLOG_TERMINAL_PILL", "RODLOG_TERMINAL_MARKER"):
+        env.pop(key, None)
+    env["RODLOG_ENTER_RECOVERY"] = "0"
+    env["SHELL"] = shutil.which("zsh")
+    env["RODLOG_EXPECTED_SHELL"] = env["SHELL"]
+    # Disable runner-specific global startup (e.g. compinit prompts) for the
+    # isolated test session only; user shell configuration is never changed.
+    (root / ".zshenv").write_text('unsetopt GLOBAL_RCS\nprint -r -- startup >> "$HOME/zshenv-invocations"\n')
+    (root / ".zshrc").write_text("PROMPT='rodlog-test> '\nprint -r -- STARTUP_MARKER\n")
+    subprocess.run(["sh", str(here / "install-zsh.sh")], env=env, check=True)
+    pid, master = pty.fork()
+    if pid == 0:
+        os.execvpe("zsh", ["zsh", "-i"], env)
+
+    output = bytearray()
+    def read_until(needle, limit=10):
+        deadline = time.monotonic() + limit
+        while needle not in output and time.monotonic() < deadline:
+            if select.select([master], [], [], 0.1)[0]:
+                try:
+                    chunk = os.read(master, 65536)
+                except OSError as e:
+                    if e.errno == errno.EIO:
+                        break
+                    raise
+                if not chunk:
+                    break
+                output.extend(chunk)
+        assert needle in output, bytes(output)
+
+    try:
+        read_until(b"rodlog-test>")
+        os.write(master, b"[[ -t 0 && -t 1 && -t 2 ]] && printf 'PTY_%s\\n' OK; printf '%s' raw | cat > $HOME/redirected; false; printf 'STATUS_%s\\n' $?\n")
+        read_until(b"STATUS_1")
+        assert b"PTY_OK" in output
+        assert (root / "redirected").read_text() == "raw"
+        assert output.count(b"STARTUP_MARKER") == 1
+        # No intermediary Zsh -c: only outer interactive shell and PTY child.
+        assert (root / "zshenv-invocations").read_text().splitlines() == ["startup", "startup"]
+        os.write(master, b'[[ "$SHELL" == "$RODLOG_EXPECTED_SHELL" ]] && printf "SHELL_%s\\n" OK\n')
+        read_until(b"SHELL_OK")
+        if real_binary:
+            os.write(master, b"printf 'ERROR %s\\n' terminal_check; printf 'WARNING %s\\n' second; printf 'xyz_%s\\n' untouched\n")
+            read_until(b"xyz_untouched")
+            assert b"\x1b[" in output and b"ERROR\x1b[0m terminal_check" in output, bytes(output)
+            pill = "⟮ rodlog ⟯".encode()
+            assert output.count(pill) == 1, bytes(output)
+            assert b";rodlog;" not in output, bytes(output)
+            os.write(master, b"printf 'xyz_%s\\n' rawonly\n")
+            read_until(b"xyz_rawonly")
+            assert output.count(pill) == 1, bytes(output)
+            os.write(master, b"printf 'ERROR %s\\n' next_check\n")
+            read_until(b"next_check\r\n")
+            assert output.count(pill) == 2, bytes(output)
+            # Each command exercises a different descendant while the parent
+            # shell retains a single transport. Tokens are assembled at runtime
+            # so matching cannot accidentally succeed on echoed command text.
+            (root / "nested.sh").write_text(
+                "#!/bin/sh\nprintf 'ERROR %s\\n' script_stdout\n"
+                "printf 'WARNING %s\\n' script_stderr >&2\nexit 23\n"
+            )
+            cases = [
+                ("( ( printf 'ERROR %s\\n' nested_case ) )", ["nested_case"], 0),
+                ("bash -c 'printf \"ERROR %s\\n\" bash_case'", ["bash_case"], 0),
+                ("zsh -c 'printf \"WARNING %s\\n\" zsh_case >&2'", ["zsh_case"], 0),
+                ("sh \"$HOME/nested.sh\"", ["script_stdout", "script_stderr"], 23),
+                ("f() { ( printf 'ERROR %s\\n' function_case ); }; f", ["function_case"], 0),
+                ("(printf 'ERROR %s\\n' pipeline_case) | cat", ["pipeline_case"], 0),
+                ("setopt pipefail; (exit 19) | cat", [], 19),
+                ("unsetopt pipefail; (exit 19) | cat", [], 0),
+            ]
+            for command, tokens, expected in cases:
+                start = len(output)
+                os.write(master, (command + "\n").encode())
+                for token in tokens:
+                    read_until(b"\x1b[0m " + token.encode() + b"\r\n")
+                # Each result is unique even if the status repeats.
+                suffix = str(start)
+                os.write(master, ("printf 'NESTED_STATUS_%s_%s\\n' " + suffix + " $?\n").encode())
+                read_until(("NESTED_STATUS_" + suffix + "_" + str(expected) + "\r\n").encode())
+                segment = bytes(output[start:])
+                assert segment.count(pill) == bool(tokens), segment
+                for token in tokens:
+                    assert segment.count(b"\x1b[0m " + token.encode() + b"\r\n") == 1, segment
+            # Redirected data must not receive ANSI codes or pills.
+            os.write(master, b"(printf 'ERROR %s\\n' raw_file) > $HOME/nested-redirect; printf 'REDIRECT_%s\\n' OK\n")
+            read_until(b"REDIRECT_OK\r\n")
+            assert (root / "nested-redirect").read_bytes() == b"ERROR raw_file\n"
+            # A complete line arrives before its producing subshell exits.
+            os.write(master, b"(printf 'ERROR %s\\n' streaming_case; sleep 2; printf 'DONE_%s\\n' stream)\n")
+            read_until(b"\x1b[0m streaming_case\r\n", limit=1.5)
+            assert b"DONE_stream\r\n" not in output
+            read_until(b"DONE_stream\r\n")
+        os.write(master, b"sleep 10\n")
+        time.sleep(0.1)
+        os.write(master, b"\x03")
+        time.sleep(0.1)
+        os.write(master, b"printf 'INTERRUPT_%s\\n' $?\n")
+        read_until(b"INTERRUPT_130")
+        os.write(master, b"exit 7\n")
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            ended, status = os.waitpid(pid, os.WNOHANG)
+            if ended:
+                assert os.waitstatus_to_exitcode(status) == 7, status
+                pid = 0
+                break
+            time.sleep(0.05)
+        assert pid == 0, "terminal exited too slowly"
+    finally:
+        os.close(master)
+        if pid:
+            os.kill(pid, 9)
+            os.waitpid(pid, 0)
+print("PTY transport smoke test passed")

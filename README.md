@@ -26,6 +26,41 @@ scripts/build-docker-typescript-fixture.sh \
 ./rodlog init-config > ~/.config/rodlog/config.toml
 ```
 
+## Zsh integration
+
+From the Rodlog checkout, after installing the binary on PATH:
+
+```sh
+sh scripts/install-zsh.sh
+```
+
+Start a new Zsh session. The installer copies hooks into the XDG config
+directory, prepends the terminal bootstrap, and appends the ZLE loader.
+Re-running it updates hooks without duplicating either entry.
+
+On Linux with util-linux `script`, Rodlog automatically sits between the Zsh
+PTY and the visible terminal. All terminal-bound stdout and stderr pass through
+its semantic highlighter without wrapping or rewriting individual commands.
+Unknown text, pre-colored lines, control sequences, alternate-screen content,
+long lines and partial output are forwarded as-is; redirected output and
+pipeline payloads never enter the filter. Nested subshells, shell scripts and functions share the same PTY; stdout/stderr are combined only at terminal display, while shell redirections and pipeline semantics stay native. No transcript is stored. The terminal
+stream adds SGR colors only, not diagnostic cards or summaries. A centered,
+dimmed dotted Rodlog pill appears once before the first enhanced line of each
+interactive command. Raw and unrecognized commands have no pill. Set
+`RODLOG_TERMINAL_PILL=0` before starting Zsh to hide the pill without disabling
+highlighting. Set
+`RODLOG_TERMINAL=0` before starting Zsh to bypass it; unsupported systems and
+older Rodlog binaries keep the regular shell.
+
+- `rlog pnpm build`, `rlog go test ./...`, `rlog docker build .`: streaming diagnostics.
+- `rlog-raw` and `rlog-color`: raw and forced-color variants.
+- Smart Enter uses Rodtui when available. Accepting a suggestion edits the
+  buffer; a second Enter is required for execution.
+- Set `RODLOG_ENTER_RECOVERY=0` before sourcing to disable Smart Enter on startup,
+  or run `rodlog-disable-enter-recovery` in the current session.
+- Existing commands, pipelines and clipboard functions are untouched by default.
+- Alternatively, source `scripts/rodlog-zsh.zsh` after all ZLE plugins.
+
 ## 🎨 Configurable Highlighting Flags
 
 - `--theme`: `default`, `tokyo-night`, `dracula`, `catppuccin`, `github-dark`, `nord`

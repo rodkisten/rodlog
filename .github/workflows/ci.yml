@@ -166,6 +166,12 @@ jobs:
 
           printf '\nValidated %s enriched TypeScript diagnostics through the Docker transport.\n' "$diagnostics"
 
+      - name: Zsh integration checks
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh
+          bash scripts/test-zsh-integration.sh
+          RODLOG_BIN="$RUNNER_TEMP/rodlog" python3 scripts/test-terminal-pty.py
       - name: Shell hook checks
         run: '"$RUNNER_TEMP/rodlog" exec --color=always -- bash scripts/test-shell-hook.sh'
       - name: "Fixture preview: npm"

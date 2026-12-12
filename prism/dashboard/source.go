@@ -9,12 +9,13 @@ import (
 
 // Source decouples telemetry ingestion from terminal rendering.
 type Source struct {
-	mu       sync.RWMutex
-	engine   *metrics.Engine
-	recent   []metrics.Event
-	total    uint64
-	finished bool
-	err      error
+	mu         sync.RWMutex
+	engine     *metrics.Engine
+	recent     []metrics.Event
+	total      uint64
+	finished   bool
+	finishedAt time.Time
+	err        error
 }
 
 type SourceSnapshot struct {
@@ -52,12 +53,17 @@ func (s *Source) Finish(err error) {
 	defer s.mu.Unlock()
 
 	s.finished = true
+	s.finishedAt = time.Now()
 	s.err = err
 }
 
 func (s *Source) Snapshot(now time.Time) SourceSnapshot {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+
+	if s.finished && now.After(s.finishedAt) {
+		now = s.finishedAt
+	}
 
 	return SourceSnapshot{
 		Metrics:  s.engine.Snapshot(now),

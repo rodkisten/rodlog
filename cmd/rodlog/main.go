@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"github.com/rodkisten/rodlog/prism/launcher"
 	"io"
 	"os"
 	"os/exec"
@@ -219,10 +220,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if value, ok := palette[*dockerBadgeBG]; ok {
 		*dockerBadgeBG = rodlog.PaletteBackground(value)
 	}
-	for _, field := range []*string{&config.Semantic.Divider,&config.Semantic.Border,&config.Semantic.Link,&config.Semantic.Subtle} {
- if value,ok:=palette[*field];ok { *field=value }
- }
- origins := make(map[string]string, len(config.Semantic.OriginColors))
+	for _, field := range []*string{&config.Semantic.Divider, &config.Semantic.Border, &config.Semantic.Link, &config.Semantic.Subtle} {
+		if value, ok := palette[*field]; ok {
+			*field = value
+		}
+	}
+	origins := make(map[string]string, len(config.Semantic.OriginColors))
 	for name, value := range config.Semantic.OriginColors {
 		origins[name], paletteErr = palette.ResolveColor(value)
 		if paletteErr != nil {
@@ -260,17 +263,17 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	semanticColors, semanticErr := rodlog.ParseSemanticColors(rodlog.SemanticColors{
 		OriginColors: origins,
- Divider: config.Semantic.Divider,
- Border: config.Semantic.Border,
- Link: config.Semantic.Link,
- Subtle: config.Semantic.Subtle,
-		Error:    fallback(*semanticError, fallback(*hlError, themeBundle.Semantic.Error)),
-		Warning:  fallback(*semanticWarning, fallback(*hlWarning, themeBundle.Semantic.Warning)),
-		Success:  fallback(*semanticSuccess, fallback(*hlSuccess, themeBundle.Semantic.Success)),
-		Info:     fallback(*semanticInfo, themeBundle.Semantic.Info),
-		Muted:    fallback(*semanticMuted, fallback(*hlDuration, fallback(*hlCLI, themeBundle.Semantic.Muted))),
-		Code:     fallback(*semanticCode, fallback(*hlCode, themeBundle.Semantic.Code)),
-		Location: fallback(*semanticLocation, fallback(*hlLocation, fallback(*hlURL, themeBundle.Semantic.Location))),
+		Divider:      config.Semantic.Divider,
+		Border:       config.Semantic.Border,
+		Link:         config.Semantic.Link,
+		Subtle:       config.Semantic.Subtle,
+		Error:        fallback(*semanticError, fallback(*hlError, themeBundle.Semantic.Error)),
+		Warning:      fallback(*semanticWarning, fallback(*hlWarning, themeBundle.Semantic.Warning)),
+		Success:      fallback(*semanticSuccess, fallback(*hlSuccess, themeBundle.Semantic.Success)),
+		Info:         fallback(*semanticInfo, themeBundle.Semantic.Info),
+		Muted:        fallback(*semanticMuted, fallback(*hlDuration, fallback(*hlCLI, themeBundle.Semantic.Muted))),
+		Code:         fallback(*semanticCode, fallback(*hlCode, themeBundle.Semantic.Code)),
+		Location:     fallback(*semanticLocation, fallback(*hlLocation, fallback(*hlURL, themeBundle.Semantic.Location))),
 	})
 	if semanticErr != nil {
 		fmt.Fprintln(stderr, semanticErr)
@@ -299,12 +302,14 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	syntaxTokens := make(map[string]string, len(config.Syntax.Tokens))
- for name, value := range config.Syntax.Tokens {
-  if resolved, ok := palette[value]; ok { value = resolved }
-  syntaxTokens[name] = value
- }
- syntaxTheme, syntaxErr := rodlog.ParseSyntaxTheme(rodlog.SyntaxTheme{
-  Tokens: syntaxTokens,
+	for name, value := range config.Syntax.Tokens {
+		if resolved, ok := palette[value]; ok {
+			value = resolved
+		}
+		syntaxTokens[name] = value
+	}
+	syntaxTheme, syntaxErr := rodlog.ParseSyntaxTheme(rodlog.SyntaxTheme{
+		Tokens:  syntaxTokens,
 		Style:   fallback(*syntaxStyle, themeBundle.Syntax.Style),
 		Profile: fallback(*syntaxProfile, themeBundle.Syntax.Profile),
 		Lexer:   *syntaxLexer,
@@ -370,8 +375,13 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	if *overview {
 		argv := flags.Args()
-		if commandMode && len(argv) == 0 { fmt.Fprintln(stderr, "overview requires a command"); return 2 }
-		if *jsonOutput && commandMode { argv, _ = rodlog.JSONCommand(argv) }
+		if commandMode && len(argv) == 0 {
+			fmt.Fprintln(stderr, "overview requires a command")
+			return 2
+		}
+		if *jsonOutput && commandMode {
+			argv, _ = rodlog.JSONCommand(argv)
+		}
 		return runOverview(ctx, engine, commandMode, argv, stdin, stdout, stderr)
 	}
 	if !commandMode {
@@ -428,13 +438,19 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 1
 	}
 	if waitErr == nil {
-		if *output == "terminal" && engine.Options.Mode == rodlog.Transform && engine.Options.Color { fmt.Fprint(stdout, rodlog.ExecutionReport(engine.Options,0,time.Since(started))) }
+		if *output == "terminal" && engine.Options.Mode == rodlog.Transform && engine.Options.Color {
+			fmt.Fprint(stdout, rodlog.ExecutionReport(engine.Options, 0, time.Since(started)))
+		}
 		return 0
 	}
 	if exit, ok := waitErr.(*exec.ExitError); ok {
 		code := exit.ExitCode()
-		if status, ok := exit.Sys().(syscall.WaitStatus); ok && status.Signaled() { code = 128+int(status.Signal()) }
-		if *output == "terminal" && engine.Options.Mode == rodlog.Transform && engine.Options.Color { fmt.Fprint(stdout, rodlog.ExecutionReport(engine.Options,code,time.Since(started))) }
+		if status, ok := exit.Sys().(syscall.WaitStatus); ok && status.Signaled() {
+			code = 128 + int(status.Signal())
+		}
+		if *output == "terminal" && engine.Options.Mode == rodlog.Transform && engine.Options.Color {
+			fmt.Fprint(stdout, rodlog.ExecutionReport(engine.Options, code, time.Since(started)))
+		}
 		return code
 	}
 	fmt.Fprintln(stderr, waitErr)
@@ -532,7 +548,30 @@ error = "#F7768E"
 separator = "#7AA2F7"
 `
 
-func main() { os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr)) }
+func main() {
+	if len(os.Args) > 1 && os.Args[1] == "prism" {
+		if len(os.Args) > 2 {
+			switch os.Args[2] {
+			case "--help", "-h":
+				fmt.Fprintln(os.Stdout, "Usage: producer | rodlog prism")
+				fmt.Fprintln(os.Stdout, "Interactive semantic telemetry dashboard.")
+				fmt.Fprintln(os.Stdout, "Keys: tab, /, p, q")
+				return
+			default:
+				fmt.Fprintln(os.Stderr, "Unknown prism argument:", os.Args[2])
+				os.Exit(2)
+			}
+		}
+
+		if err := launcher.Run(os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+
+	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+}
 
 // effectiveViewport caps all responsive renderers, not just diagnostic cards.
 func effectiveViewport(actual, requested int) int {

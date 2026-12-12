@@ -45,7 +45,7 @@ func NewWithSource(source *Source) Model {
 	search.Placeholder = "Endpoint, service, status..."
 	search.CharLimit = 160
 
-	return Model{
+	model := Model{
 		search:   search,
 		source:   source,
 		snapshot: source.Snapshot(now),
@@ -58,6 +58,9 @@ func NewWithSource(source *Source) Model {
 			viewport.WithHeight(18),
 		),
 	}
+
+	model.viewport.SetContent(model.content())
+	return model
 }
 
 func tick() tea.Cmd {
@@ -196,6 +199,10 @@ func (m Model) View() tea.View {
 		Foreground(lipgloss.Color("#9ece6a"))
 
 	status := success.Render("● LIVE")
+
+	if m.snapshot.Total == 0 {
+		status = muted.Render("○ WAITING")
+	}
 
 	if m.snapshot.Finished {
 		status = muted.Render("■ EOF")

@@ -52,3 +52,22 @@ func TestSourceSnapshotIsolation(t *testing.T) {
 		t.Fatal("snapshot mutated source")
 	}
 }
+
+func TestSourcePreservesFinalWindow(t *testing.T) {
+	source := NewSource()
+
+	source.Observe(metrics.Event{
+		Time:   time.Now(),
+		Status: 200,
+	})
+
+	source.Finish(nil)
+
+	s := source.Snapshot(
+		time.Now().Add(10 * time.Minute),
+	)
+
+	if !s.Finished || s.Metrics.Requests != 1 {
+		t.Fatal(s)
+	}
+}

@@ -27,6 +27,7 @@ var buildDurationPattern = regexp.MustCompile(`\((\d+(?:\.\d+)?(?:ms|s|m))\)$`)
 var rolldownPattern = regexp.MustCompile(`^\[(MODULE_LEVEL_DIRECTIVE|PLUGIN_TIMINGS|UNRESOLVED_IMPORT|MISSING_EXPORT|CIRCULAR_DEPENDENCY)\]\s*(.+)$`)
 
 func ParseBuildEvent(input string) *BuildEvent {
+ if event := parseCloudflareTail(input); event != nil { return event }
  line := stripANSITrimmed(input)
  if m:=namespacePattern.FindStringSubmatch(line); m!=nil && parseRolldownDiagnostic(line)==nil {
   var metadata map[string]json.RawMessage

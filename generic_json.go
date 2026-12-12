@@ -58,7 +58,12 @@ func (sp *streamProcessor) bufferJSON(text string) (bool, error) {
 	if !json.Valid([]byte(joined)) { return true, nil }
 	sp.jsonLines = nil
 	sp.jsonBytes = 0
-	if table, ok := renderDataTable(joined, sp.opts); ok {
+	if sp.isDefaultColoredTransform() {
+        if rendered, ok := renderCloudflareTail(parseCloudflareTail(joined), sp.opts); ok {
+            return true, sp.emitPrism(wrapViewport(rendered, sp.opts.ViewportWidth))
+        }
+    }
+    if table, ok := renderDataTable(joined, sp.opts); ok {
   _, err := io.WriteString(sp.dst, table)
   return true, err
  }

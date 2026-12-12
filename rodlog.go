@@ -127,7 +127,8 @@ var toolPatterns = map[Tool][]string{
 func Detect(s string) Tool {
 	if parseRolldownDiagnostic(s) != nil { return Rolldown }
 	if event := ParseBuildEvent(s); event != nil {
-		if strings.HasPrefix(event.Kind, "build.") { return BuildLog }
+		if strings.HasPrefix(event.Kind, "cloudflare.") { return Wrangler }
+        if strings.HasPrefix(event.Kind, "build.") { return BuildLog }
 	}
 	if parseRustDiagnostic(s) != nil {
 		return Rust
@@ -258,6 +259,8 @@ func (e *Engine) Process(ctx context.Context, src io.Reader, dst io.Writer) erro
 }
 
 type streamProcessor struct {
+ cloudflareConnections map[string]map[string]bool
+
 	opts     Options
 	renderer Renderer
 	dst      io.Writer
@@ -424,6 +427,13 @@ func (sp *streamProcessor) processLine(rawLine []byte) error {
 	sp.currentTool = event.Tool
  sp.testSummary.observe(text,event.Tool)
 	event.Sequence = sp.seq
+
+ if sp.isDefaultColoredTransform() &&
+    event.Semantic != nil &&
+    event.Semantic.Kind == "cloudflare.connected" {
+  return sp.renderCloudflareConnection(event.Semantic)
+ }
+
 	if event.Diagnostic == nil {
 		if level, ok := explicitLogLevel(text); ok { sp.logCounts[level]++ }
 	}
@@ -651,7 +661,10 @@ func Render(ev Event, opts Options) []byte {
 	}
 
 	if opts.Mode == Transform {
-		if strings.HasPrefix(strings.TrimSpace(text), "[") && json.Valid([]byte(text)) {
+        if rendered, ok := renderCloudflareTail(ev.Semantic, opts); ok {
+            return finalize(rendered)
+        }
+        if strings.HasPrefix(strings.TrimSpace(text), "[") && json.Valid([]byte(text)) {
 			if table, ok := renderDataTable(strings.TrimSpace(text), opts); ok { return finalize(strings.TrimRight(table, "\r\n") + "\n") }
 		}
 		if colored, ok := renderJSONObject(text, opts); ok { return finalize(colored) }

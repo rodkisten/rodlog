@@ -142,6 +142,16 @@ with tempfile.TemporaryDirectory() as temp:
             read_until(b"rodlog-test>", start=output.index(b"Up to date\x1b[0m", start))
             assert b"Already up to date." in output[start:], bytes(output[start:])
             assert b"Git" in output[start:], bytes(output[start:])
+            # Nested interactive shells must emit their own command boundaries.
+            start = len(output)
+            os.write(master, b"zsh -i\n")
+            read_until(b"rodlog-test>", start=start)
+            start = len(output)
+            os.write(master, b'git -C "$HOME/git-clone" pull --progress\n')
+            read_until(b"Up to date\x1b[0m", start=start)
+            read_until(b"rodlog-test>", start=output.index(b"Up to date\x1b[0m", start))
+            os.write(master, b"exit\n")
+            read_until(b"rodlog-test>", start=len(output))
             # Redirected data must not receive ANSI codes or pills.
             os.write(master, b"(printf 'ERROR %s\\n' raw_file) > $HOME/nested-redirect; printf 'REDIRECT_%s\\n' OK\n")
             read_until(b"REDIRECT_OK\r\n")

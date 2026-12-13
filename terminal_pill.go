@@ -34,11 +34,16 @@ func (s *TerminalStream) TransformChunk(chunk []byte) []byte {
 			index, length = i, len(begin)
 		}
 		out.Write(s.transformOutput(chunk[:index]))
-		if !isBegin && s.active && s.enhanced && !s.NoColor && !s.NoPill &&
+		if !isBegin && s.active && !s.NoColor && !s.NoPill &&
 			(!s.partial || s.promptTail == [4]byte{' ', '\r', ' ', '\r'}) && !s.alternate && s.state == 0 && s.styles == 0 {
-			out.WriteString(s.commandPill())
+			summary := s.gitSummary.render(s.commandWidth(), s.Colors)
+			out.WriteString(summary)
+			if s.enhanced || summary != "" {
+				out.WriteString(s.commandPill())
+			}
 		}
 		s.active, s.enhanced = isBegin, false
+		s.gitSummary = gitTerminalSummary{}
 		// A preexec marker starts a new command after ZLE has rendered its
 		// prompt. A partial prompt must not suppress the first output line.
 		// Keep CSI/OSC and alternate-screen state intact.
@@ -64,13 +69,18 @@ func markerSuffix(data, marker []byte) int {
 	return 0
 }
 
-func (s *TerminalStream) commandPill() string {
+func (s *TerminalStream) commandWidth() int {
 	width := 80
 	if s.Width != nil {
 		if actual := s.Width(); actual > 0 {
 			width = actual
 		}
 	}
+	return width
+}
+
+func (s *TerminalStream) commandPill() string {
+	width := s.commandWidth()
 	label := "┈┈┈  ⟮ rodlog ⟯  ┈┈┈"
 	if runewidth.StringWidth(label) > width {
 		label = "rodlog"

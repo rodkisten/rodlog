@@ -1,0 +1,10 @@
+remote: Enumerating objects: 5, done.        
+remote: Counting objects:  20% (1/5)        remote: Counting objects:  40% (2/5)        remote: Counting objects:  60% (3/5)        remote: Counting objects:  80% (4/5)        remote: Counting objects: 100% (5/5)        remote: Counting objects: 100% (5/5), done.        
+remote: Total 3 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)        
+From <fixture>/remote
+   36604c8..e55d6a1  main           -> origin/main
+ * [new branch]      fixture/branch -> origin/fixture/branch
+Updating 36604c8..e55d6a1
+Fast-forward
+ file | 1 +
+ 1 file changed, 1 insertion(+)

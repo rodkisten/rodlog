@@ -19,6 +19,7 @@ type TerminalStream struct {
 	NoColor                    bool
 	NoPill                     bool
 	active, enhanced           bool
+	gitSummary                 gitTerminalSummary
 	pending                    []byte
 	partial, alternate         bool
 	styles                     uint32
@@ -39,6 +40,12 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 			n = len(chunk)
 		}
 		part := chunk[:n]
+		if s.active && !s.NoColor && !s.NoPill && !s.alternate && s.state == 0 && s.styles == 0 {
+			s.gitSummary.observe(part)
+		} else if s.active {
+			s.gitSummary.line = s.gitSummary.line[:0]
+			s.gitSummary.opaque = true
+		}
 		safe := !s.NoColor && complete && !s.partial && !s.alternate && s.styles == 0 && s.state == 0
 		for i, b := range part {
 			if b == '\r' && i+1 < len(part) && part[i+1] == '\n' && s.state == 0 {

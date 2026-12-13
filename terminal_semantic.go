@@ -21,5 +21,8 @@ var terminalSemanticRules = append([]highlightRule{
 
 func highlightTerminalLine(line string, colors SemanticColors) string {
 	body := strings.TrimRight(line, "\r\n")
+	if event, ok := parseGitTerminalEvent(body); ok && event.kind != "status" && event.kind != "error" {
+		return "\x1b[" + colors.Style(event.role) + "m" + body + "\x1b[0m" + line[len(body):]
+	}
 	return highlightWithRules(body, colors, terminalSemanticRules) + line[len(body):]
 }

@@ -129,6 +129,19 @@ with tempfile.TemporaryDirectory() as temp:
                 assert segment.count(pill) == bool(tokens), segment
                 for token in tokens:
                     assert segment.count(b"\x1b[0m " + token.encode() + b"\r\n") == 1, segment
+            # Exercise a real Git pull inside the installed Zsh PTY, not a printf.
+            git_repo = root / "git-fixture"
+            subprocess.run(["git", "init", "-q", "-b", "main", str(git_repo)], check=True, env=env)
+            subprocess.run(["git", "-C", str(git_repo), "-c", "user.name=Fixture", "-c",
+                            "user.email=fixture@example.invalid", "commit", "--allow-empty", "-qm", "initial"], check=True, env=env)
+            git_clone = root / "git-clone"
+            subprocess.run(["git", "clone", "-q", str(git_repo), str(git_clone)], check=True, env=env)
+            start = len(output)
+            os.write(master, b'git -C "$HOME/git-clone" pull --progress\n')
+            read_until(b"Up to date\x1b[0m", start=start)
+            read_until(b"rodlog-test>", start=output.index(b"Up to date\x1b[0m", start))
+            assert b"Already up to date." in output[start:], bytes(output[start:])
+            assert b"Git" in output[start:], bytes(output[start:])
             # Redirected data must not receive ANSI codes or pills.
             os.write(master, b"(printf 'ERROR %s\\n' raw_file) > $HOME/nested-redirect; printf 'REDIRECT_%s\\n' OK\n")
             read_until(b"REDIRECT_OK\r\n")

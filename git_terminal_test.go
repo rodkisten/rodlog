@@ -87,6 +87,17 @@ func TestGitTerminalSummaryAcrossChunks(t *testing.T) {
 	}
 }
 
+func TestGitTerminalBranchTree(t *testing.T) {
+	var g gitTerminalSummary
+	g.observe([]byte("On branch main\r\nnothing to commit, working tree clean\r\n"))
+	got := ansi.Strip(g.render(32, SemanticColors{}))
+	for _, want := range []string{"⟮ Git ⟯", "└─ ⎇ main", "✓ OK", "Working tree clean"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q: %q", want, got)
+		}
+	}
+}
+
 func TestGitTerminalRawMode(t *testing.T) {
 	s := TerminalStream{Marker: "git-test", NoColor: true}
 	input := "Already up to date.\r\n"

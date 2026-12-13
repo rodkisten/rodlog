@@ -66,7 +66,7 @@ func parseGitTerminalEvent(line string) (gitTerminalEvent, bool) {
 	case gitInfoPattern.MatchString(line) || gitUpdatePattern.MatchString(line) || gitChangePattern.MatchString(line):
 		return gitTerminalEvent{kind: "info", role: RoleInfo}, true
 	case strings.HasPrefix(line, "On branch ") || line == "nothing to commit, working tree clean":
-		return gitTerminalEvent{kind: "status", role: RoleInfo}, true
+		return gitTerminalEvent{kind: "status", role: RoleInfo, label: strings.TrimPrefix(line, "On branch ")}, true
 	}
 	return gitTerminalEvent{}, false
 }
@@ -80,6 +80,7 @@ type gitTerminalSummary struct {
 	refs, newRefs        int
 	stages               []gitTerminalEvent
 	outcome              string
+	branch               string
 }
 
 func (g *gitTerminalSummary) observe(data []byte) {
@@ -131,7 +132,12 @@ func (g *gitTerminalSummary) record(event gitTerminalEvent) {
 	case "info":
 		g.seen = true
 	case "status":
-		return
+		g.seen = true
+		if event.label == "nothing to commit, working tree clean" {
+			g.outcome = "Working tree clean"
+		} else {
+			g.branch = event.label
+		}
 	}
 	if event.role == RoleError {
 		g.failed = true
@@ -158,7 +164,10 @@ func (g *gitTerminalSummary) render(width int, colors SemanticColors) string {
 	if g.github {
 		title = "GitHub CLI"
 	}
-	write("── "+title+" ──", RoleInfo)
+	write("⟮ "+title+" ⟯ ┈┈┈", RoleInfo)
+	if g.branch != "" {
+		write("└─ ⎇ "+g.branch, RoleInfo)
+	}
 	for _, stage := range g.stages {
 		write(fmt.Sprintf("%s %d/%d", stage.label, stage.current, stage.total), RoleInfo)
 		barWidth := min(20, width-7)
@@ -169,9 +178,9 @@ func (g *gitTerminalSummary) render(width int, colors SemanticColors) string {
 		write(fmt.Sprintf("Refs: %d · new: %d", g.refs, g.newRefs), RoleInfo)
 	}
 	if g.failed {
-		write("Errors reported", RoleError)
+		write("⟮ × FAIL ⟯ Errors reported", RoleError)
 	} else if g.outcome != "" {
-		write(g.outcome, RoleSuccess)
+		write("⟮ ✓ OK ⟯ "+g.outcome, RoleSuccess)
 	}
 	return out.String()
 }

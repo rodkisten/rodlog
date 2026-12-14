@@ -28,6 +28,7 @@ type TerminalStream struct {
 	gitSummary         gitTerminalSummary
 	sectionTool        Tool
 	sectionTests       bool
+	tokenWarnings      int
 	pending            []byte
 	partial, alternate bool
 	styles             uint32
@@ -108,11 +109,17 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 					}
 				}
 			}
+			if !s.NoPill {
+				if rendered, ok := s.terminalWarning(string(part)); ok {
+					colored = rendered
+				}
+			}
 			if colored != string(part) && s.active {
 				s.enhanced = true
 			}
 			out.WriteString(colored)
 		} else {
+			s.tokenWarnings = 0
 			out.Write(part)
 		}
 		if len(part) >= len(s.promptTail) {

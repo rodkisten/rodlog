@@ -23,10 +23,14 @@ with tempfile.TemporaryDirectory() as home:
     if pid == 0:
         os.execvpe("zsh", ["zsh", "-fi"], env)
 
+    data = bytearray()
+
     def until(marker):
-        data = bytearray()
         deadline = time.monotonic() + 10
         while time.monotonic() < deadline:
+            if marker in data:
+                del data[:data.index(marker) + len(marker)]
+                return
             if select.select([fd], [], [], 0.1)[0]:
                 try:
                     data.extend(os.read(fd, 65536))
@@ -34,8 +38,6 @@ with tempfile.TemporaryDirectory() as home:
                     if exc.errno == errno.EIO:
                         break
                     raise
-                if marker in data:
-                    return
         raise AssertionError((marker, bytes(data)))
 
     def send(command):
@@ -44,15 +46,17 @@ with tempfile.TemporaryDirectory() as home:
     try:
         send(b'PROMPT="ZLE_TEST> "; RPROMPT=; bindkey -e; source "$RODLOG_TEST_HOOK"; rodlog-enable-enter-recovery; rodlog-enable-enter-recovery; printf "READY_%s\\n" OK\r')
         until(b"READY_OK\r\n")
-        until_marker = b"ZLE_TEST> "
         # Wait for ZLE bracketed paste mode, not an echoed prompt assignment.
         until(b"\x1b[?2004h")
         send(b"printf 'ENTER_%s\\n' OK\r")
         until(b"ENTER_OK\r\n")
+        until(b"\x1b[?2004h")
         send(b"\x1b[200~printf 'PASTE_%s\\n' OK | cat\n(printf 'SUB_%s\\n' OK)\x1b[201~\r")
         until(b"SUB_OK\r\n")
+        until(b"\x1b[?2004h")
         send(b"\x1b[200~cat <<EOF\nHEREDOC_OK\nEOF\x1b[201~\r")
         until(b"HEREDOC_OK\r\n")
+        until(b"\x1b[?2004h")
         send(b"printf 'AFTER_%s\\n' OK\r")
         until(b"AFTER_OK\r\n")
         assert not (root / "recovery.log").exists()

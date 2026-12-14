@@ -22,6 +22,9 @@ type TerminalStream struct {
 	// Marker enables the session-scoped, invisible Zsh command protocol.
 	Marker             string
 	Width              func() int
+	GitRemote          string
+	NoCommitLinks      bool
+	commitBase         string
 	NoColor            bool
 	NoPill             bool
 	active, enhanced   bool
@@ -65,7 +68,8 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 			}
 		}
 		if safe && len(part) <= 8192 && plainTerminalText(part) {
-			colored := s.composeTerminalLine(string(part))
+			colored, linked := s.linkGitCommits(string(part))
+			if !linked { colored = s.composeTerminalLine(string(part)) }
 			if colored != string(part) && s.active {
 				s.enhanced = true
 			}

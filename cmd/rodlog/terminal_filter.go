@@ -3,6 +3,10 @@ package main
 import (
 	"io"
 	"os"
+	"os/exec"
+	"context"
+	"time"
+	"strings"
 
 	"github.com/rodkisten/rodlog"
 )
@@ -24,7 +28,15 @@ func runTerminalFilter(args []string, stdin io.Reader, stdout io.Writer) int {
 		}
 		return 0
 	}
+ remote := os.Getenv("RODLOG_GIT_REMOTE")
+ if remote=="" && !raw && os.Getenv("RODLOG_LINKS")!="0" {
+  ctx,cancel:=context.WithTimeout(context.Background(),150*time.Millisecond)
+  if data,err:=exec.CommandContext(ctx,"git","config","--get","remote.origin.url").Output();err==nil {remote=strings.TrimSpace(string(data))}
+  cancel()
+ }
 	stream := rodlog.TerminalStream{
+ GitRemote:remote,
+ NoCommitLinks:os.Getenv("RODLOG_LINKS")=="0",
 		Colors: terminalColors(),
 		Marker: marker,
 		NoColor: raw,

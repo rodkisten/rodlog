@@ -14,7 +14,7 @@ func TestTerminalSemanticWrap(t *testing.T) {
 		if !terminalFitsViewport(got, width) {
 			t.Fatalf("overflow at %d: %q", width, got)
 		}
-		if strings.ReplaceAll(ansi.Strip(got), "\r\n", "") != strings.ReplaceAll(ansi.Strip(line), "\r\n", "") {
+		if strings.ReplaceAll(strings.ReplaceAll(ansi.Strip(got), "\r\n  ", ""), "\r\n", "") != strings.ReplaceAll(ansi.Strip(line), "\r\n", "") {
 			t.Fatal("text changed")
 		}
 		if strings.Contains(strings.ReplaceAll(got, "\r\n", ""), "\n") {

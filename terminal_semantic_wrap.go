@@ -23,12 +23,24 @@ func wrapTerminalSemantic(rendered string, width int) string {
 			body = strings.TrimSuffix(body, "\r")
 			end = "\r\n"
 		}
-		wrapped := ansi.Wordwrap(body, width, "")
+		// Leave already fitting rows untouched. Reserve continuation space
+		// only for rows that actually need wrapping.
+		if terminalFitsViewport(body, width) {
+			out.WriteString(body)
+			out.WriteString(end)
+			continue
+		}
+		plain := ansi.Strip(body)
+		leading := len(plain) - len(strings.TrimLeft(plain, " "))
+		indent := min(leading+2, width/4)
+		budget := width - indent
+		wrapped := ansi.Wordwrap(body, budget, "")
 		// Wordwrap may leave an oversized unbroken token. Hardwrap only
 		// when needed, and retain the original whitespace in that case.
-		if !terminalFitsViewport(wrapped, width) {
-			wrapped = ansi.Hardwrap(body, width, true)
+		if !terminalFitsViewport(wrapped, budget) {
+			wrapped = ansi.Hardwrap(body, budget, true)
 		}
+		wrapped = strings.ReplaceAll(wrapped, "\n", "\n"+strings.Repeat(" ", indent))
 		if end == "\r\n" {
 			wrapped = strings.ReplaceAll(wrapped, "\n", "\r\n")
 		}

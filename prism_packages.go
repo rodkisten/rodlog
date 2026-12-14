@@ -7,16 +7,7 @@ import (
 )
 
 var packageProgress = regexp.MustCompile(`^Progress: resolved ([0-9]+), reused ([0-9]+), downloaded ([0-9]+), added ([0-9]+)(, done)?$`)
-var pnpmDependency = regexp.MustCompile(`^\+ (\S+) (\S+) \((\S+) is available\)(?:\s+(.+))?package rodlog
-
-import (
- "regexp"
- "strings"
- "github.com/rodkisten/rodlog/ui"
-)
-
-var packageProgress = regexp.MustCompile(`^Progress: resolved ([0-9]+), reused ([0-9]+), downloaded ([0-9]+), added ([0-9]+)(, done)?$`)
-)
+var pnpmDependency = regexp.MustCompile(`^\+ (\S+) (\S+) \((\S+) is available\)(?:\s+(.+))?$`)
 var npmInstallResult = regexp.MustCompile(`^(added|removed|changed) [0-9]+ packages?\b.*$`)
 
 // renderPrismPackages preserves reported counts and durations.

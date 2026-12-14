@@ -4,6 +4,8 @@ import (
 	"bytes"
  "encoding/json"
  "strconv"
+ "regexp"
+ "github.com/rodkisten/rodlog/ui"
 	"io"
 	"strings"
 	"unicode"
@@ -66,6 +68,7 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
  width := 48
  if s.Width != nil { width = s.Width() }
  if rendered, ok := terminalStructuredEvent(string(part), Options{Color:true, SemanticColors:s.Colors, ViewportWidth:width}); ok { colored = rendered }
+ if rendered, ok := terminalBuildResult(string(part), Options{Color:true, SemanticColors:s.Colors}); ok { colored = rendered }
  if s.sectionTests {
  if rendered, ok := renderPrismVitestResult(string(part), Options{Color:true, SemanticColors:s.Colors}); ok { colored = rendered }
  }
@@ -359,3 +362,19 @@ func (s *TerminalStream) Copy(dst io.Writer, src io.Reader) error {
     }
     return renderPrismLogEntry(entry,opts),true
  }
+
+var terminalFormatResult = regexp.MustCompile(`^Finished in (\S+) on ([0-9]+) files? using ([0-9]+) threads?\.$`)
+var terminalPrismaResult = regexp.MustCompile(`^✔ Generated Prisma Client \(([^)]+)\) to (.+) in (\S+)$`)
+
+func terminalBuildResult(line string, opts Options) (string,bool) {
+ clean:=strings.TrimRight(line,"\r\n")
+ end:=line[len(clean):]
+ t:=prismTerminal(opts.SemanticColors,opts.Color)
+ if m:=terminalFormatResult.FindStringSubmatch(clean);m!=nil {
+  return t.Render(ui.Line(ui.Result,ui.Text,ui.Span{Text:"✓ OXFMT  ",Role:ui.Success},ui.Span{Text:m[2]+" files · "+m[3]+" threads · ",Role:ui.Text},ui.Span{Text:m[1],Role:ui.Accent}))+end,true
+ }
+ if m:=terminalPrismaResult.FindStringSubmatch(clean);m!=nil {
+  return t.Render(ui.Line(ui.Result,ui.Text,ui.Span{Text:"✓ PRISMA  ",Role:ui.Success},ui.Span{Text:"Client "+m[1]+" · ",Role:ui.Text},ui.Span{Text:m[3],Role:ui.Accent}))+end+"  "+m[2]+end,true
+ }
+ return line,false
+}

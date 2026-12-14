@@ -23,7 +23,12 @@ func wrapTerminalSemantic(rendered string, width int) string {
 			body = strings.TrimSuffix(body, "\r")
 			end = "\r\n"
 		}
-		wrapped := ansi.Hardwrap(body, width, true)
+		wrapped := ansi.Wordwrap(body, width, "")
+		// Wordwrap may leave an oversized unbroken token. Hardwrap only
+		// when needed, and retain the original whitespace in that case.
+		if !terminalFitsViewport(wrapped, width) {
+			wrapped = ansi.Hardwrap(body, width, true)
+		}
 		if end == "\r\n" {
 			wrapped = strings.ReplaceAll(wrapped, "\n", "\r\n")
 		}

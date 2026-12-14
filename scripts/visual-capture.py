@@ -13,6 +13,7 @@ import re
 import struct
 import subprocess
 import termios
+from visual_screen import reconstruct
 
 p = argparse.ArgumentParser()
 p.add_argument("--binary", default="rodlog")
@@ -49,11 +50,14 @@ raw = b"".join(chunks)
 decoded = raw.decode("utf-8", errors="replace")
 ansi = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 plain = ansi.sub("", decoded)
-(out / "screen.txt").write_text(plain)
+screen = reconstruct(decoded, a.width)
+(out / "screen.txt").write_text("\n".join(row["text"] for row in screen["rows"]) + "\n")
+(out / "screen.json").write_text(json.dumps(screen, ensure_ascii=False, indent=2))
 report = {"width": a.width, "exit_code": code,
           "raw_base64": base64.b64encode(raw).decode("ascii"),
           "raw_sha256": hashlib.sha256(raw).hexdigest(),
           "raw_bytes": len(raw),
+          "screen_metrics": {key: value for key, value in screen.items() if key != "rows"},
           "stdin_labels": len(re.findall(r"(?m)^\s*STDIN\s*$", plain)),
           "sgr_sequences": len(re.findall(r"\x1b\[[0-9;]*m", decoded)),
           "lines": [{"text": ansi.sub("", line), "ansi": line}

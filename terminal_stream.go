@@ -2,38 +2,38 @@ package rodlog
 
 import (
 	"bytes"
- "encoding/json"
- "strconv"
- "regexp"
- "github.com/rodkisten/rodlog/ui"
+	"encoding/json"
+	"github.com/rodkisten/rodlog/ui"
 	"io"
+	"regexp"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
- "github.com/mattn/go-runewidth"
+	"github.com/mattn/go-runewidth"
 )
 
 // TerminalStream adds only SGR color to complete, plain terminal lines.
 // Incomplete lines, control sequences and alternate screens remain lossless.
 // It never delays a prompt while waiting for a newline.
 type TerminalStream struct {
-	Colors                     SemanticColors
+	Colors SemanticColors
 	// Marker enables the session-scoped, invisible Zsh command protocol.
-	Marker                     string
-	Width                      func() int
-	NoColor                    bool
-	NoPill                     bool
-	active, enhanced           bool
-	gitSummary                 gitTerminalSummary
- sectionTool Tool
- sectionTests bool
-	pending                    []byte
-	partial, alternate         bool
-	styles                     uint32
-	promptTail                 [4]byte
-	state                      byte
-	sequence                   []byte
+	Marker             string
+	Width              func() int
+	NoColor            bool
+	NoPill             bool
+	active, enhanced   bool
+	gitSummary         gitTerminalSummary
+	sectionTool        Tool
+	sectionTests       bool
+	pending            []byte
+	partial, alternate bool
+	styles             uint32
+	promptTail         [4]byte
+	state              byte
+	sequence           []byte
 }
 
 // TransformChunk preserves read boundaries when partial output must be forwarded.
@@ -65,24 +65,43 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 		}
 		if safe && len(part) <= 8192 && plainTerminalText(part) {
 			colored := highlightTerminalLine(string(part), s.Colors)
- width := 48
- if s.Width != nil { width = s.Width() }
- if rendered, ok := terminalStructuredEvent(string(part), Options{Color:true, SemanticColors:s.Colors, ViewportWidth:width}); ok { colored = rendered }
- if rendered, ok := terminalBuildResult(string(part), Options{Color:true, SemanticColors:s.Colors}); ok { colored = rendered }
- if s.sectionTests {
- if rendered, ok := renderPrismVitestResult(string(part), Options{Color:true, SemanticColors:s.Colors}); ok { colored = rendered }
- }
- if s.sectionTool == PNPM {
- if rendered, ok := renderPrismPackages(string(part), PNPM, Options{Color:true, SemanticColors:s.Colors, ViewportWidth:width}); ok { colored = rendered }
- }
-            if !s.NoPill && s.Width != nil {
-                if section, ok := terminalSection(string(part), s.Width()); ok {
-                    colored = section
-                    s.sectionTool = Tool("")
-                    s.sectionTests = strings.Contains(strings.ToUpper(string(part)), "TESTS")
-                    if strings.Contains(strings.ToUpper(string(part)), "DEPENDENCIES") { s.sectionTool = PNPM }
-                }
-            }
+			if rendered, ok := terminalTypeScriptDiagnostic(
+				string(part),
+				s.Colors,
+			); ok {
+				colored = rendered
+			}
+
+			width := 48
+			if s.Width != nil {
+				width = s.Width()
+			}
+			if rendered, ok := terminalStructuredEvent(string(part), Options{Color: true, SemanticColors: s.Colors, ViewportWidth: width}); ok {
+				colored = rendered
+			}
+			if rendered, ok := terminalBuildResult(string(part), Options{Color: true, SemanticColors: s.Colors}); ok {
+				colored = rendered
+			}
+			if s.sectionTests {
+				if rendered, ok := renderPrismVitestResult(string(part), Options{Color: true, SemanticColors: s.Colors}); ok {
+					colored = rendered
+				}
+			}
+			if s.sectionTool == PNPM {
+				if rendered, ok := renderPrismPackages(string(part), PNPM, Options{Color: true, SemanticColors: s.Colors, ViewportWidth: width}); ok {
+					colored = rendered
+				}
+			}
+			if !s.NoPill && s.Width != nil {
+				if section, ok := terminalSection(string(part), s.Width()); ok {
+					colored = section
+					s.sectionTool = Tool("")
+					s.sectionTests = strings.Contains(strings.ToUpper(string(part)), "TESTS")
+					if strings.Contains(strings.ToUpper(string(part)), "DEPENDENCIES") {
+						s.sectionTool = PNPM
+					}
+				}
+			}
 			if colored != string(part) && s.active {
 				s.enhanced = true
 			}
@@ -298,83 +317,127 @@ func (s *TerminalStream) Copy(dst io.Writer, src io.Reader) error {
 	}
 }
 
- // terminalSection decorates explicit pipeline headings without buffering prompts.
- func terminalSection(line string, width int) (string, bool) {
-    clean := strings.TrimSpace(line)
-    var delimiter string
-    for _, candidate := range []string{"===", "━━━"} {
-        if strings.HasPrefix(clean, candidate+" ") && strings.HasSuffix(clean, " "+candidate) {
-            delimiter = candidate
-            break
-        }
-    }
-    if delimiter == "" || width < 12 || width > 1000 { return line, false }
-    label := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(clean, delimiter), delimiter))
-    if label == "" || strings.ContainsRune(label, '\t') { return line, false }
-    upper := strings.ToUpper(label)
-    tool, color := "STEP", "187;154;247"
-    switch {
-    case strings.Contains(upper, "DEPENDENCIES"): tool = "PNPM"
-    case strings.Contains(upper, "FORMAT"): tool, color = "OXFMT", "125;207;255"
-    case strings.Contains(upper, "TYPECHECK"): tool, color = "TSC", "122;162;247"
-    case strings.Contains(upper, "TEST"): tool, color = "VITEST", "158;206;106"
-    case strings.Contains(upper, "GIT"): tool = "GIT"
-    case strings.Contains(upper, "CLOUDFLARE"): tool, color = "CF", "224;175;104"
-    case strings.Contains(upper, "RUSTRAK"): tool = "RUSTRAK"
-    case strings.Contains(upper, "HEALTH"): tool, color = "HEALTH", "158;206;106"
-    }
-    head := " "+tool+" "
-    tail := " "+label+" "
-    used := runewidth.StringWidth(head)+1+runewidth.StringWidth(tail)
-    width -= 3
-    if used > width { return line, false }
-    ending := "\n"
-    if strings.HasSuffix(line, "\r\n") { ending = "\r\n" }
-    return "\x1b[1;38;2;16;22;34;48;2;"+color+"m"+head+
-        "\x1b[0;38;2;"+color+";48;2;35;48;65m"+tail+strings.Repeat(" ",width-used)+"\x1b[0m"+ending,true
- }
+// terminalSection decorates explicit pipeline headings without buffering prompts.
+func terminalSection(line string, width int) (string, bool) {
+	clean := strings.TrimSpace(line)
+	var delimiter string
+	for _, candidate := range []string{"===", "━━━"} {
+		if strings.HasPrefix(clean, candidate+" ") && strings.HasSuffix(clean, " "+candidate) {
+			delimiter = candidate
+			break
+		}
+	}
+	if delimiter == "" || width < 12 || width > 1000 {
+		return line, false
+	}
+	label := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(clean, delimiter), delimiter))
+	if label == "" || strings.ContainsRune(label, '\t') {
+		return line, false
+	}
+	upper := strings.ToUpper(label)
+	tool, color := "STEP", "187;154;247"
+	switch {
+	case strings.Contains(upper, "DEPENDENCIES"):
+		tool = "PNPM"
+	case strings.Contains(upper, "FORMAT"):
+		tool, color = "OXFMT", "125;207;255"
+	case strings.Contains(upper, "TYPECHECK"):
+		tool, color = "TSC", "122;162;247"
+	case strings.Contains(upper, "TEST"):
+		tool, color = "VITEST", "158;206;106"
+	case strings.Contains(upper, "GIT"):
+		tool = "GIT"
+	case strings.Contains(upper, "CLOUDFLARE"):
+		tool, color = "CF", "224;175;104"
+	case strings.Contains(upper, "RUSTRAK"):
+		tool = "RUSTRAK"
+	case strings.Contains(upper, "HEALTH"):
+		tool, color = "HEALTH", "158;206;106"
+	}
+	head := " " + tool + " "
+	tail := " " + label + " "
+	used := runewidth.StringWidth(head) + 1 + runewidth.StringWidth(tail)
+	width -= 3
+	if used > width {
+		return line, false
+	}
+	ending := "\n"
+	if strings.HasSuffix(line, "\r\n") {
+		ending = "\r\n"
+	}
+	return "\x1b[1;38;2;16;22;34;48;2;" + color + "m" + head +
+		"\x1b[0;38;2;" + color + ";48;2;35;48;65m" + tail + strings.Repeat(" ", width-used) + "\x1b[0m" + ending, true
+}
 
- // terminalStructuredEvent accepts only the known event schema. Unknown fields
- // or unsafe values fall back to the original JSON rather than losing data.
- func terminalStructuredEvent(line string, opts Options) (string, bool) {
-    var fields map[string]json.RawMessage
-    if json.Unmarshal([]byte(line), &fields) != nil || len(fields) < 3 { return line,false }
-    for key := range fields {
-        switch key { case "level","event","service","duration_ms","status": default: return line,false }
-    }
-    read := func(key string) string {
-        var value string
-        if json.Unmarshal(fields[key], &value) != nil || !plainTerminalText([]byte(value)) || strings.ContainsAny(value,"\r\n\t") { return "" }
-        return value
-    }
-    event, service, level := read("event"),read("service"),read("level")
-    if event == "" || service == "" || !(strings.HasPrefix(event,"rustrak.") || strings.HasPrefix(event,"health.")) { return line,false }
-    entry := prismLogEntry{Namespace:service,Message:event}
-    switch level { case "info": case "warn","warning": entry.Level=Warning; case "error": entry.Level=Error; default:return line,false }
-    if raw, ok := fields["duration_ms"]; ok {
-        n,err:=strconv.ParseFloat(string(raw),64); if err!=nil || n<0 {return line,false}
-        entry.Timing=string(raw)+"ms"
-    }
-    if raw,ok:=fields["status"];ok {
-        n,err:=strconv.Atoi(string(raw));if err!=nil || n<100 || n>599 {return line,false}
-        entry.Status=string(raw)
-        if n>=400 {entry.Level=Error} else if n>=200 && n<300 && level=="info" {entry.Level=Success}
-    }
-    return renderPrismLogEntry(entry,opts),true
- }
+// terminalStructuredEvent accepts only the known event schema. Unknown fields
+// or unsafe values fall back to the original JSON rather than losing data.
+func terminalStructuredEvent(line string, opts Options) (string, bool) {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal([]byte(line), &fields) != nil || len(fields) < 3 {
+		return line, false
+	}
+	for key := range fields {
+		switch key {
+		case "level", "event", "service", "duration_ms", "status":
+		default:
+			return line, false
+		}
+	}
+	read := func(key string) string {
+		var value string
+		if json.Unmarshal(fields[key], &value) != nil || !plainTerminalText([]byte(value)) || strings.ContainsAny(value, "\r\n\t") {
+			return ""
+		}
+		return value
+	}
+	event, service, level := read("event"), read("service"), read("level")
+	if event == "" || service == "" || !(strings.HasPrefix(event, "rustrak.") || strings.HasPrefix(event, "health.")) {
+		return line, false
+	}
+	entry := prismLogEntry{Namespace: service, Message: event}
+	switch level {
+	case "info":
+	case "warn", "warning":
+		entry.Level = Warning
+	case "error":
+		entry.Level = Error
+	default:
+		return line, false
+	}
+	if raw, ok := fields["duration_ms"]; ok {
+		n, err := strconv.ParseFloat(string(raw), 64)
+		if err != nil || n < 0 {
+			return line, false
+		}
+		entry.Timing = string(raw) + "ms"
+	}
+	if raw, ok := fields["status"]; ok {
+		n, err := strconv.Atoi(string(raw))
+		if err != nil || n < 100 || n > 599 {
+			return line, false
+		}
+		entry.Status = string(raw)
+		if n >= 400 {
+			entry.Level = Error
+		} else if n >= 200 && n < 300 && level == "info" {
+			entry.Level = Success
+		}
+	}
+	return renderPrismLogEntry(entry, opts), true
+}
 
 var terminalFormatResult = regexp.MustCompile(`^Finished in (\S+) on ([0-9]+) files? using ([0-9]+) threads?\.$`)
 var terminalPrismaResult = regexp.MustCompile(`^✔ Generated Prisma Client \(([^)]+)\) to (.+) in (\S+)$`)
 
-func terminalBuildResult(line string, opts Options) (string,bool) {
- clean:=strings.TrimRight(line,"\r\n")
- end:=line[len(clean):]
- t:=prismTerminal(opts.SemanticColors,opts.Color)
- if m:=terminalFormatResult.FindStringSubmatch(clean);m!=nil {
-  return t.Render(ui.Line(ui.Result,ui.Text,ui.Span{Text:"✓ OXFMT  ",Role:ui.Success},ui.Span{Text:m[2]+" files · "+m[3]+" threads · ",Role:ui.Text},ui.Span{Text:m[1],Role:ui.Accent}))+end,true
- }
- if m:=terminalPrismaResult.FindStringSubmatch(clean);m!=nil {
-  return t.Render(ui.Line(ui.Result,ui.Text,ui.Span{Text:"✓ PRISMA  ",Role:ui.Success},ui.Span{Text:"Client "+m[1]+" · ",Role:ui.Text},ui.Span{Text:m[3],Role:ui.Accent}))+end+"  "+m[2]+end,true
- }
- return line,false
+func terminalBuildResult(line string, opts Options) (string, bool) {
+	clean := strings.TrimRight(line, "\r\n")
+	end := line[len(clean):]
+	t := prismTerminal(opts.SemanticColors, opts.Color)
+	if m := terminalFormatResult.FindStringSubmatch(clean); m != nil {
+		return t.Render(ui.Line(ui.Result, ui.Text, ui.Span{Text: "✓ OXFMT  ", Role: ui.Success}, ui.Span{Text: m[2] + " files · " + m[3] + " threads · ", Role: ui.Text}, ui.Span{Text: m[1], Role: ui.Accent})) + end, true
+	}
+	if m := terminalPrismaResult.FindStringSubmatch(clean); m != nil {
+		return t.Render(ui.Line(ui.Result, ui.Text, ui.Span{Text: "✓ PRISMA  ", Role: ui.Success}, ui.Span{Text: "Client " + m[1] + " · ", Role: ui.Text}, ui.Span{Text: m[3], Role: ui.Accent})) + end + "  " + m[2] + end, true
+	}
+	return line, false
 }

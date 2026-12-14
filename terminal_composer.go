@@ -57,5 +57,8 @@ func (s *TerminalStream) composeTerminalLine(line string) string {
 			return wrapTerminalSemantic(rendered, width)
 		}
 	}
+	if rendered, ok := terminalMetadataLine(line, opts); ok {
+		return wrapTerminalSemantic(rendered, width)
+	}
 	return highlightTerminalLine(line, s.Colors)
 }

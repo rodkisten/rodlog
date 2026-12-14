@@ -36,11 +36,8 @@ func (s *TerminalStream) composeTerminalLine(line string) string {
 	if rendered, ok := terminalTypeScriptDiagnostic(line, s.Colors); ok {
 		return wrapTerminalSemantic(rendered, width)
 	}
-	if rendered, ok := terminalStructuredEvent(line, opts); ok {
-		return wrapTerminalSemantic(rendered, width)
-	}
-	if rendered, ok := terminalDaemonLog(line, opts); ok {
-		return wrapTerminalSemantic(rendered, width)
+	if rendered, ok := terminalJSON(line, opts, terminalJSONMode()); ok {
+		return rendered
 	}
 	if rendered, ok := terminalBuildResult(line, opts); ok {
 		return wrapTerminalSemantic(rendered, width)

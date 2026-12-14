@@ -75,6 +75,14 @@ zsh -fi -c '
     _rodlog_accept_line
     [[ $delegated == 1 && ! -s $RODLOG_CAPTURE ]]
   done
+  # Compound input must bypass recovery even with an unknown Git verb.
+  for compound in "git sttaus | cat" "git sttaus; echo ok" "git sttaus && echo ok" "git sttaus > /tmp/out" "git sttaus <<EOF" "git sttaus (x)" "git sttaus"$'\''\n'\''"echo ok" "git sttaus"$'\''\x5c'\''; do
+    : > "$RODLOG_CAPTURE"
+    BUFFER=$compound
+    delegated=0
+    _rodlog_accept_line
+    [[ $delegated == 1 && $BUFFER == "$compound" && ! -s $RODLOG_CAPTURE ]]
+  done
   for recovery in 0 3 17; do
     BUFFER="git sttaus"
     delegated=0

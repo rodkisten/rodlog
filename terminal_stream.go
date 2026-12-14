@@ -23,6 +23,7 @@ type TerminalStream struct {
 	active, enhanced           bool
 	gitSummary                 gitTerminalSummary
  sectionTool Tool
+ sectionTests bool
 	pending                    []byte
 	partial, alternate         bool
 	styles                     uint32
@@ -60,6 +61,9 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 		}
 		if safe && len(part) <= 8192 && plainTerminalText(part) {
 			colored := highlightTerminalLine(string(part), s.Colors)
+ if s.sectionTests {
+ if rendered, ok := renderPrismVitestResult(string(part), Options{Color:true, SemanticColors:s.Colors}); ok { colored = rendered }
+ }
  if s.sectionTool == PNPM {
  if rendered, ok := renderPrismPackages(string(part), PNPM, Options{Color:true, SemanticColors:s.Colors}); ok { colored = rendered }
  }
@@ -67,6 +71,7 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
                 if section, ok := terminalSection(string(part), s.Width()); ok {
                     colored = section
                     s.sectionTool = Tool("")
+                    s.sectionTests = strings.Contains(strings.ToUpper(string(part)), "TESTS")
                     if strings.Contains(strings.ToUpper(string(part)), "DEPENDENCIES") { s.sectionTool = PNPM }
                 }
             }

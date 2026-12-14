@@ -20,7 +20,11 @@ func (s *TerminalStream) composeTerminalLine(line string) string {
 			if strings.Contains(upper, "DEPENDENCIES") {
 				s.sectionTool = PNPM
 			}
-			return wrapTerminalSemantic(rendered, width)
+			ending := "\n"
+			if strings.HasSuffix(line, "\r\n") {
+				ending = "\r\n"
+			}
+			return ending + wrapTerminalSemantic(rendered, width)
 		}
 	}
 	s.detectTerminalTool(line)

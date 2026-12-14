@@ -65,6 +65,7 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 			}
 		}
 		if safe && len(part) <= 8192 && plainTerminalText(part) {
+			s.detectTerminalTool(string(part))
 			colored := highlightTerminalLine(string(part), s.Colors)
 			if rendered, ok := terminalTypeScriptDiagnostic(
 				string(part),
@@ -120,6 +121,7 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 			out.WriteString(colored)
 		} else {
 			s.tokenWarnings = 0
+			s.sectionTool, s.sectionTests = Tool(""), false
 			out.Write(part)
 		}
 		if len(part) >= len(s.promptTail) {

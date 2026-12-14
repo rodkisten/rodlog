@@ -20,6 +20,10 @@ _rodlog_accept_line() {
   local corrected first binary subcommand rest
   # Compound input belongs to the shell parser, not typo recovery.
   # Conservatively bypass even quoted metacharacters to preserve pasted input.
+  if [[ -n ${PREBUFFER-} ]]; then
+    zle _rodlog_previous_accept_line
+    return $?
+  fi
   case $BUFFER in
     *$'\n'*|*$'\r'*|*'|'*|*';'*|*'&'*|*'<'*|*'>'*|*'('*|*')'*|*'\'*)
       zle _rodlog_previous_accept_line

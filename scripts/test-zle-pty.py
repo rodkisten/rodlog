@@ -60,6 +60,14 @@ with tempfile.TemporaryDirectory() as home:
         send(b"printf 'AFTER_%s\\n' OK\r")
         until(b"AFTER_OK\r\n")
         assert not (root / "recovery.log").exists()
+        until(b"\x1b[?2004h")
+        send(b"rehash\r")
+        until(b"\x1b[?2004h")
+        send(b"rodlog_nonexistent_test_command\r")
+        until(b"command preserved.")
+        assert (root / "recovery.log").read_text().splitlines() == ["invoked"]
+        send(b"\x15printf 'CANCEL_%s\\n' OK\r")
+        until(b"CANCEL_OK\r\n")
         print("ZLE PTY checks passed")
     finally:
         os.close(fd)

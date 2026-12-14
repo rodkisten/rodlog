@@ -32,7 +32,7 @@ func renderPrismPackages(text string, tool Tool, opts Options)(string,bool){
   labels:=[]string{"resolved","reused","downloaded","added"}
   spans:=[]ui.Span{{Text:"Progress: ",Role:ui.Text}}
   for i,label:=range labels{
-   if i>0{spans=append(spans,ui.Span{Text:", ",Role:ui.Muted})}
+   if i>0{sep:=", "; if opts.ViewportWidth>0 && opts.ViewportWidth<80 { sep="\n  " }; spans=append(spans,ui.Span{Text:sep,Role:ui.Muted})}
    countRole:=roles[i];if m[i+1]=="0"{countRole=ui.Muted}
    spans=append(spans,ui.Span{Text:label+" ",Role:ui.Text},ui.Span{Text:m[i+1],Role:countRole})
   }

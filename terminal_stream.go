@@ -400,10 +400,10 @@ func terminalBuildResult(line string, opts Options) (string, bool) {
 	end := line[len(clean):]
 	t := prismTerminal(opts.SemanticColors, opts.Color)
 	if m := terminalFormatResult.FindStringSubmatch(clean); m != nil {
-		return t.Render(ui.Line(ui.Result, ui.Text, ui.Span{Text: "✓ OXFMT  ", Role: ui.Success}, ui.Span{Text: m[2] + " files · " + m[3] + " threads · ", Role: ui.Text}, ui.Span{Text: m[1], Role: ui.Accent})) + end, true
+		return t.Render(ui.Line(ui.Result, ui.Text, ui.Span{Text: "✓ OXFMT  ", Role: ui.Success}, ui.Span{Text: m[2] + " files · " + m[3] + " threads · ", Role: ui.Text}, ui.Span{Text: m[1], Role: ui.Duration})) + end, true
 	}
 	if m := terminalPrismaResult.FindStringSubmatch(clean); m != nil {
-		return t.Render(ui.Line(ui.Result, ui.Text, ui.Span{Text: "✓ PRISMA  ", Role: ui.Success}, ui.Span{Text: "Client " + m[1] + " · ", Role: ui.Text}, ui.Span{Text: m[3], Role: ui.Accent})) + end + "  " + m[2] + end, true
+		return t.Render(ui.Line(ui.Result, ui.Text, ui.Span{Text: "✓ PRISMA  ", Role: ui.Success}, ui.Span{Text: "Client " + m[1] + " · ", Role: ui.Text}, ui.Span{Text: m[3], Role: ui.Duration})) + end + "  " + t.Render(ui.Line(ui.Result, ui.Text, ui.Span{Text: m[2], Role: ui.File})) + end, true
 	}
 	return line, false
 }

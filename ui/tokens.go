@@ -16,6 +16,18 @@ const (
  Location Role = "location"
  Flag Role = "flag"
  Border Role = "border"
+ Timestamp Role = "timestamp"
+ Date Role = "date"
+ Duration Role = "duration"
+ Version Role = "version"
+ AvailableVersion Role = "version.available"
+ Size Role = "size"
+ Number Role = "number"
+ File Role = "file"
+ URL Role = "url"
+ PackageAdded Role = "package.added"
+ PackageRemoved Role = "package.removed"
+ PackageUpdated Role = "package.updated"
 )
 
 // Span preserves literal text, including whitespace, with a semantic role.

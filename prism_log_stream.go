@@ -67,7 +67,7 @@ func renderPrismLogEntry(entry prismLogEntry, opts Options) string {
 	var meta []string
 
 	if entry.Time != "" {
-		meta = append(meta, prismLogText(opts, entry.Time, ui.Muted))
+		meta = append(meta, prismLogText(opts, entry.Time, ui.Timestamp))
 	}
 
 	meta = append(meta, prismLogText(opts, symbol, role))
@@ -81,7 +81,7 @@ func renderPrismLogEntry(entry prismLogEntry, opts Options) string {
 	}
 
 	if entry.Timing != "" {
-		meta = append(meta, prismLogText(opts, entry.Timing, ui.Muted))
+		meta = append(meta, prismLogText(opts, entry.Timing, ui.Duration))
 	}
 
 	var body []string

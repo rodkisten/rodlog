@@ -103,20 +103,20 @@ func terminalTypeScriptDiagnostic(
 		if slash >= 0 {
 			out.WriteString("  ")
 			out.WriteString(wrapANSI(
-				colors.Style(RoleLocation),
+				ui.Style(colors.Style(RoleLocation), ui.Underline),
 				location[slash+1:],
 			))
 			out.WriteString(ending)
 
 			out.WriteString("  ")
 			out.WriteString(wrapANSI(
-				colors.Style(RoleMutedLocation),
+				ui.Style(colors.Style(RoleLocation), ui.Underline),
 				location[:slash+1],
 			))
 			out.WriteString(ending)
 		} else {
 			out.WriteString("  ")
-			out.WriteString(location)
+			out.WriteString(wrapANSI(ui.Style(colors.Style(RoleLocation), ui.Underline), location))
 			out.WriteString(ending)
 		}
 	}

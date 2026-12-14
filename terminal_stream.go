@@ -73,7 +73,7 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
  if rendered, ok := renderPrismVitestResult(string(part), Options{Color:true, SemanticColors:s.Colors}); ok { colored = rendered }
  }
  if s.sectionTool == PNPM {
- if rendered, ok := renderPrismPackages(string(part), PNPM, Options{Color:true, SemanticColors:s.Colors}); ok { colored = rendered }
+ if rendered, ok := renderPrismPackages(string(part), PNPM, Options{Color:true, SemanticColors:s.Colors, ViewportWidth:width}); ok { colored = rendered }
  }
             if !s.NoPill && s.Width != nil {
                 if section, ok := terminalSection(string(part), s.Width()); ok {

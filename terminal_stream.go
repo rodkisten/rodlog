@@ -25,6 +25,7 @@ type TerminalStream struct {
 	GitRemote          string
 	NoCommitLinks      bool
 	commitBase         string
+	commitRemoteSeen   bool
 	NoColor            bool
 	NoPill             bool
 	active, enhanced   bool

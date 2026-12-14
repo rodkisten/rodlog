@@ -39,12 +39,18 @@ func (s *TerminalStream) linkGitCommits(line string) (string,bool) {
  if s.NoCommitLinks {return line,false}
  clean:=strings.TrimSpace(line)
  if strings.HasPrefix(clean,"From ") || strings.HasPrefix(clean,"To ") {
-  s.commitBase=GitCommitBase(clean[strings.IndexByte(clean,' ')+1:])
+  remote:=clean[strings.IndexByte(clean,' ')+1:]
+  s.commitBase=GitCommitBase(remote)
+  s.commitRemoteSeen=true
+  if root:=gitRepositoryRoot(s.commitBase);root!="" {
+   return strings.Replace(line,remote,s.gitEntityLink(root,remote),1),true
+  }
   return line,false
  }
- if !commitRecord.MatchString(clean) && !(gitUpdatePattern.MatchString(clean) || gitRefPattern.MatchString(line) && commitRange.MatchString(line)) {return line,false}
  base:=s.commitBase
- if base=="" {base=GitCommitBase(s.GitRemote)}
+ if base=="" && !s.commitRemoteSeen {base=GitCommitBase(s.GitRemote)}
+ if linked,ok:=s.linkGitBranch(line,base);ok {return linked,true}
+ if !commitRecord.MatchString(clean) && !(gitUpdatePattern.MatchString(clean) || gitRefPattern.MatchString(line) && commitRange.MatchString(line)) {return line,false}
  if base=="" {return line,false}
  // Restrict matching to the recognized range or commit header, not arbitrary messages.
  start,end:=0,0

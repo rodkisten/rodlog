@@ -65,56 +65,7 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 			}
 		}
 		if safe && len(part) <= 8192 && plainTerminalText(part) {
-			s.detectTerminalTool(string(part))
-			colored := highlightTerminalLine(string(part), s.Colors)
-			if rendered, ok := terminalTypeScriptDiagnostic(
-				string(part),
-				s.Colors,
-			); ok {
-				colored = rendered
-			}
-
-			width := 48
-			if s.Width != nil {
-				width = s.Width()
-			}
-			if rendered, ok := terminalStructuredEvent(string(part), Options{Color: true, SemanticColors: s.Colors, ViewportWidth: width}); ok {
-				colored = rendered
-			}
-			if rendered, ok := terminalBuildResult(string(part), Options{Color: true, SemanticColors: s.Colors}); ok {
-				colored = rendered
-			}
-			if s.sectionTool == Tool("wrangler") {
-				if rendered, ok := terminalCloudflareDeploy(string(part), Options{Color: true, SemanticColors: s.Colors, ViewportWidth: width}); ok {
-					colored = rendered
-				}
-			}
-			if s.sectionTests {
-				if rendered, ok := renderPrismVitestResult(string(part), Options{Color: true, SemanticColors: s.Colors}); ok {
-					colored = rendered
-				}
-			}
-			if s.sectionTool == PNPM {
-				if rendered, ok := renderPrismPackages(string(part), PNPM, Options{Color: true, SemanticColors: s.Colors, ViewportWidth: width}); ok {
-					colored = rendered
-				}
-			}
-			if !s.NoPill && s.Width != nil {
-				if section, ok := terminalSection(string(part), s.Width()); ok {
-					colored = section
-					s.sectionTool = Tool("")
-					if strings.Contains(strings.ToUpper(string(part)), "CLOUDFLARE") { s.sectionTool = Tool("wrangler") }
-					s.sectionTests = strings.Contains(strings.ToUpper(string(part)), "TESTS")
-					if strings.Contains(strings.ToUpper(string(part)), "DEPENDENCIES") {
-						s.sectionTool = PNPM
-					}
-				}
-			}
-			if !s.NoPill {
-				if rendered, ok := s.terminalWarning(string(part)); ok {
-					colored = rendered
-				}
-			}
+			colored := s.composeTerminalLine(string(part))
 			if colored != string(part) && s.active {
 				s.enhanced = true
 			}

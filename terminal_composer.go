@@ -1,0 +1,57 @@
+package rodlog
+
+import "strings"
+
+// composeTerminalLine selects exactly one renderer after the stream safety gate.
+func (s *TerminalStream) composeTerminalLine(line string) string {
+	width := 48
+	if s.Width != nil {
+		width = s.Width()
+	}
+	opts := Options{Color: true, SemanticColors: s.Colors, ViewportWidth: width}
+	if !s.NoPill && s.Width != nil {
+		if rendered, ok := terminalSection(line, width); ok {
+			upper := strings.ToUpper(line)
+			s.sectionTool = Tool("")
+			s.sectionTests = strings.Contains(upper, "TESTS")
+			if strings.Contains(upper, "CLOUDFLARE") {
+				s.sectionTool = Tool("wrangler")
+			}
+			if strings.Contains(upper, "DEPENDENCIES") {
+				s.sectionTool = PNPM
+			}
+			return rendered
+		}
+	}
+	s.detectTerminalTool(line)
+	if !s.NoPill {
+		if rendered, ok := s.terminalWarning(line); ok {
+			return rendered
+		}
+	}
+	if rendered, ok := terminalTypeScriptDiagnostic(line, s.Colors); ok {
+		return rendered
+	}
+	if rendered, ok := terminalStructuredEvent(line, opts); ok {
+		return rendered
+	}
+	if rendered, ok := terminalBuildResult(line, opts); ok {
+		return rendered
+	}
+	if s.sectionTool == Tool("wrangler") {
+		if rendered, ok := terminalCloudflareDeploy(line, opts); ok {
+			return rendered
+		}
+	}
+	if s.sectionTests {
+		if rendered, ok := renderPrismVitestResult(line, opts); ok {
+			return rendered
+		}
+	}
+	if s.sectionTool == PNPM {
+		if rendered, ok := renderPrismPackages(line, PNPM, opts); ok {
+			return rendered
+		}
+	}
+	return highlightTerminalLine(line, s.Colors)
+}

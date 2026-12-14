@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Capture the actual filter output through a sized PTY."""
 import argparse
+import base64
+import hashlib
 import errno
 import fcntl
 import json
@@ -49,6 +51,9 @@ ansi = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 plain = ansi.sub("", decoded)
 (out / "screen.txt").write_text(plain)
 report = {"width": a.width, "exit_code": code,
+          "raw_base64": base64.b64encode(raw).decode("ascii"),
+          "raw_sha256": hashlib.sha256(raw).hexdigest(),
+          "raw_bytes": len(raw),
           "stdin_labels": len(re.findall(r"(?m)^\s*STDIN\s*$", plain)),
           "sgr_sequences": len(re.findall(r"\x1b\[[0-9;]*m", decoded)),
           "lines": [{"text": ansi.sub("", line), "ansi": line}

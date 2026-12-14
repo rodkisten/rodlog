@@ -7,6 +7,16 @@ import (
 )
 
 var packageProgress = regexp.MustCompile(`^Progress: resolved ([0-9]+), reused ([0-9]+), downloaded ([0-9]+), added ([0-9]+)(, done)?$`)
+var pnpmDependency = regexp.MustCompile(`^\+ (\S+) (\S+) \((\S+) is available\)(?:\s+(.+))?package rodlog
+
+import (
+ "regexp"
+ "strings"
+ "github.com/rodkisten/rodlog/ui"
+)
+
+var packageProgress = regexp.MustCompile(`^Progress: resolved ([0-9]+), reused ([0-9]+), downloaded ([0-9]+), added ([0-9]+)(, done)?$`)
+)
 var npmInstallResult = regexp.MustCompile(`^(added|removed|changed) [0-9]+ packages?\b.*$`)
 
 // renderPrismPackages preserves reported counts and durations.
@@ -16,6 +26,11 @@ func renderPrismPackages(text string, tool Tool, opts Options)(string,bool){
  terminal:=prismTerminal(opts.SemanticColors,opts.Color)
  role:=ui.Info
  switch {
+ case tool==PNPM && pnpmDependency.MatchString(clean):
+  m:=pnpmDependency.FindStringSubmatch(clean)
+  spans:=[]ui.Span{{Text:"+ ",Role:ui.Success},{Text:m[1],Role:ui.Primary},{Text:" "+m[2],Role:ui.Text},{Text:" → "+m[3]+" available",Role:ui.Muted}}
+  if m[4]!="" { spans=append(spans,ui.Span{Text:"  "+m[4],Role:ui.Accent}) }
+  return terminal.Render(ui.Line(ui.Progress,ui.Text,spans...))+text[len(clean):],true
  case tool==PNPM && packageProgress.MatchString(clean):
   m:=packageProgress.FindStringSubmatch(clean)
   roles:=[]ui.Role{ui.Info,ui.Accent,ui.Primary,ui.Success}

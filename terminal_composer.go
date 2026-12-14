@@ -10,7 +10,7 @@ func (s *TerminalStream) composeTerminalLine(line string) string {
 	}
 	opts := Options{Color: true, SemanticColors: s.Colors, ViewportWidth: width}
 	if !s.NoPill && s.Width != nil {
-		if rendered, ok := terminalSection(line, width); ok {
+		if rendered, ok := terminalSectionWithPalette(line, width, prismOriginPalette(opts)); ok {
 			upper := strings.ToUpper(line)
 			s.sectionTool = Tool("")
 			s.sectionTests = strings.Contains(upper, "TESTS")

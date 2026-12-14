@@ -285,6 +285,10 @@ func (s *TerminalStream) Copy(dst io.Writer, src io.Reader) error {
 
 // terminalSection decorates explicit pipeline headings without buffering prompts.
 func terminalSection(line string, width int) (string, bool) {
+ return terminalSectionWithPalette(line, width, ui.DefaultOriginPalette())
+}
+
+func terminalSectionWithPalette(line string, width int, palette ui.OriginPalette) (string, bool) {
 	clean := strings.TrimSpace(line)
 	var delimiter string
 	for _, candidate := range []string{"===", "━━━"} {
@@ -300,26 +304,9 @@ func terminalSection(line string, width int) (string, bool) {
 	if label == "" || strings.ContainsRune(label, '\t') {
 		return line, false
 	}
-	upper := strings.ToUpper(label)
-	tool, color := "STEP", "187;154;247"
-	switch {
-	case strings.Contains(upper, "DEPENDENCIES"):
-		tool = "PNPM"
-	case strings.Contains(upper, "FORMAT"):
-		tool, color = "OXFMT", "125;207;255"
-	case strings.Contains(upper, "TYPECHECK"):
-		tool, color = "TSC", "122;162;247"
-	case strings.Contains(upper, "TEST"):
-		tool, color = "VITEST", "158;206;106"
-	case strings.Contains(upper, "GIT"):
-		tool = "GIT"
-	case strings.Contains(upper, "CLOUDFLARE"):
-		tool, color = "CF", "224;175;104"
-	case strings.Contains(upper, "RUSTRAK"):
-		tool = "RUSTRAK"
-	case strings.Contains(upper, "HEALTH"):
-		tool, color = "HEALTH", "158;206;106"
-	}
+	origin := terminalTitleOrigin(label)
+	tool := string(origin)
+	color := terminalOriginRGB(origin, palette)
 	head := " " + tool + " "
 	tail := " " + label + " "
 	used := runewidth.StringWidth(head) + 1 + runewidth.StringWidth(tail)

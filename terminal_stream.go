@@ -6,6 +6,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+ "github.com/mattn/go-runewidth"
 )
 
 // TerminalStream adds only SGR color to complete, plain terminal lines.
@@ -57,6 +59,11 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 		}
 		if safe && len(part) <= 8192 && plainTerminalText(part) {
 			colored := highlightTerminalLine(string(part), s.Colors)
+            if !s.NoPill && s.Width != nil {
+                if section, ok := terminalSection(string(part), s.Width()); ok {
+                    colored = section
+                }
+            }
 			if colored != string(part) && s.active {
 				s.enhanced = true
 			}
@@ -271,3 +278,37 @@ func (s *TerminalStream) Copy(dst io.Writer, src io.Reader) error {
 		}
 	}
 }
+
+ // terminalSection decorates explicit pipeline headings without buffering prompts.
+ func terminalSection(line string, width int) (string, bool) {
+    clean := strings.TrimSpace(line)
+    var delimiter string
+    for _, candidate := range []string{"===", "━━━"} {
+        if strings.HasPrefix(clean, candidate+" ") && strings.HasSuffix(clean, " "+candidate) {
+            delimiter = candidate
+            break
+        }
+    }
+    if delimiter == "" || width < 12 || width > 1000 { return line, false }
+    label := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(clean, delimiter), delimiter))
+    if label == "" || strings.ContainsRune(label, '\t') { return line, false }
+    upper := strings.ToUpper(label)
+    tool, color := "STEP", "187;154;247"
+    switch {
+    case strings.Contains(upper, "DEPENDENCIES"): tool = "PNPM"
+    case strings.Contains(upper, "FORMAT"): tool, color = "OXFMT", "125;207;255"
+    case strings.Contains(upper, "TYPECHECK"): tool, color = "TSC", "122;162;247"
+    case strings.Contains(upper, "TEST"): tool, color = "VITEST", "158;206;106"
+    case strings.Contains(upper, "GIT"): tool = "GIT"
+    case strings.Contains(upper, "CLOUDFLARE"): tool, color = "CF", "224;175;104"
+    case strings.Contains(upper, "RUSTRAK"): tool = "RUSTRAK"
+    }
+    head := " "+tool+" "
+    tail := " "+label+" "
+    used := runewidth.StringWidth(head)+1+runewidth.StringWidth(tail)
+    if used > width { return line, false }
+    ending := "\n"
+    if strings.HasSuffix(line, "\r\n") { ending = "\r\n" }
+    return "\x1b[1;38;2;16;22;34;48;2;"+color+"m"+head+
+        "\x1b[0;38;2;"+color+";48;2;35;48;65m"+tail+strings.Repeat(" ",width-used)+"\x1b[0m"+ending,true
+ }

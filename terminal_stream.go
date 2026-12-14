@@ -82,6 +82,11 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 			if rendered, ok := terminalBuildResult(string(part), Options{Color: true, SemanticColors: s.Colors}); ok {
 				colored = rendered
 			}
+			if s.sectionTool == Tool("wrangler") {
+				if rendered, ok := terminalCloudflareDeploy(string(part), Options{Color: true, SemanticColors: s.Colors, ViewportWidth: width}); ok {
+					colored = rendered
+				}
+			}
 			if s.sectionTests {
 				if rendered, ok := renderPrismVitestResult(string(part), Options{Color: true, SemanticColors: s.Colors}); ok {
 					colored = rendered
@@ -96,6 +101,7 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 				if section, ok := terminalSection(string(part), s.Width()); ok {
 					colored = section
 					s.sectionTool = Tool("")
+					if strings.Contains(strings.ToUpper(string(part)), "CLOUDFLARE") { s.sectionTool = Tool("wrangler") }
 					s.sectionTests = strings.Contains(strings.ToUpper(string(part)), "TESTS")
 					if strings.Contains(strings.ToUpper(string(part)), "DEPENDENCIES") {
 						s.sectionTool = PNPM

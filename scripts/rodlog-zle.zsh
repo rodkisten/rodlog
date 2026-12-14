@@ -18,6 +18,14 @@ _rodlog_accept_line() {
   fi
   local -i _rodlog_enter_active=1
   local corrected first binary subcommand rest
+  # Compound input belongs to the shell parser, not typo recovery.
+  # Conservatively bypass even quoted metacharacters to preserve pasted input.
+  case $BUFFER in
+    *$'\n'*|*$'\r'*|*'|'*|*';'*|*'&'*|*'<'*|*'>'*|*'('*|*')'*|*'\\'*)
+      zle _rodlog_previous_accept_line
+      return $?
+      ;;
+  esac
   # Identifica somente o primeiro token literal, sem avaliar expansões.
   first=${BUFFER%%[[:space:]]*}
   # Fast-path common valid Git commands without starting a process.
@@ -57,8 +65,9 @@ _rodlog_accept_line() {
         zle reset-prompt
         ;;
       *)
-        # Cancelamento ou falha: nunca executa o comando implicitamente.
+        # Cancellation or failure must never execute implicitly.
         zle reset-prompt
+        zle -M 'Rodlog: recovery cancelled or failed; command preserved.'
         return 0
         ;;
     esac

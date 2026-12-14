@@ -48,9 +48,9 @@ func renderPrismLogEntry(entry prismLogEntry, opts Options) string {
 	case Success:
 		role, symbol = ui.Success, "✓"
 	case Warning:
-		role, symbol = ui.Warning, "!"
+		role, symbol = ui.Warning, ui.Glyph(ui.Warning, false)
 	case Error:
-		role, symbol = ui.Error, "×"
+		role, symbol = ui.Error, ui.Glyph(ui.Error, false)
 	}
 
 	if opts.ASCIISymbols {

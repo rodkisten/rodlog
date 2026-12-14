@@ -9,6 +9,7 @@ type Palette map[Role]string
 type Terminal struct {
  Color bool
  Palette Palette
+ DateLayout string
 }
 
 // Render preserves whitespace and renders children in declaration order.
@@ -30,8 +31,10 @@ func (t Terminal) render(out *strings.Builder, n Node) {
   }
   // Keep line endings outside the style so shell prompts remain clean.
   body := strings.TrimRight(span.Text, "\r\n")
+  ending := span.Text[len(body):]
+  body = formatSemanticDate(body, role, t.DateLayout)
   out.WriteString("\x1b["+style+"m"+body+"\x1b[0m")
-  out.WriteString(span.Text[len(body):])
+  out.WriteString(ending)
  }
  for _, child := range n.Children { t.render(out, child) }
 }

@@ -2,6 +2,8 @@ package rodlog
 
 import (
 	"bytes"
+ "encoding/json"
+ "strconv"
 	"io"
 	"strings"
 	"unicode"
@@ -61,6 +63,9 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 		}
 		if safe && len(part) <= 8192 && plainTerminalText(part) {
 			colored := highlightTerminalLine(string(part), s.Colors)
+ width := 48
+ if s.Width != nil { width = s.Width() }
+ if rendered, ok := terminalStructuredEvent(string(part), Options{Color:true, SemanticColors:s.Colors, ViewportWidth:width}); ok { colored = rendered }
  if s.sectionTests {
  if rendered, ok := renderPrismVitestResult(string(part), Options{Color:true, SemanticColors:s.Colors}); ok { colored = rendered }
  }
@@ -324,4 +329,33 @@ func (s *TerminalStream) Copy(dst io.Writer, src io.Reader) error {
     if strings.HasSuffix(line, "\r\n") { ending = "\r\n" }
     return "\x1b[1;38;2;16;22;34;48;2;"+color+"m"+head+
         "\x1b[0;38;2;"+color+";48;2;35;48;65m"+tail+strings.Repeat(" ",width-used)+"\x1b[0m"+ending,true
+ }
+
+ // terminalStructuredEvent accepts only the known event schema. Unknown fields
+ // or unsafe values fall back to the original JSON rather than losing data.
+ func terminalStructuredEvent(line string, opts Options) (string, bool) {
+    var fields map[string]json.RawMessage
+    if json.Unmarshal([]byte(line), &fields) != nil || len(fields) < 3 { return line,false }
+    for key := range fields {
+        switch key { case "level","event","service","duration_ms","status": default: return line,false }
+    }
+    read := func(key string) string {
+        var value string
+        if json.Unmarshal(fields[key], &value) != nil || !plainTerminalText([]byte(value)) || strings.ContainsAny(value,"\r\n\t") { return "" }
+        return value
+    }
+    event, service, level := read("event"),read("service"),read("level")
+    if event == "" || service == "" || !(strings.HasPrefix(event,"rustrak.") || strings.HasPrefix(event,"health.")) { return line,false }
+    entry := prismLogEntry{Namespace:service,Message:event}
+    switch level { case "info": case "warn","warning": entry.Level=Warning; case "error": entry.Level=Error; default:return line,false }
+    if raw, ok := fields["duration_ms"]; ok {
+        n,err:=strconv.ParseFloat(string(raw),64); if err!=nil || n<0 {return line,false}
+        entry.Timing=string(raw)+"ms"
+    }
+    if raw,ok:=fields["status"];ok {
+        n,err:=strconv.Atoi(string(raw));if err!=nil || n<100 || n>599 {return line,false}
+        entry.Status=string(raw)
+        if n>=400 {entry.Level=Error} else if n>=200 && n<300 && level=="info" {entry.Level=Success}
+    }
+    return renderPrismLogEntry(entry,opts),true
  }

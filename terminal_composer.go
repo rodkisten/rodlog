@@ -20,37 +20,37 @@ func (s *TerminalStream) composeTerminalLine(line string) string {
 			if strings.Contains(upper, "DEPENDENCIES") {
 				s.sectionTool = PNPM
 			}
-			return rendered
+			return wrapTerminalSemantic(rendered, width)
 		}
 	}
 	s.detectTerminalTool(line)
 	if !s.NoPill {
 		if rendered, ok := s.terminalWarning(line); ok {
-			return rendered
+			return wrapTerminalSemantic(rendered, width)
 		}
 	}
 	if rendered, ok := terminalTypeScriptDiagnostic(line, s.Colors); ok {
-		return rendered
+		return wrapTerminalSemantic(rendered, width)
 	}
 	if rendered, ok := terminalStructuredEvent(line, opts); ok {
-		return rendered
+		return wrapTerminalSemantic(rendered, width)
 	}
 	if rendered, ok := terminalBuildResult(line, opts); ok {
-		return rendered
+		return wrapTerminalSemantic(rendered, width)
 	}
 	if s.sectionTool == Tool("wrangler") {
 		if rendered, ok := terminalCloudflareDeploy(line, opts); ok {
-			return rendered
+			return wrapTerminalSemantic(rendered, width)
 		}
 	}
 	if s.sectionTests {
 		if rendered, ok := renderPrismVitestResult(line, opts); ok {
-			return rendered
+			return wrapTerminalSemantic(rendered, width)
 		}
 	}
 	if s.sectionTool == PNPM {
 		if rendered, ok := renderPrismPackages(line, PNPM, opts); ok {
-			return rendered
+			return wrapTerminalSemantic(rendered, width)
 		}
 	}
 	return highlightTerminalLine(line, s.Colors)

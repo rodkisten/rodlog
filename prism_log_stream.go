@@ -98,7 +98,7 @@ func renderPrismLogEntry(entry prismLogEntry, opts Options) string {
 		body = append(body, prismLogText(opts, entry.Method, methodRole))
 	}
 
-	body = append(body, prismLogText(opts, entry.Message, ui.Text))
+	body = append(body, prismTerminal(opts.SemanticColors, opts.Color).Render(ui.Line(ui.Result, ui.Text, ui.TokenizeText(entry.Message)...)))
 
 	header := strings.Join(meta, "  ")
 	message := strings.Join(body, " ")

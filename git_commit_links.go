@@ -37,6 +37,7 @@ func GitCommitBase(remote string) string {
 
 func (s *TerminalStream) linkGitCommits(line string) (string,bool) {
  if s.NoCommitLinks {return line,false}
+ if linked,ok:=s.linkGitHubEntities(line);ok {return linked,true}
  clean:=strings.TrimSpace(line)
  if strings.HasPrefix(clean,"From ") || strings.HasPrefix(clean,"To ") {
   remote:=clean[strings.IndexByte(clean,' ')+1:]

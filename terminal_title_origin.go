@@ -24,6 +24,7 @@ func terminalTitleOrigin(label string) ui.Origin {
   case "OXFMT", "PRISMA", "RUSTRAK", "HEALTH": return ui.Origin(word)
   case "PYTHON": return ui.Python
   case "ORB": return ui.Orb
+  case "SCTL", "SCRIPTCAT": return ui.Origin("SCTL")
   }
  }
  switch {

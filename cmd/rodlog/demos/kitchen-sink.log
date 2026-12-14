@@ -1,0 +1,39 @@
+=== 📦 INSTALL DEPENDENCIES ===
+Scope: all 8 workspace projects
+Progress: resolved 512, reused 470, downloaded 42, added 42, done
+dependencies:
++ @tiptap/starter-kit 3.35.0 (3.35.2 is available)  apps/web
++ agents 0.34.0 (0.36.0 is available)  apps/api
++ @types/react 19.3.0 (19.3.3 is available)  apps/web, packages/girassol
++ @sentry/esbuild-plugin 11.27.0
+[WARN] 1 deprecated subdependencies found: glob@11.1.0
+Done in 5.8s using pnpm v12.23.0
+=== 🔭 INTEGRATE RUSTRAK ===
+{"level":"info","event":"rustrak.initialized","service":"jardim-api","duration_ms":42}
+=== 🎨 FORMAT ===
+[WARN] Failed to replace env in config: ${NODE_AUTH_TOKEN} in .npmrc key "_authToken"
+$ oxfmt --write apps/api apps/web packages
+Finished in 171ms on 4 files using 4 threads.
+=== 🧪 TYPECHECK VPS ===
+[WARN] Failed to replace env in config: ${NODE_AUTH_TOKEN} in .npmrc key "_authToken"
+$ prisma generate --schema packages/database/prisma/schema.prisma
+✔ Generated Prisma Client (7.10.1) to ./packages/database/src/generated/prisma in 73ms
+$ tsc --noEmit && pnpm typecheck:react
+apps/web/src/components/media/GardenVideo.tsx(128,17): error TS2322: Type 'string | undefined' is not assignable to type 'string'.
+Found 1 error in 1 file.
+=== 🧫 TESTS ===
+ RUN  v5.1.0 /home/rod/code/jardim
+ ✓ tests/media-resolver.test.ts (12 tests) 24ms
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Duration  1.84s
+━━━ 🌿 GIT STATUS ━━━
+On branch main
+Your branch is up to date with 'origin/main'.
+━━━ ☁️ CLOUDFLARE DEPLOY ━━━
+ ⛅️ wrangler 4.161.0
+Total Upload: 842.41 KiB / gzip: 184.22 KiB
+Uploaded jardim-api (4.82 sec)
+Deployed jardim-api triggers (1.24 sec)
+━━━ 🩺 PRODUCTION HEALTH ━━━
+{"level":"info","event":"health.check","service":"jardim-api","status":200,"duration_ms":42}

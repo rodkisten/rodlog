@@ -302,10 +302,12 @@ func (s *TerminalStream) Copy(dst io.Writer, src io.Reader) error {
     case strings.Contains(upper, "GIT"): tool = "GIT"
     case strings.Contains(upper, "CLOUDFLARE"): tool, color = "CF", "224;175;104"
     case strings.Contains(upper, "RUSTRAK"): tool = "RUSTRAK"
+    case strings.Contains(upper, "HEALTH"): tool, color = "HEALTH", "158;206;106"
     }
     head := " "+tool+" "
     tail := " "+label+" "
     used := runewidth.StringWidth(head)+1+runewidth.StringWidth(tail)
+    width -= 3
     if used > width { return line, false }
     ending := "\n"
     if strings.HasSuffix(line, "\r\n") { ending = "\r\n" }

@@ -78,6 +78,7 @@ zsh -fi -c '
   # Compound input must bypass recovery even with an unknown Git verb.
   for compound in "git sttaus | cat" "git sttaus; echo ok" "git sttaus && echo ok" "git sttaus > /tmp/out" "git sttaus <<EOF" "git sttaus (x)" "git sttaus"$'\''\n'\''"echo ok" "git sttaus"$'\''\x5c'\''; do
     : > "$RODLOG_CAPTURE"
+    printf "Checking compound: %q\n" "$compound"
     BUFFER=$compound
     delegated=0
     _rodlog_accept_line

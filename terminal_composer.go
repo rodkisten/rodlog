@@ -39,6 +39,9 @@ func (s *TerminalStream) composeTerminalLine(line string) string {
 	if rendered, ok := terminalStructuredEvent(line, opts); ok {
 		return wrapTerminalSemantic(rendered, width)
 	}
+	if rendered, ok := terminalDaemonLog(line, opts); ok {
+		return wrapTerminalSemantic(rendered, width)
+	}
 	if rendered, ok := terminalBuildResult(line, opts); ok {
 		return wrapTerminalSemantic(rendered, width)
 	}

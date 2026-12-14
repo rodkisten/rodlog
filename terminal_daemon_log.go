@@ -21,7 +21,7 @@ func terminalDaemonLog(line string, opts Options) (string,bool) {
  }
  if values["msg"]=="" || values["caller"]=="" {return line,false}
  if _,err:=time.Parse(time.RFC3339Nano,values["ts"]);err!=nil{return line,false}
- level:=Level(0)
+ level:=Level("info")
  switch values["level"] {
  case "info","debug":
  case "warn","warning":level=Warning

@@ -12,9 +12,9 @@ func prismTerminal(colors SemanticColors, color bool) ui.Terminal {
  return ui.Terminal{Color:color, DateLayout:layout, Palette:ui.Palette{
   ui.Primary: colors.Style(RoleInfo),
   ui.Info: colors.Style(RoleInfo),
-  ui.Success: ui.Style(colors.Style(RoleSuccess), ui.Bold),
-  ui.Warning: ui.Style(colors.Style(RoleWarning), ui.Bold),
-  ui.Error: ui.Style(colors.Style(RoleError), ui.Bold),
+  ui.Success: colors.Style(RoleSuccess),
+  ui.Warning: colors.Style(RoleWarning),
+  ui.Error: colors.Style(RoleError),
   ui.Border: colors.Style(RoleBorder),
   ui.Muted: colors.Style(RoleBorder),
   ui.Accent: colors.Style(RoleCode),
@@ -28,9 +28,9 @@ func prismTerminal(colors SemanticColors, color bool) ui.Terminal {
   ui.Number: colors.Style(RoleInfo),
   ui.File: ui.Style(colors.Style(RoleLocation), ui.Underline),
   ui.URL: ui.Style(colors.Style(RoleLocation), ui.Underline),
-  ui.PackageAdded: ui.Style(colors.Style(RoleSuccess), ui.Bold),
-  ui.PackageRemoved: ui.Style(colors.Style(RoleError), ui.Bold),
-  ui.PackageUpdated: ui.Style(colors.Style(RoleWarning), ui.Bold),
+  ui.PackageAdded: colors.Style(RoleSuccess),
+  ui.PackageRemoved: colors.Style(RoleError),
+  ui.PackageUpdated: colors.Style(RoleWarning),
   ui.Flag: colors.Style(RoleSuccess),
  }}
 }

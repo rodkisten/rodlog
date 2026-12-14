@@ -7,7 +7,7 @@ import (
 )
 
 var packageProgress = regexp.MustCompile(`^Progress: resolved ([0-9]+), reused ([0-9]+), downloaded ([0-9]+), added ([0-9]+)(, done)?$`)
-var pnpmDependency = regexp.MustCompile(`^\+ (\S+) (\S+) \((\S+) is available\)(?:\s+(.+))?$`)
+var pnpmDependency = regexp.MustCompile(`^\+ (\S+) (\S+)(?: \((\S+) is available\))?(?:\s+(.+))?$`)
 var npmInstallResult = regexp.MustCompile(`^(added|removed|changed) [0-9]+ packages?\b.*$`)
 
 // renderPrismPackages preserves reported counts and durations.
@@ -19,8 +19,12 @@ func renderPrismPackages(text string, tool Tool, opts Options)(string,bool){
  switch {
  case tool==PNPM && pnpmDependency.MatchString(clean):
   m:=pnpmDependency.FindStringSubmatch(clean)
-  spans:=[]ui.Span{{Text:"+ ",Role:ui.Success},{Text:m[1],Role:ui.Primary},{Text:" "+m[2],Role:ui.Text},{Text:" → "+m[3]+" available",Role:ui.Muted}}
-  if m[4]!="" { spans=append(spans,ui.Span{Text:"  "+m[4],Role:ui.Accent}) }
+  spans:=[]ui.Span{{Text:"+ ",Role:ui.Success},{Text:m[1],Role:ui.Primary}}
+  sep:=" "
+  if opts.ViewportWidth>0 && opts.ViewportWidth<60 { sep="\n  " }
+  spans=append(spans,ui.Span{Text:sep+m[2],Role:ui.Text})
+  if m[3]!="" { spans=append(spans,ui.Span{Text:" → "+m[3]+" available",Role:ui.Muted}) }
+  if m[4]!="" { spans=append(spans,ui.Span{Text:func() string { if opts.ViewportWidth>0 && opts.ViewportWidth<60 { return "\n  └ "+m[4] }; return "  "+m[4] }(),Role:ui.Accent}) }
   return terminal.Render(ui.Line(ui.Progress,ui.Text,spans...))+text[len(clean):],true
  case tool==PNPM && packageProgress.MatchString(clean):
   m:=packageProgress.FindStringSubmatch(clean)

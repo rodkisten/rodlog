@@ -20,7 +20,7 @@ func (s *TerminalStream) terminalWarning(line string) (string, bool) {
 	s.tokenWarnings++
 	t := prismTerminal(s.Colors, true)
 	if s.tokenWarnings == 1 {
-		return t.Render(ui.Line(ui.Result, ui.Text, ui.Span{Text: "! PNPM  ", Role: ui.Warning}, ui.Span{Text: "NODE_AUTH_TOKEN missing in .npmrc (_authToken)", Role: ui.Text})) + end, true
+		return t.Render(ui.Line(ui.Result, ui.Text, ui.Span{Text: "! PNPM  ", Role: ui.Warning}, ui.Span{Text: "NODE_AUTH_TOKEN missing"+end+"  .npmrc (_authToken)", Role: ui.Text})) + end, true
 	}
 	return t.Render(ui.Line(ui.Result, ui.Text, ui.Span{Text: "! PNPM  ", Role: ui.Warning}, ui.Span{Text: "NODE_AUTH_TOKEN warning · #" + strconv.Itoa(s.tokenWarnings), Role: ui.Text})) + end, true
 }

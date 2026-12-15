@@ -45,6 +45,9 @@ func (s *TerminalStream) composeTerminalLine(line string) string {
 	if rendered, ok := terminalPollLine(line, opts); ok {
 		return rendered
 	}
+	if rendered, ok := terminalRustSummary(line, opts); ok {
+		return wrapTerminalSemantic(rendered, width)
+	}
 	s.detectTerminalTool(line)
 	if !s.NoPill {
 		if rendered, ok := s.terminalWarning(line); ok {

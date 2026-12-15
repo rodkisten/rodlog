@@ -20,7 +20,9 @@ func renderPrismVitestResult(text string, opts Options) (string,bool) {
   if m[1]!="✓" { role=ui.Error }
   label:="PASS"
   if role==ui.Error {label="FAIL"}
-  return terminal.ProcessBadge(ui.Vitest,label,role,prismOriginPalette(opts))+" "+terminal.Render(ui.Inline(" ",ui.ResultLine(role,ui.Glyph(role,opts.ASCIISymbols)),ui.Line(ui.Result,ui.Text,ui.Span{Text:m[2],Role:ui.File}),ui.Line(ui.Result,ui.Muted,vitestMetadata("("+m[3]+")"+m[4])...)))+ending,true
+  head:=terminal.ProcessBadge(ui.Vitest,label,role,prismOriginPalette(opts))+" "+terminal.Render(ui.Inline(" ",ui.ResultLine(role,ui.Glyph(role,opts.ASCIISymbols)),ui.Line(ui.Result,ui.Text,ui.Span{Text:m[2],Role:ui.File})))
+  meta:=terminal.Render(ui.Line(ui.Result,ui.Muted,vitestMetadata("("+m[3]+")"+m[4])...))
+  return terminalMetadataPair(head,meta,opts.ViewportWidth,ending)+ending,true
  }
  if m:=vitestCaseResult.FindStringSubmatch(clean); m!=nil {
   role:=ui.Success

@@ -23,6 +23,7 @@ func terminalJSON(line string, opts Options, mode string) (string,bool) {
  // Keep JSON lexemes intact, including escaped strings and numeric precision.
  var out strings.Builder
  b:=buf.String()
+ field := ""
  for i:=0;i<len(b); {
   start:=i
   role:=ui.Text
@@ -31,12 +32,26 @@ func terminalJSON(line string, opts Options, mode string) (string,bool) {
    i++
    for i<len(b) {if b[i]=='\\' {i+=2;continue}; if b[i]=='"' {i++;break};i++}
    role=ui.Success
-   if strings.HasPrefix(strings.TrimSpace(b[i:]),":"){role=ui.Info}
+   var decoded string
+   if strings.HasPrefix(strings.TrimSpace(b[i:]),":"){
+    role=ui.Info
+    field=""
+    _=json.Unmarshal([]byte(b[start:i]),&field)
+   }else{
+    if json.Unmarshal([]byte(b[start:i]),&decoded)==nil{
+     role=jsonFieldRole(field,decoded,ui.Success)
+    }
+    field=""
+   }
   default:
    if strings.ContainsRune("-0123456789tfn",rune(b[i])) {
     for i<len(b)&&!strings.ContainsRune(",]} \r\n\t",rune(b[i])){i++}
-    role=ui.Number
-   }else{i++}
+    role=jsonFieldRole(field,b[start:i],ui.Number)
+    field=""
+   }else{
+    if b[i]=='{' || b[i]=='[' || b[i]=='}' || b[i]==']' || b[i]==',' {field=""}
+    i++
+   }
   }
   out.WriteString(prismLogText(opts,b[start:i],role))
  }

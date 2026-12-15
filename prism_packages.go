@@ -35,16 +35,7 @@ func renderPrismPackages(text string, tool Tool, opts Options)(string,bool){
   return row+ending,true
  case tool==PNPM && packageProgress.MatchString(clean):
   m:=packageProgress.FindStringSubmatch(clean)
-  roles:=[]ui.Role{ui.Info,ui.Accent,ui.Primary,ui.Success}
-  labels:=[]string{"resolved","reused","downloaded","added"}
-  spans:=[]ui.Span{{Text:"Progress: ",Role:ui.Text}}
-  for i,label:=range labels{
-   if i>0{sep:=", "; if opts.ViewportWidth>0 && opts.ViewportWidth<80 { sep="\n  " }; spans=append(spans,ui.Span{Text:sep,Role:ui.Muted})}
-   countRole:=roles[i];if m[i+1]=="0"{countRole=ui.Muted}
-   spans=append(spans,ui.Span{Text:label+" ",Role:ui.Text},ui.Span{Text:m[i+1],Role:countRole})
-  }
-  if m[5]!=""{spans=append(spans,ui.Span{Text:", ",Role:ui.Muted},ui.Span{Text:"done",Role:ui.Success})}
-  return terminal.OriginBadge(ui.PNPM,prismOriginPalette(opts))+" "+terminal.Render(ui.Line(ui.Progress,ui.Text,spans...))+text[len(clean):],true
+  return renderPNPMProgressGrid(m,text[len(clean):],opts),true
  case tool==PNPM && strings.HasPrefix(clean,"Done in "):role=ui.Success
  case tool==NPM && npmInstallResult.MatchString(clean):role=ui.Success
  default:return text,false

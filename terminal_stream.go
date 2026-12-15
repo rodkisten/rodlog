@@ -31,6 +31,7 @@ type TerminalStream struct {
 	active, enhanced   bool
 	gitSummary         gitTerminalSummary
 	sectionTool        Tool
+	sectionOrigin      ui.Origin
 	sectionTests       bool
 	tokenWarnings      int
 	pending            []byte
@@ -294,6 +295,10 @@ func terminalSection(line string, width int) (string, bool) {
 }
 
 func terminalSectionWithPalette(line string, width int, palette ui.OriginPalette) (string, bool) {
+	return terminalSectionContext(line, width, palette, "")
+}
+
+func terminalSectionContext(line string, width int, palette ui.OriginPalette, context ui.Origin) (string, bool) {
 	clean := strings.TrimSpace(line)
 	var delimiter string
 	for _, candidate := range []string{"===", "━━━"} {
@@ -309,7 +314,7 @@ func terminalSectionWithPalette(line string, width int, palette ui.OriginPalette
 	if label == "" || strings.ContainsRune(label, '\t') {
 		return line, false
 	}
-	origin := terminalTitleOrigin(label)
+	origin := terminalContextOrigin(label, context)
 	tool := string(origin)
 	color := terminalOriginRGB(origin, palette)
 	head := " " + tool + " "

@@ -1,6 +1,10 @@
 package rodlog
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/rodkisten/rodlog/ui"
+)
 
 // composeTerminalLine selects exactly one renderer after the stream safety gate.
 func (s *TerminalStream) composeTerminalLine(line string) string {
@@ -10,10 +14,11 @@ func (s *TerminalStream) composeTerminalLine(line string) string {
 	}
 	opts := Options{Color: true, SemanticColors: s.Colors, ViewportWidth: width}
 	if !s.NoPill && s.Width != nil {
-		if rendered, ok := terminalSectionWithPalette(line, width, prismOriginPalette(opts)); ok {
+		if rendered, ok := terminalSectionContext(line, width, prismOriginPalette(opts), s.sectionOrigin); ok {
 			upper := strings.ToUpper(line)
+			s.sectionOrigin = terminalContextOrigin(strings.Trim(upper, "=━ \r\n"), s.sectionOrigin)
 			s.sectionTool = Tool("")
-			s.sectionTests = strings.Contains(upper, "TESTS")
+			s.sectionTests = strings.Contains(upper, "TESTS") && s.sectionOrigin != ui.Rust
 			if strings.Contains(upper, "CLOUDFLARE") {
 				s.sectionTool = Tool("wrangler")
 			}

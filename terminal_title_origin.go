@@ -36,6 +36,17 @@ func terminalTitleOrigin(label string) ui.Origin {
  return ui.Origin("STEP")
 }
 
+// Only generic titles inherit the preceding Rust section.
+func terminalContextOrigin(label string, context ui.Origin) ui.Origin {
+	switch strings.ToUpper(strings.TrimSpace(label)) {
+	case "TYPECHECK", "TESTS", "FORMAT", "BUILD", "INSTALL":
+		if context == ui.Rust {
+			return context
+		}
+	}
+	return terminalTitleOrigin(label)
+}
+
 // Powerline backgrounds require RGB. Unsupported custom SGR styles use defaults.
 func terminalOriginRGB(origin ui.Origin, palette ui.OriginPalette) string {
  for _, style := range []string{palette[origin], ui.DefaultOriginPalette()[origin]} {

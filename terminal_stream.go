@@ -33,6 +33,7 @@ type TerminalStream struct {
 	sectionTool        Tool
 	sectionOrigin      ui.Origin
 	inGitDiff          bool
+	gitDiffFile        string
 	sectionTests       bool
 	tokenWarnings      int
 	pending            []byte

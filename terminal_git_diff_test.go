@@ -6,6 +6,18 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
+func TestGitDiffSourceHighlight(t *testing.T) {
+	s := TerminalStream{}
+	opts := Options{Color: true}
+	s.terminalGitDiff("diff --git a/main.go b/main.go\n", opts)
+	s.terminalGitDiff("+++ b/main.go\n", opts)
+	line := "+const answer = 42\r\n"
+	got, ok := s.terminalGitDiff(line, opts)
+	if !ok || ansi.Strip(got) != line || got == line {
+		t.Fatalf("invalid highlighted source: %q", got)
+	}
+}
+
 func TestTerminalGitDiffPreservesPatch(t *testing.T) {
 	s := TerminalStream{}
 	opts := Options{Color: true}

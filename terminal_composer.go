@@ -39,6 +39,9 @@ func (s *TerminalStream) composeTerminalLine(line string) string {
 	if rendered, ok := s.terminalGitDiff(line, opts); ok {
 		return rendered
 	}
+	if rendered, ok := terminalDownloadLine(line, opts); ok {
+		return rendered
+	}
 	s.detectTerminalTool(line)
 	if !s.NoPill {
 		if rendered, ok := s.terminalWarning(line); ok {

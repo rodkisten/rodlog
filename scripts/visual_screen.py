@@ -4,6 +4,8 @@ import unicodedata
 
 SGR = re.compile(r"\x1b\[[0-9;:]*m")
 
+OSC8 = re.compile(r"\x1b\]8;[^;\x1b\x07]*;([^\x1b\x07]*)(?:\x1b\\|\x07)")
+
 def cell_width(char):
     if unicodedata.combining(char) or unicodedata.category(char) in ("Mn", "Me", "Cf"):
         return 0
@@ -14,6 +16,7 @@ def reconstruct(text, width):
         raise ValueError("width must be positive")
     rows, cells, unsupported = [], [], []
     column, wraps, style = 0, 0, ""
+    hyperlink = ""
     def flush():
         nonlocal cells, column
         rows.append({"text": "".join(c["text"] for c in cells),
@@ -21,6 +24,11 @@ def reconstruct(text, width):
         cells, column = [], 0
     i = 0
     while i < len(text):
+        link = OSC8.match(text, i)
+        if link:
+            hyperlink = link.group(1)
+            i = link.end()
+            continue
         match = SGR.match(text, i)
         if match:
             style = "" if match.group() in ("\x1b[m", "\x1b[0m") else style + match.group()
@@ -43,7 +51,7 @@ def reconstruct(text, width):
         if size == 0 and cells:
             cells[-1]["text"] += char
         else:
-            cells.append({"column": column, "text": char, "width": size, "sgr": style})
+            cells.append({"column": column, "text": char, "width": size, "sgr": style, "hyperlink": hyperlink})
         column += size
     if cells:
         flush()

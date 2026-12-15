@@ -26,6 +26,12 @@ out.mkdir(parents=True, exist_ok=True)
 master, slave = pty.openpty()
 fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 48, a.width, 0, 0))
 env = dict(os.environ, TERM="xterm-256color", COLUMNS=str(a.width))
+# A static fixture is not a Zsh session and has no command markers.
+for key in ("RODLOG_TERMINAL_MARKER", "RODLOG_TERMINAL_ACTIVE",
+            "RODLOG_TERMINAL_OWNER", "NO_COLOR", "RODLOG_MODE",
+            "RODLOG_COLOR"):
+    env.pop(key, None)
+env.update(RODLOG_TERMINAL_ACTIVITY="0", RODLOG_TERMINAL_PILL="1")
 with open(a.fixture, "rb") as source:
     proc = subprocess.Popen([a.binary, "terminal-filter"], stdin=source,
                             stdout=slave, stderr=slave, env=env)
@@ -64,4 +70,8 @@ report = {"width": a.width, "exit_code": code,
                     for line in decoded.splitlines()]}
 (out / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2))
 print(json.dumps(report, ensure_ascii=False))
+if code == 0 and report["sgr_sequences"] == 0:
+    import sys
+    print("Visual capture failed: no semantic ANSI output", file=sys.stderr)
+    raise SystemExit(3)
 raise SystemExit(code)

@@ -49,6 +49,9 @@ func (s *TerminalStream) composeTerminalLine(line string) string {
 		return wrapTerminalSemantic(rendered, width)
 	}
 	s.detectTerminalTool(line)
+	if rendered, ok := terminalShellCommand(line, opts); ok {
+		return wrapTerminalSemantic(rendered, width)
+	}
 	if !s.NoPill {
 		if rendered, ok := s.terminalWarning(line); ok {
 			return wrapTerminalSemantic(rendered, width)

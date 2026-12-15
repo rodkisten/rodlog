@@ -20,7 +20,7 @@ func ActivityPill(width int, elapsed time.Duration, label string, foreground, ba
 	if strings.ContainsAny(label, "\r\n\t\x1b") {
 		return ""
 	}
-	label = runewidth.Truncate(label, width-9, "…")
+	label = runewidth.Truncate(label, width-1-runewidth.StringWidth(" ● ● ●  "), "…")
 	phase := int((elapsed / (160 * time.Millisecond)) % 3)
 	if phase < 0 {
 		phase = 0

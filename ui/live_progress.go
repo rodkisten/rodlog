@@ -36,7 +36,7 @@ type LiveProgress struct {
 func NewLiveProgress(width int) LiveProgress {
 	s := spinner.New()
 	s.Spinner = spinner.Dot
-	p := progress.New(progress.WithDefaultGradient(), progress.WithWidth(max(8, width-12)))
+	p := progress.New(progress.WithDefaultBlend(), progress.WithWidth(max(8, width-12)))
 	return LiveProgress{Spinner:s, Progress:p, Width:width, FPS:12, Enabled:true}
 }
 

@@ -85,7 +85,7 @@ func (s *TerminalStream) CopyWithActivity(dst io.Writer, src io.Reader) error {
 				return p.err
 			}
 		case now := <-ticker.C:
-			if !s.active || started.IsZero() || now.Sub(started) < 300*time.Millisecond || s.partial || s.alternate || s.state != 0 || s.styles != 0 || len(s.pending) != 0 {
+			if !s.active || started.IsZero() || now.Sub(started) < 300*time.Millisecond || s.activityUnsafe || s.partial || s.alternate || s.state != 0 || s.styles != 0 || len(s.pending) != 0 {
 				continue
 			}
 			if err := clear(); err != nil {

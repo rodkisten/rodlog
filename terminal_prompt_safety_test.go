@@ -13,6 +13,14 @@ func TestPromptOutsideCommandUnchanged(t *testing.T) {
 	}
 }
 
+func TestInteractiveOutputSuspendsActivity(t *testing.T) {
+	s := TerminalStream{Marker: "test", active: true}
+	s.transformOutput([]byte("[sudo] password: "))
+	if !s.activityUnsafe {
+		t.Fatal("activity must suspend during incomplete interactive output")
+	}
+}
+
 func TestRenderedPTYLinesUseCRLF(t *testing.T) {
 	s := TerminalStream{Marker: "test", active: true, Width: func() int { return 58 }}
 	s.transformOutput([]byte("=== PNPM DEPENDENCIES ===\r\n"))

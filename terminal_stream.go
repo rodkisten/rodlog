@@ -33,6 +33,7 @@ type TerminalStream struct {
 	sectionTool        Tool
 	sectionOrigin      ui.Origin
 	inGitDiff          bool
+	activityUnsafe     bool
 	gitDiffFile        string
 	sectionTests       bool
 	tokenWarnings      int
@@ -69,6 +70,13 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 			}
 			if !s.scan(b) {
 				safe = false
+			}
+		}
+		if s.active {
+			// Interactive control output may reposition the cursor or hide input.
+			// Suspend transient drawing until the next command boundary.
+			if !safe || !plainTerminalText(part) {
+				s.activityUnsafe = true
 			}
 		}
 		if safe && len(part) <= 8192 && plainTerminalText(part) {

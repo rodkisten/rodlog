@@ -23,6 +23,11 @@ var (
 )
 
 func JSONTable(input string, color bool) (string, bool) {
+	return JSONTableWidth(input, color, 0)
+}
+
+// JSONTableWidth retains the existing table layout when it fits.
+func JSONTableWidth(input string, color bool, width int) (string, bool) {
 	var payload any
 	if err := json.Unmarshal([]byte(input), &payload); err != nil {
 		return "", false
@@ -85,7 +90,11 @@ func JSONTable(input string, color bool) (string, bool) {
 	}
 
 	var output strings.Builder
-	output.WriteString(tbl.Render())
+	rendered := tbl.Render()
+	if width >= 12 && lipgloss.Width(rendered) >= width {
+		rendered = renderResponsiveRecords(keys, rows, width, color)
+	}
+	output.WriteString(rendered)
 	output.WriteByte('\n')
 
 	if len(records) > maxTableRows {

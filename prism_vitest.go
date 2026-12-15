@@ -20,7 +20,7 @@ func renderPrismVitestResult(text string, opts Options) (string,bool) {
   if m[1]!="✓" { role=ui.Error }
   label:="PASS"
   if role==ui.Error {label="FAIL"}
-  head:=terminal.ProcessBadge(ui.Vitest,label,role,prismOriginPalette(opts))+" "+terminal.Render(ui.Inline(" ",ui.ResultLine(role,ui.Glyph(role,opts.ASCIISymbols)),ui.Line(ui.Result,ui.Text,ui.Span{Text:m[2],Role:ui.File})))
+  head:=terminal.ResponsiveProcessBadge(ui.Vitest,label,role,prismOriginPalette(opts),opts.ViewportWidth)+" "+terminal.Render(ui.Inline(" ",ui.ResultLine(role,ui.Glyph(role,opts.ASCIISymbols)),ui.Line(ui.Result,ui.Text,ui.Span{Text:m[2],Role:ui.File})))
   meta:=terminal.Render(ui.Line(ui.Result,ui.Muted,vitestMetadata("("+m[3]+")"+m[4])...))
   return terminalMetadataPair(head,meta,opts.ViewportWidth,ending)+ending,true
  }

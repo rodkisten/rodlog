@@ -35,5 +35,5 @@ func terminalRustSummary(line string,opts Options)(string,bool) {
  t:=prismTerminal(opts.SemanticColors,opts.Color)
  role,label:=ui.Success,"PASS"
  if m[1]=="FAILED" {role,label=ui.Error,"FAIL"}
- return t.ProcessBadge(ui.Rust,label,role,prismOriginPalette(opts))+" "+t.Render(ui.Line(ui.Result,ui.Text,cargoSummarySpans(clean)...))+line[len(clean):],true
+ return t.ResponsiveProcessBadge(ui.Rust,label,role,prismOriginPalette(opts),opts.ViewportWidth)+" "+t.Render(ui.Line(ui.Result,ui.Text,cargoSummarySpans(clean)...))+line[len(clean):],true
 }

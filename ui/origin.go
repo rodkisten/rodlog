@@ -46,6 +46,12 @@ func (t Terminal) ProcessBadge(origin Origin,label string,role Role,palette Orig
  return t.OriginBadge(origin,palette)+t.StatusBadge(label,role)
 }
 
+// ResponsiveProcessBadge preserves labels while reclaiming padding on narrow terminals.
+func (t Terminal) ResponsiveProcessBadge(origin Origin,label string,role Role,palette OriginPalette,width int) string {
+ if width>0 && width<80 { return t.CompactProcessBadge(origin,label,role,palette) }
+ return t.ProcessBadge(origin,label,role,palette)
+}
+
 // CompactProcessBadge retains both labels without fixed-width padding.
 func (t Terminal) CompactProcessBadge(origin Origin, label string, role Role, palette OriginPalette) string {
  if !t.Color { return t.ProcessBadge(origin,label,role,palette) }

@@ -37,9 +37,9 @@ func renderPrismPackages(text string, tool Tool, opts Options)(string,bool){
   m:=packageProgress.FindStringSubmatch(clean)
   return renderPNPMProgressGrid(m,text[len(clean):],opts),true
  case tool==PNPM && strings.HasPrefix(clean,"Done in "):
-  return terminal.ProcessBadge(prismOrigin(tool),"SUCCESS",ui.Success,prismOriginPalette(opts))+" "+terminal.Render(ui.Line(ui.Result,ui.Text,pnpmSummarySpans(clean)...))+text[len(clean):],true
+  return terminal.ResponsiveProcessBadge(prismOrigin(tool),"SUCCESS",ui.Success,prismOriginPalette(opts),opts.ViewportWidth)+" "+terminal.Render(ui.Line(ui.Result,ui.Text,pnpmSummarySpans(clean)...))+text[len(clean):],true
  case tool==NPM && npmInstallResult.MatchString(clean):role=ui.Success
  default:return text,false
  }
- return terminal.ProcessBadge(prismOrigin(tool),"SUCCESS",role,prismOriginPalette(opts))+" "+terminal.Render(ui.ProgressLine("",clean,role))+text[len(clean):],true
+ return terminal.ResponsiveProcessBadge(prismOrigin(tool),"SUCCESS",role,prismOriginPalette(opts),opts.ViewportWidth)+" "+terminal.Render(ui.ProgressLine("",clean,role))+text[len(clean):],true
 }

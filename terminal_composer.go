@@ -33,6 +33,9 @@ func (s *TerminalStream) composeTerminalLine(line string) string {
 			return ending + wrapTerminalSemantic(rendered, width)
 		}
 	}
+	if rendered, ok := terminalGitStat(line, opts); ok {
+		return rendered
+	}
 	if rendered, ok := s.terminalGitDiff(line, opts); ok {
 		return rendered
 	}

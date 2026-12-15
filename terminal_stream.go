@@ -56,6 +56,11 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 		} else {
 			n = len(chunk)
 		}
+		if complete && !s.NoColor && (s.Marker == "" || s.active) && !s.partial && !s.alternate && s.styles == 0 && s.state == 0 && !s.inGitDiff && terminalJSONMode() != "raw" {
+			if size := terminalJSONChunk(chunk); size > n {
+				n = size
+			}
+		}
 		part := chunk[:n]
 		if s.active && !s.NoColor && !s.NoPill && !s.alternate && s.state == 0 && s.styles == 0 {
 			s.gitSummary.observe(part)
@@ -80,8 +85,14 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 			}
 		}
 		if safe && len(part) <= 8192 && plainTerminalText(part) {
-			colored, linked := s.linkGitCommits(string(part))
-			if !linked { colored = s.composeTerminalLine(string(part)) }
+			var colored string
+			if bytes.Count(part, []byte("\n")) > 1 {
+				colored, _ = terminalJSON(string(part), Options{Color:true, SemanticColors:s.Colors, ViewportWidth:s.commandWidth()}, terminalJSONMode())
+			} else {
+				var linked bool
+				colored, linked = s.linkGitCommits(string(part))
+				if !linked { colored = s.composeTerminalLine(string(part)) }
+			}
 			if colored != string(part) && s.active {
 				s.enhanced = true
 			}

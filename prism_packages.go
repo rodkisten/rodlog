@@ -22,12 +22,17 @@ func renderPrismPackages(text string, tool Tool, opts Options)(string,bool){
   change:=ui.PackageAdded
   if m[1]=="-" { change=ui.PackageRemoved }
   spans:=[]ui.Span{{Text:m[1]+" ",Role:change},{Text:m[2],Role:change}}
-  sep:=" "
-  if opts.ViewportWidth>0 && opts.ViewportWidth<60 { sep="\n  " }
-  spans=append(spans,ui.Span{Text:sep+m[3],Role:ui.Version})
-  if m[4]!="" { spans=append(spans,ui.Span{Text:" → "+m[4]+" available",Role:ui.AvailableVersion}) }
-  if m[5]!="" { spans=append(spans,ui.Span{Text:func() string { if opts.ViewportWidth>0 && opts.ViewportWidth<60 { return "\n  └ "+m[5] }; return "  "+m[5] }(),Role:ui.Accent}) }
-  return terminal.Render(ui.Line(ui.Progress,ui.Text,spans...))+text[len(clean):],true
+  ending:=text[len(clean):]
+  left:=terminal.Render(ui.Line(ui.Progress,ui.Text,spans...))
+  metadata:=[]ui.Span{{Text:m[3],Role:ui.Version}}
+  if m[4]!="" { metadata=append(metadata,ui.Span{Text:" → "+m[4]+" available",Role:ui.AvailableVersion}) }
+  right:=terminal.Render(ui.Line(ui.Progress,ui.Text,metadata...))
+  row:=terminalMetadataPair(left,right,opts.ViewportWidth,ending)
+  if m[5]!="" {
+   workspace:=terminal.Render(ui.Line(ui.Progress,ui.Text,ui.Span{Text:"└ "+m[5],Role:ui.Accent}))
+   row=terminalMetadataPair(row,workspace,opts.ViewportWidth,ending)
+  }
+  return row+ending,true
  case tool==PNPM && packageProgress.MatchString(clean):
   m:=packageProgress.FindStringSubmatch(clean)
   roles:=[]ui.Role{ui.Info,ui.Accent,ui.Primary,ui.Success}

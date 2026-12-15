@@ -25,6 +25,18 @@ func terminalCellWidths(rendered string) ([]int, bool) {
 	return widths, true
 }
 
+// terminalMetadataPair keeps related values together when they fit and
+// stacks them without fixed device breakpoints otherwise.
+func terminalMetadataPair(left, right string, width int, ending string) string {
+	if width <= 0 || terminalFitsViewport(left+"  "+right, width-1) {
+		return left+"  "+right
+	}
+	if ending == "" {
+		ending = "\n"
+	}
+	return left+ending+"  "+right
+}
+
 func terminalFitsViewport(rendered string, width int) bool {
 	rows, ok := terminalCellWidths(rendered)
 	if !ok || width <= 0 {

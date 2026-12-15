@@ -21,7 +21,7 @@ func terminalTitleOrigin(label string) ui.Origin {
   case "DOCKER": return ui.Docker
   case "GIT", "GITHUB": return ui.Origin("GIT")
   case "CF", "CLOUDFLARE", "WRANGLER": return ui.Origin("CF")
-  case "OXFMT", "PRISMA", "RUSTRAK", "HEALTH": return ui.Origin(word)
+  case "OXFMT", "OXLINT", "PRISMA", "RUSTRAK", "HEALTH", "PLAYWRIGHT", "JSON": return ui.Origin(word)
   case "PYTHON": return ui.Python
   case "ORB": return ui.Orb
   case "SCTL", "SCRIPTCAT": return ui.Origin("SCTL")

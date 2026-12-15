@@ -9,7 +9,7 @@ import (
 
 func renderResponsiveRecords(keys []string, rows [][]string, width int, color bool) string {
 	var out strings.Builder
-	term := prismTerminal(nil, color)
+	term := prismTerminal(SemanticColors{}, color)
 	for i, row := range rows {
 		if i > 0 {
 			out.WriteString("\n"+strings.Repeat("┈", width-1)+"\n")

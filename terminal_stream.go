@@ -62,7 +62,7 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 			s.gitSummary.line = s.gitSummary.line[:0]
 			s.gitSummary.opaque = true
 		}
-		safe := !s.NoColor && complete && !s.partial && !s.alternate && s.styles == 0 && s.state == 0
+		safe := !s.NoColor && (s.Marker == "" || s.active) && complete && !s.partial && !s.alternate && s.styles == 0 && s.state == 0
 		for i, b := range part {
 			if b == '\r' && i+1 < len(part) && part[i+1] == '\n' && s.state == 0 {
 				continue
@@ -76,6 +76,9 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 			if !linked { colored = s.composeTerminalLine(string(part)) }
 			if colored != string(part) && s.active {
 				s.enhanced = true
+			}
+			if strings.HasSuffix(string(part), "\r\n") {
+				colored = strings.ReplaceAll(strings.ReplaceAll(colored, "\r\n", "\n"), "\n", "\r\n")
 			}
 			out.WriteString(colored)
 		} else {

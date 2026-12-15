@@ -34,6 +34,8 @@ func terminalPollLine(line string, opts Options) (string, bool) {
 	))
 	ending := line[len(clean):]
 	if ending == "" { ending = "\n" }
-	runtime := t.Render(ui.Line(ui.Result, ui.Text, ui.Span{Text:"runtime "+m[5],Role:ui.Text}))
+	hash := m[5]
+	if len(hash)>12 { hash=hash[:12]+"…" }
+	runtime := t.Render(ui.Line(ui.Result, ui.Text, ui.Span{Text:"runtime ",Role:ui.Muted},ui.Span{Text:hash,Role:ui.Accent}))
 	return wrapTerminalSemantic(terminalMetadataPair(row,runtime,opts.ViewportWidth,ending)+line[len(clean):],opts.ViewportWidth),true
 }

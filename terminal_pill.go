@@ -44,6 +44,7 @@ func (s *TerminalStream) TransformChunk(chunk []byte) []byte {
 		}
 		s.active, s.enhanced = isBegin, false
 		s.sectionOrigin = ""
+		s.inGitDiff = false
 		s.gitSummary = gitTerminalSummary{}
 		// A preexec marker starts a new command after ZLE has rendered its
 		// prompt. A partial prompt must not suppress the first output line.

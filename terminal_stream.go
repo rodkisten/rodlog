@@ -32,6 +32,7 @@ type TerminalStream struct {
 	gitSummary         gitTerminalSummary
 	sectionTool        Tool
 	sectionOrigin      ui.Origin
+	inGitDiff          bool
 	sectionTests       bool
 	tokenWarnings      int
 	pending            []byte

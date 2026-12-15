@@ -15,6 +15,7 @@ func (s *TerminalStream) composeTerminalLine(line string) string {
 	opts := Options{Color: true, SemanticColors: s.Colors, ViewportWidth: width}
 	if !s.NoPill && s.Width != nil {
 		if rendered, ok := terminalSectionContext(line, width, prismOriginPalette(opts), s.sectionOrigin); ok {
+			s.inGitDiff = false
 			upper := strings.ToUpper(line)
 			s.sectionOrigin = terminalContextOrigin(strings.Trim(upper, "=━ \r\n"), s.sectionOrigin)
 			s.sectionTool = Tool("")
@@ -31,6 +32,9 @@ func (s *TerminalStream) composeTerminalLine(line string) string {
 			}
 			return ending + wrapTerminalSemantic(rendered, width)
 		}
+	}
+	if rendered, ok := s.terminalGitDiff(line, opts); ok {
+		return rendered
 	}
 	s.detectTerminalTool(line)
 	if !s.NoPill {

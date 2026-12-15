@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image/color"
+ "math"
 	"strings"
 	"time"
 
@@ -21,15 +22,16 @@ func ActivityPill(width int, elapsed time.Duration, label string, foreground, ba
 		return ""
 	}
 	label = runewidth.Truncate(label, width-1-runewidth.StringWidth(" ● ● ●  "), "…")
-	phase := int((elapsed / (160 * time.Millisecond)) % 3)
-	if phase < 0 {
-		phase = 0
-	}
+	fr,fg,fb,_ := foreground.RGBA()
+ br,bg,bb,_ := background.RGBA()
 	base := lipgloss.NewStyle().Foreground(foreground).Background(background)
 	capStyle := lipgloss.NewStyle().Foreground(background)
 	dots := ""
 	for i := 0; i < 3; i++ {
-		dots += base.Faint(i != phase).Render("●")
+		phase := float64(elapsed)/float64(900*time.Millisecond)*2*math.Pi-float64(i)*2*math.Pi/3
+		weight := 0.30+0.70*(1+math.Cos(phase))/2
+		mix := func(a,b uint32) uint8 { return uint8((float64(a)*weight+float64(b)*(1-weight))/257) }
+		dots += base.Foreground(color.RGBA{mix(fr,br),mix(fg,bg),mix(fb,bb),255}).Render("●")
 		if i < 2 {
 			dots += base.Render(" ")
 		}

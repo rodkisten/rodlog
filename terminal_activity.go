@@ -36,7 +36,7 @@ func (s *TerminalStream) CopyWithActivity(dst io.Writer, src io.Reader) error {
 			}
 		}
 	}()
-	ticker := time.NewTicker(100 * time.Millisecond)
+	ticker := time.NewTicker(40 * time.Millisecond)
 	defer ticker.Stop()
 	var started time.Time
 	visible := false
@@ -53,7 +53,7 @@ func (s *TerminalStream) CopyWithActivity(dst io.Writer, src io.Reader) error {
 			return nil
 		}
 		visible = false
-		return write([]byte("\r\x1b[2K"))
+		return write([]byte("\r\x1b[2K\x1b[1A\r"))
 	}
 	for {
 		select {
@@ -100,16 +100,15 @@ func (s *TerminalStream) CopyWithActivity(dst io.Writer, src io.Reader) error {
 			if previousFrame.kind != "" || !s.active || started.IsZero() || now.Sub(started) < 300*time.Millisecond || s.activityUnsafe || s.partial || s.alternate || s.state != 0 || s.styles != 0 || len(s.pending) != 0 {
 				continue
 			}
-			if err := clear(); err != nil {
-				return err
-			}
 			row := ui.ActivityPill(s.commandWidth(), now.Sub(started), "Executando", color.RGBA{187,154,247,255}, color.RGBA{36,45,67,255})
 			if row != "" {
-				if err := write([]byte(row+"\r")); err != nil {
+				prefix := "\r"
+				if !visible { prefix = "\r\n" }
+				if err := write([]byte(prefix+row+"\x1b[K\r")); err != nil {
 					return err
 				}
 				visible = true
-			}
+			} else if err := clear(); err != nil { return err }
 		}
 	}
 }

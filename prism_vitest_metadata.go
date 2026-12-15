@@ -6,12 +6,12 @@ import (
 	"github.com/rodkisten/rodlog/ui"
 )
 
-var vitestCount = regexp.MustCompile(`\b[0-9]+ (?:tests?|passed|failed|skipped|todo)\b`)
+var vitestMetadataCount = regexp.MustCompile(`\b[0-9]+ (?:tests?|passed|failed|skipped|todo)\b`)
 
 func vitestMetadata(value string) []ui.Span {
 	var spans []ui.Span
 	pos := 0
-	for _, loc := range vitestCount.FindAllStringIndex(value,-1) {
+	for _, loc := range vitestMetadataCount.FindAllStringIndex(value,-1) {
 		spans=append(spans,ui.TokenizeText(value[pos:loc[0]])...)
 		token:=value[loc[0]:loc[1]]
 		role:=ui.Number

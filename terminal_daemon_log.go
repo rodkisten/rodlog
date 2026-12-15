@@ -37,7 +37,7 @@ func terminalDaemonLog(line string, opts Options) (string,bool) {
  for _,k:=range keys {
   value:=values[k]
   if value=="" {value="\"\""}
-  out+="\n  "+prismLogText(opts,k+": ",ui.Muted)+prismLogText(opts,value,ui.Text)
+  out+="\n  "+prismLogText(opts,k+": ",ui.Muted)+prismTerminal(opts.SemanticColors,opts.Color).Render(ui.Line(ui.Result,ui.Text,ui.TokenizeField(k,value)...))
  }
  ending:=line[len(clean):]
  if ending=="\r\n"{out=strings.ReplaceAll(out,"\n","\r\n")}

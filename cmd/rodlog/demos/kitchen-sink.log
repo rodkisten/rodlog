@@ -26,7 +26,48 @@ Found 1 error in 1 file.
  ✓ tests/media-resolver.test.ts (12 tests) 24ms
  Test Files  1 passed (1)
       Tests  12 passed (12)
+ × tests/session.test.ts (6 tests | 2 failed | 1 skipped) 96ms
    Duration  1.84s
+=== PLAYWRIGHT DOWNLOAD ===
+Downloading Chrome for Testing
+|■■■■■■■■                                | 20% of 206.2 MiB
+|■■■■■■■■■■■■■■■■■■■■■■■■■■■■            | 70% of 206.2 MiB
+|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100% of 206.2 MiB
+=== ORB SUPERVISOR ===
+[001/180] supervisor=activating result=success runtime=2a4ea6112e9c30584bc22d732800a7733cae5e0f
+[002/180] supervisor=inactive result=success runtime=2a4ea6112e9c30584bc22d732800a7733cae5e0f
+[003/180] supervisor=active result=success runtime=2a4ea6112e9c30584bc22d732800a7733cae5e0f
+=== SCTL STATUS ===
+daemon version: 1.8.2
+extension connected: true
+status: online
+{"level":"warn","ts":"2026-12-15T18:11:53.967Z","caller":"audit/audit.go:93","msg":"security event","event":"handshake.ok","client":"scriptcat:fixture","reason":""}
+=== JSON OUTPUT ===
+{
+  "service": "orb-runner",
+  "status": "online",
+  "duration_ms": 128,
+  "version": "1.8.2",
+  "runtime": {
+    "path": "/opt/orb",
+    "state": "pending"
+  }
+}
+=== RUST FORMAT ===
+=== TYPECHECK ===
+    Checking rodlog v0.1.0
+=== TESTS ===
+test result: ok. 42 passed; 0 failed
+=== GIT DIFF ===
+diff --git a/src/main.ts b/src/main.ts
+index 1234567..abcdef0 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -1 +1 @@
+-const status = "offline";
++const status = "online";
+ src/main.ts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
 ━━━ 🌿 GIT STATUS ━━━
 On branch main
 Your branch is up to date with 'origin/main'.

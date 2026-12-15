@@ -23,7 +23,7 @@ func TestActivityContinuousRedraw(t *testing.T) {
  case <-time.After(3*time.Second): t.Fatal("activity did not terminate")
  }
  got:=out.String()
- if strings.Count(got,"Executando")<3 {t.Fatal("missing animation frames")}
+ if strings.Count(got,"Executando")!=1 || strings.Count(got,"●")<9 {t.Fatal("expected static label and animated dots")}
  if strings.Count(got,"\x1b[2K")!=1 {t.Fatal("full-line erase during animation")}
  if !strings.Contains(got,"\r\n") || !strings.Contains(got,"\x1b[1A\rfinished") {t.Fatal("missing transient spacing cleanup")}
  if strings.Contains(got[strings.Index(got,"finished"):],"Executando") {t.Fatal("activity leaked after command")}

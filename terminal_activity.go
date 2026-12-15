@@ -2,6 +2,9 @@ package rodlog
 
 import (
 	"image/color"
+ "fmt"
+ "strings"
+ "github.com/charmbracelet/x/ansi"
 	"io"
 	"time"
 
@@ -40,6 +43,7 @@ func (s *TerminalStream) CopyWithActivity(dst io.Writer, src io.Reader) error {
 	defer ticker.Stop()
 	var started time.Time
 	visible := false
+ previousWidth := 0
 	var previousFrame progressFrame
 	write := func(data []byte) error {
 		n, err := dst.Write(data)
@@ -102,11 +106,30 @@ func (s *TerminalStream) CopyWithActivity(dst io.Writer, src io.Reader) error {
 			}
 			row := ui.ActivityPill(s.commandWidth(), now.Sub(started), "Executando", color.RGBA{187,154,247,255}, color.RGBA{36,45,67,255})
 			if row != "" {
-				prefix := "\r"
-				if !visible { prefix = "\r\n" }
-				if err := write([]byte(prefix+row+"\x1b[K\r")); err != nil {
-					return err
+				width := s.commandWidth()
+				if visible && previousWidth == width {
+					// Keep the static pill untouched. Update only the three dot cells.
+					start := strings.Index(row, "\x1b[38;2;")
+					// Locate the first explicit dot color sequence, not the cap.
+					for start >= 0 {
+						end := strings.Index(row[start:], "m")
+						if end < 0 { start = -1; break }
+						if strings.HasPrefix(row[start+end+1:], "●") { break }
+						next := strings.Index(row[start+end+1:], "\x1b[38;2;")
+						if next < 0 { start = -1; break }
+						start += end+1+next
+					}
+					if start >= 0 {
+						end := strings.LastIndex(row, "●")+len("●")
+						offset := ansi.StringWidth(row[:start])
+						if err := write([]byte(fmt.Sprintf("\r\x1b[%dC",offset)+row[start:end]+"\x1b[0m\r")); err != nil {return err}
+					}
+				} else {
+					prefix := "\r"
+					if !visible { prefix = "\r\n" }
+					if err := write([]byte(prefix+row+"\x1b[K\r")); err != nil {return err}
 				}
+				previousWidth = width
 				visible = true
 			} else if err := clear(); err != nil { return err }
 		}

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image/color"
+ "fmt"
  "math"
 	"strings"
 	"time"
@@ -31,7 +32,7 @@ func ActivityPill(width int, elapsed time.Duration, label string, foreground, ba
 		phase := float64(elapsed)/float64(900*time.Millisecond)*2*math.Pi-float64(i)*2*math.Pi/3
 		weight := 0.30+0.70*(1+math.Cos(phase))/2
 		mix := func(a,b uint32) uint8 { return uint8((float64(a)*weight+float64(b)*(1-weight))/257) }
-		dots += base.Foreground(color.RGBA{mix(fr,br),mix(fg,bg),mix(fb,bb),255}).Render("●")
+		dots += fmt.Sprintf("\x1b[38;2;%d;%d;%d;48;2;%d;%d;%dm●\x1b[0m",mix(fr,br),mix(fg,bg),mix(fb,bb),br/257,bg/257,bb/257)
 		if i < 2 {
 			dots += base.Render(" ")
 		}

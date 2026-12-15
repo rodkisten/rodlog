@@ -19,7 +19,7 @@ func renderResponsiveRecords(keys []string, rows [][]string, width int, color bo
 				out.WriteByte('\n')
 			}
 			label := term.Render(ui.Line(ui.Result, ui.Text, ui.Span{Text: keys[j]+": ", Role: ui.Muted}))
-			body := term.Render(ui.Line(ui.Result, ui.Text, ui.TokenizeText(value)...))
+			body := term.Render(ui.Line(ui.Result, ui.Text, ui.TokenizeField(keys[j], value)...))
 			out.WriteString(ansi.Hardwrap(terminalMetadataPair(label, body, width, "\n"), width-1, true))
 		}
 	}

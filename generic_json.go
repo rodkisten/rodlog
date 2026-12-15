@@ -50,7 +50,7 @@ func renderDataTable(text string, opts Options) (string, bool) {
 			}
 		}
 	}
-	return JSONTable(text, opts.Color)
+	return JSONTableWidth(text, opts.Color, opts.ViewportWidth)
 }
 
 // bufferJSON only starts on standalone opening delimiters to avoid stealing

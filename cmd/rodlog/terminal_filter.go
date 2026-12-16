@@ -44,7 +44,7 @@ func runTerminalFilter(args []string, stdin io.Reader, stdout io.Writer) int {
 		Width: func() int { return terminalColumns(stdout) },
 	}
 	copyStream := stream.Copy
-	if os.Getenv("RODLOG_TERMINAL_ACTIVITY") == "1" {
+	if os.Getenv("RODLOG_TERMINAL_ACTIVITY") != "0" && marker != "" && !raw {
 		if file, ok := stdout.(*os.File); ok {
 			if info, err := file.Stat(); err == nil && info.Mode()&os.ModeCharDevice != 0 {
 				copyStream = stream.CopyWithActivity

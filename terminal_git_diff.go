@@ -38,6 +38,11 @@ func (s *TerminalStream) terminalGitDiff(line string, opts Options) (string, boo
 		return line, false
 	}
 	t := prismTerminal(opts.SemanticColors, opts.Color)
+	if opts.Color && strings.HasPrefix(clean, "-") && !strings.HasPrefix(clean, "--- ") {
+		// Use one semantic deletion color and faint intensity for the entire row.
+		body := t.Render(ui.Line(ui.Result, ui.Text, spans...))
+		return "\x1b[2m" + strings.ReplaceAll(body, "\x1b[0m", "\x1b[0m\x1b[2m") + "\x1b[0m" + line[len(clean):], true
+	}
 	if opts.Color && s.gitDiffFile != "" && len(clean) > 1 &&
 		(clean[0] == '+' || clean[0] == '-') &&
 		!strings.HasPrefix(clean, "+++ ") && !strings.HasPrefix(clean, "--- ") {

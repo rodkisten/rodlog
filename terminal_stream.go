@@ -353,9 +353,12 @@ func terminalSectionContext(line string, width int, palette ui.OriginPalette, co
 		ending = "\r\n"
 	}
 	if tool == "STEP" {
-		return "\x1b[1;38;2;255;255;255;48;2;98;102;110m" + head +
+		if used+2 > width { return line, false }
+		return "\x1b[0;38;2;98;102;110m" +
+			"\x1b[1;38;2;255;255;255;48;2;98;102;110m" + head +
 			"\x1b[0;38;2;98;102;110;48;2;53;56;62m" +
-			"\x1b[38;2;255;255;255m" + tail + strings.Repeat(" ", width-used) + "\x1b[0m" + ending, true
+			"\x1b[38;2;255;255;255m" + tail + strings.Repeat(" ", width-used-2) +
+			"\x1b[0;38;2;53;56;62m\x1b[0m" + ending, true
 	}
 	return "\x1b[1;38;2;16;22;34;48;2;" + color + "m" + head +
 		"\x1b[0;38;2;" + color + ";48;2;35;48;65m" + tail + strings.Repeat(" ", width-used) + "\x1b[0m" + ending, true

@@ -32,7 +32,8 @@ func (s *TerminalStream) terminalGitDiff(line string, opts Options) (string, boo
 	case strings.HasPrefix(clean, "-"):
 		spans = []ui.Span{{Text: clean, Role: ui.Error}}
 	case strings.HasPrefix(clean, " ") && opts.Color && opts.ViewportWidth > 0:
-		return " " + ui.AdaptiveIndent(clean[1:], opts.ViewportWidth) + line[len(clean):], true
+		guide, source := ui.AdaptiveIndentGuides(clean[1:], opts.ViewportWidth)
+		return " " + diffIndentGuide(guide) + source + line[len(clean):], true
 	case strings.HasPrefix(clean, "index "), strings.HasPrefix(clean, "new file mode "), strings.HasPrefix(clean, "deleted file mode "), strings.HasPrefix(clean, "old mode "), strings.HasPrefix(clean, "new mode "), strings.HasPrefix(clean, "similarity index "), strings.HasPrefix(clean, "rename from "), strings.HasPrefix(clean, "rename to "), strings.HasPrefix(clean, " "), strings.HasPrefix(clean, "\\ No newline"):
 		return line, true
 	default:
@@ -49,11 +50,11 @@ func (s *TerminalStream) terminalGitDiff(line string, opts Options) (string, boo
 		(clean[0] == '+' || clean[0] == '-') &&
 		!strings.HasPrefix(clean, "+++ ") && !strings.HasPrefix(clean, "--- ") {
 		if lexer := lexers.Match(s.gitDiffFile); lexer != nil {
-			source := ui.AdaptiveIndent(clean[1:], opts.ViewportWidth)
+			guide, source := ui.AdaptiveIndentGuides(clean[1:], opts.ViewportWidth)
 			body, err := SyntaxHighlightWithTheme(source, lexer.Config().Name, opts.SyntaxTheme)
 			if err == nil && ansi.Strip(body) == source && body != source {
 				prefix := t.Render(ui.Line(ui.Result, ui.Text, ui.Span{Text: clean[:1], Role: spans[0].Role}))
-				return finish(prefix + body), true
+				return finish(prefix + diffIndentGuide(guide) + body), true
 			}
 		}
 	}

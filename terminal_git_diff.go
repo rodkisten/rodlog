@@ -31,17 +31,17 @@ func (s *TerminalStream) terminalGitDiff(line string, opts Options) (string, boo
 		spans = []ui.Span{{Text: clean, Role: ui.Success}}
 	case strings.HasPrefix(clean, "-"):
 		spans = []ui.Span{{Text: clean, Role: ui.Error}}
-	case strings.HasPrefix(clean, "index "), strings.HasPrefix(clean, " "), strings.HasPrefix(clean, "\\ No newline"):
+	case strings.HasPrefix(clean, "index "), strings.HasPrefix(clean, "new file mode "), strings.HasPrefix(clean, "deleted file mode "), strings.HasPrefix(clean, "old mode "), strings.HasPrefix(clean, "new mode "), strings.HasPrefix(clean, "similarity index "), strings.HasPrefix(clean, "rename from "), strings.HasPrefix(clean, "rename to "), strings.HasPrefix(clean, " "), strings.HasPrefix(clean, "\\ No newline"):
 		return line, true
 	default:
 		s.inGitDiff = false
 		return line, false
 	}
 	t := prismTerminal(opts.SemanticColors, opts.Color)
-	if opts.Color && strings.HasPrefix(clean, "-") && !strings.HasPrefix(clean, "--- ") {
-		// Use one semantic deletion color and faint intensity for the entire row.
-		body := t.Render(ui.Line(ui.Result, ui.Text, spans...))
-		return "\x1b[2m" + strings.ReplaceAll(body, "\x1b[0m", "\x1b[0m\x1b[2m") + "\x1b[0m" + line[len(clean):], true
+	removed := opts.Color && strings.HasPrefix(clean, "-") && !strings.HasPrefix(clean, "--- ")
+	finish := func(body string) string {
+		if removed { body = faintDiffSyntax(body) }
+		return body + line[len(clean):]
 	}
 	if opts.Color && s.gitDiffFile != "" && len(clean) > 1 &&
 		(clean[0] == '+' || clean[0] == '-') &&
@@ -50,9 +50,9 @@ func (s *TerminalStream) terminalGitDiff(line string, opts Options) (string, boo
 			body, err := SyntaxHighlightWithTheme(clean[1:], lexer.Config().Name, opts.SyntaxTheme)
 			if err == nil && ansi.Strip(body) == clean[1:] && body != clean[1:] {
 				prefix := t.Render(ui.Line(ui.Result, ui.Text, ui.Span{Text: clean[:1], Role: spans[0].Role}))
-				return prefix + body + line[len(clean):], true
+				return finish(prefix + body), true
 			}
 		}
 	}
-	return t.Render(ui.Line(ui.Result, ui.Text, spans...)) + line[len(clean):], true
+	return finish(t.Render(ui.Line(ui.Result, ui.Text, spans...))), true
 }

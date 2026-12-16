@@ -54,7 +54,7 @@ func (s *TerminalStream) terminalGitDiff(line string, opts Options) (string, boo
 			body, err := SyntaxHighlightWithTheme(source, lexer.Config().Name, opts.SyntaxTheme)
 			if err == nil && ansi.Strip(body) == source && body != source {
 				prefix := t.Render(ui.Line(ui.Result, ui.Text, ui.Span{Text: clean[:1], Role: spans[0].Role}))
-				return finish(prefix + diffIndentGuide(guide) + body), true
+				return finish(wrapDiffCode(prefix, guide, body, opts.ViewportWidth, line[len(clean):])), true
 			}
 		}
 	}

@@ -10,11 +10,15 @@ import (
 
 // terminalJSON applies one policy to complete JSON objects and arrays.
 func terminalJSON(line string, opts Options, mode string) (string,bool) {
+ return terminalJSONDepth(line,opts,mode,0)
+}
+
+func terminalJSONDepth(line string, opts Options, mode string, depth int) (string,bool) {
  clean:=strings.TrimRight(line,"\r\n")
  trimmed:=strings.TrimSpace(clean)
  if len(trimmed)==0 || (trimmed[0]!='{' && trimmed[0]!='[') || !json.Valid([]byte(trimmed)) {return line,false}
  if mode=="raw" {return line,true}
- if mode!="pretty" {
+ if mode!="pretty" && mode!="nested" {
   if rendered,ok:=terminalStructuredEvent(line,opts);ok{return rendered,true}
   if rendered,ok:=terminalDaemonLog(line,opts);ok{return rendered,true}
  }
@@ -40,6 +44,21 @@ func terminalJSON(line string, opts Options, mode string) (string,bool) {
    }else{
     if json.Unmarshal([]byte(b[start:i]),&decoded)==nil{
      role=jsonFieldRole(field,decoded,ui.Success)
+     if mode!="pretty" && opts.Color && depth<4 && len(decoded)<=65536 {
+      nested:=strings.TrimSpace(decoded)
+      if len(nested)>0 && (nested[0]=='{' || nested[0]=='[') && json.Valid([]byte(nested)) {
+       // Render only for display; pretty and raw retain the original string.
+       if expanded,ok:=terminalJSONDepth(nested,opts,"nested",depth+1);ok {
+        lineStart:=strings.LastIndex(b[:start],"\n")+1
+        indent:=b[lineStart:start]
+        indent=indent[:len(indent)-len(strings.TrimLeft(indent," "))]
+        out.WriteString(prismLogText(opts,"⟪ JSON · string ⟫",ui.Warning))
+        out.WriteString("\n"+indent+"  "+strings.ReplaceAll(expanded,"\n","\n"+indent+"  "))
+        field=""
+        continue
+       }
+      }
+     }
     }
     field=""
    }

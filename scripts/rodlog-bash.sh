@@ -18,7 +18,7 @@ _rodlog_bash_init() {
   for hook in "${precmd_functions[@]}"; do
     [[ $hook == _rodlog_bash_end ]] || after+=("$hook")
   done
-  preexec_functions=(_rodlog_bash_begin "${before[@]}")
+  preexec_functions=("${before[@]}" _rodlog_bash_begin)
   precmd_functions=(_rodlog_bash_end "${after[@]}")
 }
 _rodlog_bash_init

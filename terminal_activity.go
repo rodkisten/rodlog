@@ -57,7 +57,7 @@ func (s *TerminalStream) CopyWithActivity(dst io.Writer, src io.Reader) error {
 			return nil
 		}
 		visible = false
-		return write([]byte("\r\x1b[2K"))
+		return write([]byte("\r\x1b[2K\x1b[1A\r"))
 	}
 	for {
 		select {
@@ -126,7 +126,7 @@ func (s *TerminalStream) CopyWithActivity(dst io.Writer, src io.Reader) error {
 					}
 				} else {
 					prefix := "\r"
-					if !visible { prefix = "\r" }
+					if !visible { prefix = "\r\n" }
 					if err := write([]byte(prefix+row+"\x1b[K\r")); err != nil {return err}
 				}
 				previousWidth = width

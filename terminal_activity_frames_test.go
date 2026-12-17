@@ -25,6 +25,6 @@ func TestActivityContinuousRedraw(t *testing.T) {
  got:=out.String()
  if strings.Count(got,"Executando")!=1 || strings.Count(got,"●")<9 {t.Fatal("expected static label and animated dots")}
  if strings.Count(got,"\x1b[2K")!=1 {t.Fatal("full-line erase during animation")}
- if !strings.Contains(got,"\r\x1b[2Kfinished\r\n") || strings.Contains(got,"\x1b[1A") {t.Fatal("activity must clear only its own row")}
+ if !strings.Contains(got,"\r\x1b[2K\x1b[1A\rfinished\r\n") {t.Fatal("activity must reclaim its reserved row")}
  if strings.Contains(got[strings.Index(got,"finished"):],"Executando") {t.Fatal("activity leaked after command")}
 }

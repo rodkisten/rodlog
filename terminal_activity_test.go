@@ -47,7 +47,7 @@ func TestActivityLifecycle(t *testing.T) {
 	if !strings.Contains(got, "Executando") {
 		t.Fatal("no activity frame")
 	}
-	if !strings.Contains(got, "\r\x1b[2Kresult\r\n") || strings.Contains(got, "\x1b[1A") {
+	if !strings.Contains(got, "\r\x1b[2K\x1b[1A\rresult\r\n") {
 		t.Fatalf("activity was not cleared before output: %q", got)
 	}
 	if strings.Contains(got[strings.Index(got, "result"):], "Executando") {

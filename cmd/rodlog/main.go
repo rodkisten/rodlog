@@ -18,6 +18,8 @@ import (
 	"github.com/rodkisten/rodlog"
 )
 
+var buildVersion = "v0.2.0-dev"
+
 // run is the CLI boundary. Injected streams make parsing testable without a
 // real terminal. Exit codes distinguish usage errors from child failures.
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
@@ -49,7 +51,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			fmt.Fprint(stdout, defaultConfigTemplate)
 			return 0
 		case "version":
-			fmt.Fprintln(stdout, "rodlog v0.2.0-dev")
+			fmt.Fprintln(stdout, "rodlog "+buildVersion)
 			return 0
 		}
 	}

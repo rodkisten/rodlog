@@ -1,11 +1,11 @@
 package rodlog
 
 import (
+	"fmt"
+	"github.com/charmbracelet/x/ansi"
 	"image/color"
- "fmt"
- "strings"
- "github.com/charmbracelet/x/ansi"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/rodkisten/rodlog/ui"
@@ -19,7 +19,7 @@ func (s *TerminalStream) CopyWithActivity(dst io.Writer, src io.Reader) error {
 	}
 	type packet struct {
 		data []byte
-		err error
+		err  error
 	}
 	packets := make(chan packet)
 	done := make(chan struct{})
@@ -43,7 +43,7 @@ func (s *TerminalStream) CopyWithActivity(dst io.Writer, src io.Reader) error {
 	defer ticker.Stop()
 	var started time.Time
 	visible := false
- previousWidth := 0
+	previousWidth := 0
 	var previousFrame progressFrame
 	write := func(data []byte) error {
 		n, err := dst.Write(data)
@@ -75,7 +75,9 @@ func (s *TerminalStream) CopyWithActivity(dst io.Writer, src io.Reader) error {
 					nextFrame = identifyProgressFrame(string(p.data), string(data), s.commandWidth())
 				}
 				if nextFrame.replaces(previousFrame) {
-					if err := write([]byte("\x1b[1A\r\x1b[2K")); err != nil { return err }
+					if err := write([]byte("\x1b[1A\r\x1b[2K")); err != nil {
+						return err
+					}
 				}
 				previousFrame = nextFrame
 				if err := write(data); err != nil {
@@ -87,6 +89,8 @@ func (s *TerminalStream) CopyWithActivity(dst io.Writer, src io.Reader) error {
 			}
 			if !s.active {
 				started = time.Time{}
+				s.stepLabel = ""
+				s.stepStarted = time.Time{}
 			}
 			if p.err != nil {
 				if len(s.pending) > 0 {
@@ -104,7 +108,15 @@ func (s *TerminalStream) CopyWithActivity(dst io.Writer, src io.Reader) error {
 			if previousFrame.kind != "" || !s.active || started.IsZero() || now.Sub(started) < 300*time.Millisecond || s.activityUnsafe || s.partial || s.alternate || s.state != 0 || s.styles != 0 || len(s.pending) != 0 {
 				continue
 			}
-			row := ui.ActivityPill(s.commandWidth(), now.Sub(started), "Executando", color.RGBA{187,154,247,255}, color.RGBA{36,45,67,255})
+			label := "Executando"
+			elapsed := now.Sub(started)
+
+			if s.stepLabel != "" && !s.stepStarted.IsZero() {
+				label = s.stepLabel
+				elapsed = now.Sub(s.stepStarted)
+			}
+
+			row := ui.ActivityPill(s.commandWidth(), elapsed, label, color.RGBA{187, 154, 247, 255}, color.RGBA{36, 45, 67, 255})
 			if row != "" {
 				width := s.commandWidth()
 				if visible && previousWidth == width {
@@ -113,25 +125,41 @@ func (s *TerminalStream) CopyWithActivity(dst io.Writer, src io.Reader) error {
 					// Locate the first explicit dot color sequence, not the cap.
 					for start >= 0 {
 						end := strings.Index(row[start:], "m")
-						if end < 0 { start = -1; break }
-						if strings.HasPrefix(row[start+end+1:], "●") { break }
+						if end < 0 {
+							start = -1
+							break
+						}
+						if strings.HasPrefix(row[start+end+1:], "●") {
+							break
+						}
 						next := strings.Index(row[start+end+1:], "\x1b[38;2;")
-						if next < 0 { start = -1; break }
-						start += end+1+next
+						if next < 0 {
+							start = -1
+							break
+						}
+						start += end + 1 + next
 					}
 					if start >= 0 {
-						end := strings.LastIndex(row, "●")+len("●")
+						end := strings.LastIndex(row, "●") + len("●")
 						offset := ansi.StringWidth(row[:start])
-						if err := write([]byte(fmt.Sprintf("\r\x1b[%dC",offset)+row[start:end]+"\x1b[0m\r")); err != nil {return err}
+						if err := write([]byte(fmt.Sprintf("\r\x1b[%dC", offset) + row[start:end] + "\x1b[0m\r")); err != nil {
+							return err
+						}
 					}
 				} else {
 					prefix := "\r"
-					if !visible { prefix = "\r\n" }
-					if err := write([]byte(prefix+row+"\x1b[K\r")); err != nil {return err}
+					if !visible {
+						prefix = "\r\n"
+					}
+					if err := write([]byte(prefix + row + "\x1b[K\r")); err != nil {
+						return err
+					}
 				}
 				previousWidth = width
 				visible = true
-			} else if err := clear(); err != nil { return err }
+			} else if err := clear(); err != nil {
+				return err
+			}
 		}
 	}
 }

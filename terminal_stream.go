@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -34,6 +35,8 @@ type TerminalStream struct {
 	sectionOrigin      ui.Origin
 	inGitDiff          bool
 	activityUnsafe     bool
+	stepLabel          string
+	stepStarted        time.Time
 	gitDiffFile        string
 	sectionTests       bool
 	tokenWarnings      int
@@ -85,13 +88,20 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 			}
 		}
 		if safe && len(part) <= 8192 && plainTerminalText(part) {
+			if label := terminalStepLabel(string(part)); label != "" {
+				s.stepLabel = label
+				s.stepStarted = time.Now()
+			}
+
 			var colored string
 			if bytes.Count(part, []byte("\n")) > 1 {
-				colored, _ = terminalJSON(string(part), Options{Color:true, SemanticColors:s.Colors, ViewportWidth:s.commandWidth()}, terminalJSONMode())
+				colored, _ = terminalJSON(string(part), Options{Color: true, SemanticColors: s.Colors, ViewportWidth: s.commandWidth()}, terminalJSONMode())
 			} else {
 				var linked bool
 				colored, linked = s.linkGitCommits(string(part))
-				if !linked { colored = s.composeTerminalLine(string(part)) }
+				if !linked {
+					colored = s.composeTerminalLine(string(part))
+				}
 			}
 			if colored != string(part) && s.active {
 				s.enhanced = true
@@ -315,7 +325,7 @@ func (s *TerminalStream) Copy(dst io.Writer, src io.Reader) error {
 
 // terminalSection decorates explicit pipeline headings without buffering prompts.
 func terminalSection(line string, width int) (string, bool) {
- return terminalSectionWithPalette(line, width, ui.DefaultOriginPalette())
+	return terminalSectionWithPalette(line, width, ui.DefaultOriginPalette())
 }
 
 func terminalSectionWithPalette(line string, width int, palette ui.OriginPalette) (string, bool) {
@@ -325,7 +335,7 @@ func terminalSectionWithPalette(line string, width int, palette ui.OriginPalette
 func terminalSectionContext(line string, width int, palette ui.OriginPalette, context ui.Origin) (string, bool) {
 	clean := strings.TrimSpace(line)
 	var delimiter string
-	for _, candidate := range []string{"===", "━━━"} {
+	for _, candidate := range []string{"===", "━━━", "---", "───", "———"} {
 		if strings.HasPrefix(clean, candidate+" ") && strings.HasSuffix(clean, " "+candidate) {
 			delimiter = candidate
 			break
@@ -353,7 +363,9 @@ func terminalSectionContext(line string, width int, palette ui.OriginPalette, co
 		ending = "\r\n"
 	}
 	if tool == "STEP" {
-		if used+2 > width { return line, false }
+		if used+2 > width {
+			return line, false
+		}
 		return "\x1b[0;38;2;98;102;110m" +
 			"\x1b[1;38;2;255;255;255;48;2;98;102;110m" + head +
 			"\x1b[0;38;2;98;102;110;48;2;53;56;62m" +
@@ -435,4 +447,31 @@ func terminalBuildResult(line string, opts Options) (string, bool) {
 		return t.Render(ui.Line(ui.Result, ui.Text, ui.Span{Text: "✓ PRISMA  ", Role: ui.Success}, ui.Span{Text: "Client " + m[1] + " · ", Role: ui.Text}, ui.Span{Text: ui.MetadataGlyph(ui.IconDuration, opts.ASCIISymbols) + " " + m[3], Role: ui.Duration})) + end + "  " + t.Render(ui.Line(ui.Result, ui.Text, ui.Span{Text: m[2], Role: ui.File})) + end, true
 	}
 	return line, false
+}
+
+func terminalStepLabel(line string) string {
+	clean := strings.TrimSpace(line)
+
+	for _, delimiter := range []string{
+		"===", "━━━", "---", "───", "———",
+	} {
+		if !strings.HasPrefix(clean, delimiter+" ") ||
+			!strings.HasSuffix(clean, " "+delimiter) {
+			continue
+		}
+
+		label := strings.TrimSpace(
+			strings.TrimSuffix(
+				strings.TrimPrefix(clean, delimiter),
+				delimiter,
+			),
+		)
+
+		if label != "" &&
+			!strings.ContainsAny(label, "\r\n\t") {
+			return label
+		}
+	}
+
+	return ""
 }

@@ -37,6 +37,8 @@ type TerminalStream struct {
 	activityUnsafe     bool
 	stepLabel          string
 	stepStarted        time.Time
+	stepExitCode       int
+	stepExitKnown      bool
 	gitDiffFile        string
 	sectionTests       bool
 	tokenWarnings      int
@@ -89,8 +91,19 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 		}
 		if safe && len(part) <= 8192 && plainTerminalText(part) {
 			if label := terminalStepLabel(string(part)); label != "" {
+				if s.stepLabel != "" {
+					out.WriteString(s.finishSemanticStep())
+				}
+				s.stepExitKnown = false
 				s.stepLabel = label
 				s.stepStarted = time.Now()
+			}
+
+			if s.stepLabel != "" {
+				if code, ok := semanticStepExit(string(part)); ok {
+					s.stepExitCode = code
+					s.stepExitKnown = true
+				}
 			}
 
 			var colored string
@@ -350,6 +363,9 @@ func terminalSectionContext(line string, width int, palette ui.OriginPalette, co
 	}
 	origin := terminalContextOrigin(label, context)
 	tool := string(origin)
+	if !explicitStepTool(label, tool) && (context == "" || context != origin) {
+		tool = "STEP"
+	}
 	color := terminalOriginRGB(origin, palette)
 	head := " " + tool + " "
 	tail := " " + label + " "

@@ -43,3 +43,23 @@ else
 fi
 cmp "$tmp/partial.expected" "$tmp/rodlog/captures/session.partial/output.log"
 printf 'PASS clipboard recovery and failure retention\n'
+
+# Isolate guard tests from earlier synthetic timestamps.
+export XDG_STATE_HOME="$tmp/guard"
+rodlog_guard bash -c 'if read -r line; then exit 9; fi; printf "stdin closed\n"' > "$tmp/guard.out"
+grep -Fxq 'stdin closed' "$tmp/guard.out"
+if rodlog_guard bash -c 'printf "failed command\n"; exit 23' > "$tmp/guard.out"; then
+  exit 1
+else
+  [[ $? == 23 ]]
+fi
+grep -Fxq 'failed command' "$tmp/guard.out"
+export RODLOG_GUARD_TIMEOUT=0.2s
+if rodlog_guard bash -c 'printf "before timeout\n"; sleep 5' > "$tmp/guard.out"; then
+  exit 1
+else
+  [[ $? == 124 ]]
+fi
+rodlog_recover --latest > "$tmp/guard.recovered"
+grep -Fxq 'before timeout' "$tmp/guard.recovered"
+printf 'PASS execution guard\n'

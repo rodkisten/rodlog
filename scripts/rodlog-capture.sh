@@ -61,6 +61,10 @@ rodlog_guard() (
   fi
   export CI=true GIT_TERMINAL_PROMPT=0 GIT_EDITOR=true
   export GIT_PAGER=cat PAGER=cat GH_PROMPT_DISABLED=1
-  timeout --kill-after=5s "${RODLOG_GUARD_TIMEOUT:-300s}" "$@" </dev/null 2>&1 |
+  if ! command -v setsid >/dev/null 2>&1; then
+    printf "Execution Guard requires setsid for TTY isolation\n" >&2
+    return 127
+  fi
+  setsid --wait timeout --kill-after=5s "${RODLOG_GUARD_TIMEOUT:-300s}" "$@" </dev/null 2>&1 |
     rodlog_capture
 )

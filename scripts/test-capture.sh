@@ -69,3 +69,21 @@ export RODLOG_GUARD_TIMEOUT=5s
 export RODLOG_CAPTURE_SCRIPT="$(pwd)/rodlog-capture.sh"
 script --quiet --return --command 'bash -c '\''source "$RODLOG_CAPTURE_SCRIPT"; rodlog_guard bash -c "if ( : </dev/tty ) 2>/dev/null; then exit 91; fi; echo TTY_ISOLATED"'\''' /dev/null > "$tmp/tty.out"
 grep -q TTY_ISOLATED "$tmp/tty.out"
+
+# A newer unrelated capture must never steal the clipboard payload.
+export XDG_STATE_HOME="$tmp/cw"
+mkdir -p "$XDG_STATE_HOME/rodlog/captures/session.unrelated"
+printf 'unrelated\n' > "$XDG_STATE_HOME/rodlog/captures/session.unrelated/output.log"
+touch -t 203701010000 "$XDG_STATE_HOME/rodlog/captures/session.unrelated/output.log"
+copy() { cat > "$tmp/cw.clipboard"; }
+printf 'exact session\n' | rodlog_cw > "$tmp/cw.out"
+cmp "$tmp/cw.out" "$tmp/cw.clipboard"
+grep -Fxq 'exact session' "$tmp/cw.clipboard"
+copy() { return 42; }
+if printf 'retained on failure\n' | rodlog_cw > "$tmp/cw.out"; then
+  exit 1
+else
+  [[ $? == 42 ]]
+fi
+grep -Fxq 'retained on failure' "$XDG_STATE_HOME"/rodlog/captures/session.*/output.log
+printf 'PASS automatic copy and exact session retention\n'

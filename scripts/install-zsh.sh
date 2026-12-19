@@ -11,7 +11,7 @@ loader='[[ -r "${XDG_CONFIG_HOME:-$HOME/.config}/rodlog/rodlog-zsh.zsh" ]] && so
 bootstrap='if [[ -r "${XDG_CONFIG_HOME:-$HOME/.config}/rodlog/rodlog-terminal.zsh" ]]; then source "${XDG_CONFIG_HOME:-$HOME/.config}/rodlog/rodlog-terminal.zsh"; fi'
 
 mkdir -p "$config" "$(dirname "$rc")"
-for file in shell-hook.sh rodlog-zle.zsh rodlog-zsh.zsh rodlog-terminal.zsh; do
+for file in shell-hook.sh rodlog-zle.zsh rodlog-zsh.zsh rodlog-terminal.zsh rodlog-capture.sh; do
   install -m 644 "$here/$file" "$config/$file"
 done
 

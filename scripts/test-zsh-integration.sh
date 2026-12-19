@@ -55,6 +55,11 @@ RODLOG_ENTER_RECOVERY=0 zsh -fi -c '
   source "$ZDOTDIR/.zshrc"
   [[ ${widgets[accept-line]} != user:_rodlog_accept_line ]]
   (( $+functions[rlog] ))
+  (( $+functions[rodlog_capture] ))
+  (( $+functions[rodlog_recover] ))
+  export XDG_STATE_HOME="$HOME/state"
+  printf "capture smoke\n" | rodlog_capture >/dev/null
+  [[ $(rodlog_recover --latest) == "capture smoke" ]]
 '
 
 # Mock only the widget boundary to exercise all recovery exit paths safely.

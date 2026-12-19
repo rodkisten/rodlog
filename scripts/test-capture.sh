@@ -87,3 +87,25 @@ else
 fi
 grep -Fxq 'retained on failure' "$XDG_STATE_HOME"/rodlog/captures/session.*/output.log
 printf 'PASS automatic copy and exact session retention\n'
+
+export XDG_STATE_HOME="$tmp/retention"
+root="$XDG_STATE_HOME/rodlog/captures"
+for name in old new partial; do
+  mkdir -p "$root/session.$name"
+  printf '%s\n' "$name" > "$root/session.$name/output.log"
+done
+printf '0\n' > "$root/session.old/capture.exit"
+printf '0\n' > "$root/session.new/capture.exit"
+touch -t 202001010000 "$root/session.old/capture.exit"
+touch -t 202101010000 "$root/session.new/capture.exit"
+rodlog_sessions > "$tmp/sessions"
+grep -q 'unfinished.*session.partial' "$tmp/sessions"
+grep -q 'closed.*session.new' "$tmp/sessions"
+rodlog_prune 1
+[[ ! -e "$root/session.old" ]]
+[[ -f "$root/session.new/output.log" ]]
+[[ -f "$root/session.partial/output.log" ]]
+rodlog_prune 0
+[[ ! -e "$root/session.new" ]]
+[[ -f "$root/session.partial/output.log" ]]
+printf 'PASS inventory and retention\n'

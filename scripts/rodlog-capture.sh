@@ -50,3 +50,17 @@ rodlog_recover_copy() (
   fi
   copy < "$session/output.log"
 )
+
+# Run a noninteractive command with a bounded lifetime and persistent output.
+# This is opt-in: never change stdin for ordinary interactive shell commands.
+rodlog_guard() (
+  set -o pipefail
+  if [[ "$#" -eq 0 ]]; then
+    printf 'Usage: rodlog_guard COMMAND [ARG...]\n' >&2
+    return 2
+  fi
+  export CI=true GIT_TERMINAL_PROMPT=0 GIT_EDITOR=true
+  export GIT_PAGER=cat PAGER=cat GH_PROMPT_DISABLED=1
+  timeout --kill-after=5s "${RODLOG_GUARD_TIMEOUT:-300s}" "$@" </dev/null 2>&1 |
+    rodlog_capture
+)

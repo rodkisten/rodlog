@@ -6,6 +6,13 @@ rodlog_capture() (
   mkdir -p -- "$root" || return 1
   session=$(mktemp -d "$root/session.XXXXXXXX") || return 1
   printf 'Rodlog capture: %s\n' "$session" >&2
+  local watchdog_pid=""
+  if [[ "${RODLOG_WATCHDOG:-0}" == 1 ]]; then
+    : > "$session/output.log" || return 1
+    rodlog_watchdog "$session" </dev/null >&2 &
+    watchdog_pid=$!
+    trap 'if [[ -n "$watchdog_pid" ]]; then kill "$watchdog_pid" 2>/dev/null || :; wait "$watchdog_pid" 2>/dev/null || :; fi' EXIT
+  fi
   tee --output-error=warn "$session/output.log" || {
     status=$?
     printf '%s\n' "$status" > "$session/capture.exit"
@@ -115,4 +122,22 @@ rodlog_prune() (
     rm -f -- "$session/output.log" "$session/capture.exit" || return 1
     rmdir -- "$session" || return 1
   done < <(find "$root" -mindepth 2 -maxdepth 2 -type f -name capture.exit -printf '%T@ %h\0' | sort -z -nr)
+)
+
+# Advisory only: silence does not establish that a process is blocked.
+rodlog_watchdog() (
+  local session="$1" idle="${RODLOG_WATCHDOG_IDLE:-15}" now modified warned=""
+  case "$idle" in ''|*[!0-9]*) return 2 ;; esac
+  [[ ${#idle} -le 6 ]] || return 2
+  idle=$((10#$idle))
+  (( idle > 0 )) || return 2
+  while [[ -d "$session" && ! -f "$session/capture.exit" ]]; do
+    modified=$(stat -c %Y "$session/output.log") || return 1
+    now=$(date +%s) || return 1
+    if (( now - modified >= idle )) && [[ "$warned" != "$modified" ]]; then
+      printf 'Rodlog: no output for at least %ss; command may still be running. Capture: %s\n' "$idle" "$session" >&2
+      warned="$modified"
+    fi
+    sleep 1
+  done
 )

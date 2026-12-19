@@ -63,3 +63,9 @@ fi
 rodlog_recover --latest > "$tmp/guard.recovered"
 grep -Fxq 'before timeout' "$tmp/guard.recovered"
 printf 'PASS execution guard\n'
+
+# Verify isolation starting from a real controlling PTY.
+export RODLOG_GUARD_TIMEOUT=5s
+export RODLOG_CAPTURE_SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/rodlog-capture.sh"
+script --quiet --return --command 'bash -c '\''source "$RODLOG_CAPTURE_SCRIPT"; rodlog_guard bash -c "if ( : </dev/tty ) 2>/dev/null; then exit 91; fi; echo TTY_ISOLATED"'\''' /dev/null > "$tmp/tty.out"
+grep -q TTY_ISOLATED "$tmp/tty.out"

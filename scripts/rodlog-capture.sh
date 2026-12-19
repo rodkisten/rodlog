@@ -38,3 +38,15 @@ rodlog_recover() (
   }
   cat -- "$session/output.log"
 )
+
+# Clipboard backend must accept stdin without prompting.
+rodlog_recover_copy() (
+  local session
+  session=$(rodlog_latest_capture) || return 1
+  [[ -n "$session" && -f "$session/output.log" ]] || return 1
+  if ! command -v copy >/dev/null 2>&1; then
+    printf 'Clipboard backend unavailable; capture retained: %s\n' "$session" >&2
+    return 127
+  fi
+  copy < "$session/output.log"
+)

@@ -14,6 +14,9 @@ _rodlog_zsh_init() {
   (( $+commands[rodlog] )) || return 0
 
   local directory=${1:A:h}
+  if [[ -r "$directory/rodlog-capture.sh" ]]; then
+    source "$directory/rodlog-capture.sh" || return 1
+  fi
   if (( ! $+functions[rlog] && ! $+aliases[rlog] )); then
     # The existing shell hook provides explicit wrappers; automatic wrapping
     # remains opt-in through RODLOG_WRAP_COMMANDS.

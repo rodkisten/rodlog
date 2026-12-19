@@ -95,3 +95,24 @@ rodlog_sessions() (
     printf '%s\t%s\n' "$state" "$session"
   done
 )
+
+# Explicit retention sweep. Never remove unfinished captures.
+rodlog_prune() (
+  local root keep session stamp count=0
+  root="${XDG_STATE_HOME:-$HOME/.local/state}/rodlog/captures"
+  keep="${1:-20}"
+  case "$keep" in
+    ''|*[!0-9]*) return 2 ;;
+  esac
+  [[ ${#keep} -le 6 ]] || return 2
+  keep=$((10#$keep))
+  [[ -d "$root" && ! -L "$root" ]] || return 0
+  while IFS= read -r -d '' entry; do
+    session="${entry#* }"
+    [[ -d "$session" && ! -L "$session" && -f "$session/capture.exit" && ! -L "$session/capture.exit" && -f "$session/output.log" ]] || continue
+    count=$((count + 1))
+    (( count > keep )) || continue
+    rm -f -- "$session/output.log" "$session/capture.exit" || return 1
+    rmdir -- "$session" || return 1
+  done < <(find "$root" -mindepth 2 -maxdepth 2 -type f -name capture.exit -printf '%T@ %h\0' | sort -z -nr)
+)

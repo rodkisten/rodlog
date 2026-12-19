@@ -82,3 +82,16 @@ rodlog_guard() (
 rodlog_cw() (
   rodlog_capture --copy
 )
+
+# List captures without reading their contents or requiring a terminal.
+rodlog_sessions() (
+  local root session state
+  root="${XDG_STATE_HOME:-$HOME/.local/state}/rodlog/captures"
+  [[ -d "$root" ]] || return 0
+  for session in "$root"/session.*; do
+    [[ -d "$session" && ! -L "$session" && -f "$session/output.log" ]] || continue
+    state=unfinished
+    [[ ! -f "$session/capture.exit" ]] || state=closed
+    printf '%s\t%s\n' "$state" "$session"
+  done
+)

@@ -1,22 +1,40 @@
 # Source from Bash or Zsh. Capture output without reading the terminal.
 rodlog_capture() (
   umask 077
-  local root session
+  local root session status
   root="${XDG_STATE_HOME:-$HOME/.local/state}/rodlog/captures"
   mkdir -p -- "$root" || return 1
   session=$(mktemp -d "$root/session.XXXXXXXX") || return 1
   printf 'Rodlog capture: %s\n' "$session" >&2
-  cat | tee "$session/output.log"
-  local status=$?
-  printf '%s\n' "$status" > "$session/capture.exit"
-  return "$status"
+  tee "$session/output.log" || {
+    status=$?
+    printf '%s\n' "$status" > "$session/capture.exit"
+    return "$status"
+  }
+  printf '0\n' > "$session/capture.exit"
 )
 
-# Pass an explicit session directory printed by rodlog_capture.
+rodlog_latest_capture() (
+  local root
+  root="${XDG_STATE_HOME:-$HOME/.local/state}/rodlog/captures"
+  [[ -d "$root" ]] || return 1
+  find "$root" -mindepth 2 -maxdepth 2 -type f -name output.log \
+    -printf '%T@ %h\n' | sort -nr | sed -n '1s/^[^ ]* //p'
+)
+
 rodlog_recover() (
-  if [ "$#" -ne 1 ]; then
-    printf 'Usage: rodlog_recover SESSION_DIRECTORY\n' >&2
+  local session
+  if [[ "$#" -eq 0 || "$1" == "--latest" ]]; then
+    session=$(rodlog_latest_capture) || return 1
+  elif [[ "$#" -eq 1 ]]; then
+    session="$1"
+  else
+    printf 'Usage: rodlog_recover [--latest|SESSION_DIRECTORY]\n' >&2
     return 2
   fi
-  cat -- "$1/output.log"
+  [[ -n "$session" && -f "$session/output.log" ]] || {
+    printf 'No capture found\n' >&2
+    return 1
+  }
+  cat -- "$session/output.log"
 )

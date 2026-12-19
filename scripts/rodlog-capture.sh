@@ -5,6 +5,7 @@ rodlog_capture() (
   root="${XDG_STATE_HOME:-$HOME/.local/state}/rodlog/captures"
   mkdir -p -- "$root" || return 1
   session=$(mktemp -d "$root/session.XXXXXXXX") || return 1
+  date +%s > "$session/started.at" || return 1
   printf 'Rodlog capture: %s\n' "$session" >&2
   local watchdog_pid=""
   if [[ "${RODLOG_WATCHDOG:-0}" == 1 ]]; then
@@ -18,6 +19,7 @@ rodlog_capture() (
     printf '%s\n' "$status" > "$session/capture.exit"
     return "$status"
   }
+  date +%s > "$session/finished.at" || return 1
   printf '0\n' > "$session/capture.exit" || return 1
   if [[ "${1:-}" == "--copy" ]]; then
     rodlog_recover_copy "$session"
@@ -119,7 +121,7 @@ rodlog_prune() (
     [[ -d "$session" && ! -L "$session" && -f "$session/capture.exit" && ! -L "$session/capture.exit" && -f "$session/output.log" ]] || continue
     count=$((count + 1))
     (( count > keep )) || continue
-    rm -f -- "$session/output.log" "$session/capture.exit" || return 1
+    rm -f -- "$session/output.log" "$session/capture.exit" "$session/started.at" "$session/finished.at" || return 1
     rmdir -- "$session" || return 1
   done < <(find "$root" -mindepth 2 -maxdepth 2 -type f -name capture.exit -printf '%T@ %h\0' | sort -z -nr)
 )

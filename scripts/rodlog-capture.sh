@@ -6,12 +6,15 @@ rodlog_capture() (
   mkdir -p -- "$root" || return 1
   session=$(mktemp -d "$root/session.XXXXXXXX") || return 1
   printf 'Rodlog capture: %s\n' "$session" >&2
-  tee "$session/output.log" || {
+  tee --output-error=warn "$session/output.log" || {
     status=$?
     printf '%s\n' "$status" > "$session/capture.exit"
     return "$status"
   }
-  printf '0\n' > "$session/capture.exit"
+  printf '0\n' > "$session/capture.exit" || return 1
+  if [[ "${1:-}" == "--copy" ]]; then
+    rodlog_recover_copy "$session"
+  fi
 )
 
 rodlog_latest_capture() (
@@ -42,7 +45,13 @@ rodlog_recover() (
 # Clipboard backend must accept stdin without prompting.
 rodlog_recover_copy() (
   local session
-  session=$(rodlog_latest_capture) || return 1
+  if [[ "$#" -eq 1 ]]; then
+    session="$1"
+  elif [[ "$#" -eq 0 ]]; then
+    session=$(rodlog_latest_capture) || return 1
+  else
+    return 2
+  fi
   [[ -n "$session" && -f "$session/output.log" ]] || return 1
   if ! command -v copy >/dev/null 2>&1; then
     printf 'Clipboard backend unavailable; capture retained: %s\n' "$session" >&2
@@ -67,4 +76,9 @@ rodlog_guard() (
   fi
   setsid --wait timeout --kill-after=5s "${RODLOG_GUARD_TIMEOUT:-300s}" "$@" </dev/null 2>&1 |
     rodlog_capture
+)
+
+# Opt-in replacement for interactive copy-wait.
+rodlog_cw() (
+  rodlog_capture --copy
 )

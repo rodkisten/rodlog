@@ -26,3 +26,20 @@ printf 'partial output\n' > "$tmp/partial.expected"
 cmp "$tmp/partial.expected" "$tmp/partial"
 [[ ! -e "$tmp/rodlog/captures/session.partial/capture.exit" ]]
 printf 'PASS latest and unfinished capture recovery\n'
+
+copy() {
+  cat > "$tmp/clipboard"
+}
+rodlog_recover_copy
+cmp "$tmp/partial.expected" "$tmp/clipboard"
+copy() {
+  return 42
+}
+if rodlog_recover_copy; then
+  printf 'FAIL clipboard failure was ignored\n' >&2
+  exit 1
+else
+  [[ $? == 42 ]]
+fi
+cmp "$tmp/partial.expected" "$tmp/rodlog/captures/session.partial/output.log"
+printf 'PASS clipboard recovery and failure retention\n'

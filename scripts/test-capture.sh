@@ -16,3 +16,13 @@ cmp "$tmp/expected" "$tmp/recovered"
 [[ $(stat -c %a "${sessions[0]}") == 700 ]]
 [[ $(stat -c %a "${sessions[0]}/output.log") == 600 ]]
 printf 'PASS capture and recovery\n'
+rodlog_recover --latest > "$tmp/latest"
+cmp "$tmp/expected" "$tmp/latest"
+mkdir -m 700 "$tmp/rodlog/captures/session.partial"
+printf 'partial output\n' > "$tmp/rodlog/captures/session.partial/output.log"
+touch -t 203701010000 "$tmp/rodlog/captures/session.partial/output.log"
+rodlog_recover --latest > "$tmp/partial"
+printf 'partial output\n' > "$tmp/partial.expected"
+cmp "$tmp/partial.expected" "$tmp/partial"
+[[ ! -e "$tmp/rodlog/captures/session.partial/capture.exit" ]]
+printf 'PASS latest and unfinished capture recovery\n'

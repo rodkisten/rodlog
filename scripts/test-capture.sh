@@ -109,3 +109,15 @@ rodlog_prune 0
 [[ ! -e "$root/session.new" ]]
 [[ -f "$root/session.partial/output.log" ]]
 printf 'PASS inventory and retention\n'
+
+# Watchdog must warn without terminating a quiet command.
+export XDG_STATE_HOME="$tmp/watchdog"
+export RODLOG_WATCHDOG=1 RODLOG_WATCHDOG_IDLE=1 RODLOG_GUARD_TIMEOUT=10s
+rodlog_guard bash -c 'printf "start\n"; sleep 3; printf "done\n"' > "$tmp/watchdog.out" 2> "$tmp/watchdog.err"
+grep -Fxq done "$tmp/watchdog.out"
+grep -q 'no output for at least 1s' "$tmp/watchdog.err"
+[[ $(grep -c 'no output for at least' "$tmp/watchdog.err") == 1 ]]
+rodlog_recover --latest > "$tmp/watchdog.recovered"
+cmp "$tmp/watchdog.out" "$tmp/watchdog.recovered"
+unset RODLOG_WATCHDOG RODLOG_WATCHDOG_IDLE
+printf 'PASS advisory watchdog and clean capture\n'

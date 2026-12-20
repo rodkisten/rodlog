@@ -147,3 +147,17 @@ else
 fi
 [[ $(rodlog_recover --latest) == retained ]]
 printf 'PASS bounded clipboard recovery\n'
+
+export XDG_STATE_HOME="$tmp/zsh"
+zsh -f -c '
+  source "$RODLOG_CAPTURE_SCRIPT"
+  copy() { cat > "$tmp/zsh.clipboard"; }
+  printf "zsh recovery\n" | rodlog_cw >/dev/null || exit 1
+  [[ $(cat "$tmp/zsh.clipboard") == "zsh recovery" ]] || exit 2
+  rodlog_guard bash -c "exit 23"
+  [[ $? == 23 ]] || exit 3
+  copy() { sleep 30; }
+  RODLOG_COPY_TIMEOUT=0.2s rodlog_recover_copy
+  [[ $? == 124 ]] || exit 4
+'
+printf 'PASS zsh guard and clipboard\n'

@@ -161,3 +161,19 @@ zsh -f -c '
   [[ $? == 124 ]] || exit 4
 '
 printf 'PASS zsh guard and clipboard\n'
+
+# Exercise an executable clipboard backend that needs a controlling terminal.
+export XDG_STATE_HOME="$tmp/clipboard-pty"
+mkdir -p "$tmp/bin"
+cat > "$tmp/bin/copy" <<'COPY'
+#!/usr/bin/env bash
+test -w /dev/tty || exit 1
+printf 'clipboard tty available\n' > /dev/tty || exit 1
+cat > "$tmp/pty.clipboard"
+COPY
+chmod +x "$tmp/bin/copy"
+export PATH="$tmp/bin:$PATH"
+script --quiet --return --command 'bash -c '\''source "$RODLOG_CAPTURE_SCRIPT"; printf "pty recovery\n" | rodlog_cw'\''' /dev/null > "$tmp/pty.out"
+grep -q 'clipboard tty available' "$tmp/pty.out"
+[[ $(cat "$tmp/pty.clipboard") == "pty recovery" ]]
+printf 'PASS clipboard controlling terminal\n'

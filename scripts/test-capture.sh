@@ -121,3 +121,17 @@ rodlog_recover --latest > "$tmp/watchdog.recovered"
 cmp "$tmp/watchdog.out" "$tmp/watchdog.recovered"
 unset RODLOG_WATCHDOG RODLOG_WATCHDOG_IDLE
 printf 'PASS advisory watchdog and clean capture\n'
+
+export XDG_STATE_HOME="$tmp/metadata"
+if rodlog_guard bash -c 'echo metadata; exit 23' > "$tmp/meta.out"; then
+  exit 1
+else
+  [[ $? == 23 ]]
+fi
+session=$(rodlog_latest_capture)
+[[ $(cat "$session/command.exit") == 23 ]]
+[[ $(cat "$session/capture.exit") == 0 ]]
+[[ $(cat "$session/finished.at") -ge $(cat "$session/started.at") ]]
+rodlog_prune 0
+[[ ! -e "$session" ]]
+printf 'PASS independent command metadata and retention\n'

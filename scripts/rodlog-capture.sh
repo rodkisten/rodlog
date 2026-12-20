@@ -67,7 +67,7 @@ rodlog_recover_copy() (
   [[ -n "$session" && -f "$session/output.log" ]] || return 1
   # The Rodlog transport can forward OSC52 even when stderr is a pipe.
   if [[ "${RODLOG_COPY_MODE:-auto}" != backend ]] &&
-    [[ -t 2 || "${RODLOG_TERMINAL_ACTIVE:-0}" == 1 || "${RODLOG_COPY_MODE:-auto}" == osc52 ]]; then
+    [[ -t 2 || -t 1 || "${RODLOG_TERMINAL_ACTIVE:-0}" == 1 || "${RODLOG_COPY_MODE:-auto}" == osc52 ]]; then
     local bytes payload
     bytes=$(wc -c < "$session/output.log") || return 1
     if (( bytes > 100000 )); then
@@ -75,7 +75,11 @@ rodlog_recover_copy() (
       return 1
     fi
     payload=$(base64 -w0 < "$session/output.log") || return 1
-    printf '\033]52;c;%s\007' "$payload" >&2
+    if [[ ! -t 2 && -t 1 ]]; then
+      printf '\033]52;c;%s\007' "$payload"
+    else
+      printf '\033]52;c;%s\007' "$payload" >&2
+    fi
     return $?
   fi
   if ! command -v copy >/dev/null 2>&1; then

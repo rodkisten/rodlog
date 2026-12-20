@@ -182,3 +182,10 @@ export XDG_STATE_HOME="$tmp/osc52"
 script --quiet --return --command 'bash -c '\''source "$RODLOG_CAPTURE_SCRIPT"; printf "hello" | rodlog_cw'\''' /dev/null > "$tmp/osc52.out"
 grep -Fq "$(printf '\033]52;c;aGVsbG8=\007')" "$tmp/osc52.out"
 printf 'PASS direct OSC52 terminal output\n'
+
+# Active transport with redirected descriptors must not invoke the legacy backend.
+export XDG_STATE_HOME="$tmp/osc52-pipe"
+printf 'pipe recovery' | RODLOG_TERMINAL_ACTIVE=1 rodlog_cw > "$tmp/pipe.stdout" 2> "$tmp/pipe.stderr"
+grep -Fq "$(printf '\033]52;c;cGlwZSByZWNvdmVyeQ==\007')" "$tmp/pipe.stderr"
+[[ $(rodlog_recover --latest) == "pipe recovery" ]]
+printf 'PASS OSC52 active transport pipe\n'

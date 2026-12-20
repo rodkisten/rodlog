@@ -68,7 +68,7 @@ printf 'PASS execution guard\n'
 # Verify isolation starting from a real controlling PTY.
 export RODLOG_GUARD_TIMEOUT=5s
 export RODLOG_CAPTURE_SCRIPT="$(pwd)/rodlog-capture.sh"
-script --quiet --return --command 'bash -c '\''source "$RODLOG_CAPTURE_SCRIPT"; rodlog_guard bash -c "if ( : </dev/tty ) 2>/dev/null; then exit 91; fi; echo TTY_ISOLATED"'\''' /dev/null > "$tmp/tty.out"
+RODLOG_COPY_MODE=backend script --quiet --return --command 'bash -c '\''source "$RODLOG_CAPTURE_SCRIPT"; rodlog_guard bash -c "if ( : </dev/tty ) 2>/dev/null; then exit 91; fi; echo TTY_ISOLATED"'\''' /dev/null > "$tmp/tty.out"
 grep -q TTY_ISOLATED "$tmp/tty.out"
 
 # A newer unrelated capture must never steal the clipboard payload.
@@ -177,3 +177,8 @@ script --quiet --return --command 'bash -c '\''source "$RODLOG_CAPTURE_SCRIPT"; 
 grep -q 'clipboard tty available' "$tmp/pty.out"
 [[ $(cat "$tmp/pty.clipboard") == "pty recovery" ]]
 printf 'PASS clipboard controlling terminal\n'
+
+export XDG_STATE_HOME="$tmp/osc52"
+script --quiet --return --command 'bash -c '\''source "$RODLOG_CAPTURE_SCRIPT"; printf "hello" | rodlog_cw'\''' /dev/null > "$tmp/osc52.out"
+grep -Fq "$(printf '\033]52;c;aGVsbG8=\007')" "$tmp/osc52.out"
+printf 'PASS direct OSC52 terminal output\n'

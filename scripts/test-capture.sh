@@ -173,7 +173,7 @@ cat > "$tmp/pty.clipboard"
 COPY
 chmod +x "$tmp/bin/copy"
 export PATH="$tmp/bin:$PATH"
-script --quiet --return --command 'bash -c '\''source "$RODLOG_CAPTURE_SCRIPT"; printf "pty recovery\n" | rodlog_cw'\''' /dev/null > "$tmp/pty.out"
+RODLOG_COPY_MODE=backend script --quiet --return --command 'bash -c '\''source "$RODLOG_CAPTURE_SCRIPT"; printf "pty recovery\n" | rodlog_cw'\''' /dev/null > "$tmp/pty.out"
 grep -q 'clipboard tty available' "$tmp/pty.out"
 [[ $(cat "$tmp/pty.clipboard") == "pty recovery" ]]
 printf 'PASS clipboard controlling terminal\n'

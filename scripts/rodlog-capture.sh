@@ -1,7 +1,7 @@
 # Source from Bash or Zsh. Capture output without reading the terminal.
 rodlog_capture() (
   umask 077
-  local root session status
+  local root session exit_status
   root="${XDG_STATE_HOME:-$HOME/.local/state}/rodlog/captures"
   mkdir -p -- "$root" || return 1
   session=$(mktemp -d "$root/session.XXXXXXXX") || return 1
@@ -15,9 +15,9 @@ rodlog_capture() (
     trap 'if [[ -n "$watchdog_pid" ]]; then kill "$watchdog_pid" 2>/dev/null || :; wait "$watchdog_pid" 2>/dev/null || :; fi' EXIT
   fi
   tee --output-error=warn "$session/output.log" || {
-    status=$?
-    printf '%s\n' "$status" > "$session/capture.exit"
-    return "$status"
+    exit_status=$?
+    printf '%s\n' "$exit_status" > "$session/capture.exit"
+    return "$exit_status"
   }
   if [[ -n "${RODLOG_COMMAND_STATUS_FILE:-}" && -s "$RODLOG_COMMAND_STATUS_FILE" ]]; then
     cat -- "$RODLOG_COMMAND_STATUS_FILE" > "$session/command.exit" || return 1
@@ -69,7 +69,15 @@ rodlog_recover_copy() (
     printf 'Clipboard backend unavailable; capture retained: %s\n' "$session" >&2
     return 127
   fi
-  copy < "$session/output.log"
+  if [[ "$(type -t copy 2>/dev/null)" == file ]]; then
+    setsid --wait timeout --kill-after=1s "${RODLOG_COPY_TIMEOUT:-5s}" copy < "$session/output.log"
+  elif [[ -n "${BASH_VERSION:-}" ]]; then
+    export -f copy
+    setsid --wait timeout --kill-after=1s "${RODLOG_COPY_TIMEOUT:-5s}" bash -c 'copy' < "$session/output.log"
+  else
+    printf 'Clipboard function requires an executable backend in Zsh; capture retained: %s\n' "$session" >&2
+    return 127
+  fi
 )
 
 # Run a noninteractive command with a bounded lifetime and persistent output.
@@ -86,15 +94,15 @@ rodlog_guard() (
     printf "Execution Guard requires setsid for TTY isolation\n" >&2
     return 127
   fi
-  local status_file status
+  local status_file exit_status
   status_file=$(mktemp) || return 1
   trap 'rm -f -- "$status_file"' EXIT
   export RODLOG_COMMAND_STATUS_FILE="$status_file"
   (
-    status=0
-    setsid --wait timeout --kill-after=5s "${RODLOG_GUARD_TIMEOUT:-300s}" "$@" </dev/null 2>&1 || status=$?
-    printf '%s\n' "$status" > "$status_file"
-    exit "$status"
+    exit_status=0
+    setsid --wait timeout --kill-after=5s "${RODLOG_GUARD_TIMEOUT:-300s}" "$@" </dev/null 2>&1 || exit_status=$?
+    printf '%s\n' "$exit_status" > "$status_file"
+    exit "$exit_status"
   ) | rodlog_capture
 )
 

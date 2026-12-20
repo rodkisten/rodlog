@@ -189,3 +189,8 @@ printf 'pipe recovery' | RODLOG_TERMINAL_ACTIVE=1 rodlog_cw > "$tmp/pipe.stdout"
 grep -Fq "$(printf '\033]52;c;cGlwZSByZWNvdmVyeQ==\007')" "$tmp/pipe.stderr"
 [[ $(rodlog_recover --latest) == "pipe recovery" ]]
 printf 'PASS OSC52 active transport pipe\n'
+
+export XDG_STATE_HOME="$tmp/osc52-stdout"
+script --quiet --return --command 'bash -c '\''source "$RODLOG_CAPTURE_SCRIPT"; printf "hello" | rodlog_cw 2>/dev/null'\''' /dev/null > "$tmp/osc52-stdout.out"
+grep -Fq "$(printf '\033]52;c;aGVsbG8=\007')" "$tmp/osc52-stdout.out"
+printf 'PASS OSC52 stdout fallback\n'

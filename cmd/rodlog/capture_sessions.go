@@ -7,15 +7,20 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
 
 type captureSession struct {
-	ID string `json:"id"`
-	State string `json:"state"`
-	Bytes int64 `json:"bytes"`
-	Modified time.Time `json:"modified"`
+	ID          string    `json:"id"`
+	State       string    `json:"state"`
+	Bytes       int64     `json:"bytes"`
+	Modified    time.Time `json:"modified"`
+	CommandExit *int      `json:"command_exit"`
+	CaptureExit *int      `json:"capture_exit"`
+	StartedAt   *int      `json:"started_at"`
+	FinishedAt  *int      `json:"finished_at"`
 }
 
 func captureRoot() (string, error) {
@@ -28,6 +33,22 @@ func captureRoot() (string, error) {
 		base = filepath.Join(home, ".local", "state")
 	}
 	return filepath.Join(base, "rodlog", "captures"), nil
+}
+
+func captureNumber(path string) *int {
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 64 {
+		return nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	value, err := strconv.Atoi(strings.TrimSpace(string(data)))
+	if err != nil {
+		return nil
+	}
+	return &value
 }
 
 func captureInventory(root string) ([]captureSession, error) {
@@ -52,7 +73,13 @@ func captureInventory(root string) ([]captureSession, error) {
 		if marker, err := os.Lstat(filepath.Join(dir, "capture.exit")); err == nil && marker.Mode().IsRegular() {
 			state = "closed"
 		}
-		sessions = append(sessions, captureSession{entry.Name(), state, info.Size(), info.ModTime()})
+		sessions = append(sessions, captureSession{
+			ID: entry.Name(), State: state, Bytes: info.Size(), Modified: info.ModTime(),
+			CommandExit: captureNumber(filepath.Join(dir, "command.exit")),
+			CaptureExit: captureNumber(filepath.Join(dir, "capture.exit")),
+			StartedAt: captureNumber(filepath.Join(dir, "started.at")),
+			FinishedAt: captureNumber(filepath.Join(dir, "finished.at")),
+		})
 	}
 	sort.Slice(sessions, func(i, j int) bool {
 		if sessions[i].Modified.Equal(sessions[j].Modified) {

@@ -3,6 +3,7 @@ set -Eeuo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 source ./rodlog-capture.sh
 tmp=$(mktemp -d)
+export tmp
 trap 'rm -rf -- "$tmp"' EXIT
 export XDG_STATE_HOME="$tmp"
 printf 'first\nsecond\n' > "$tmp/expected"
@@ -135,3 +136,14 @@ session=$(rodlog_latest_capture)
 rodlog_prune 0
 [[ ! -e "$session" ]]
 printf 'PASS independent command metadata and retention\n'
+
+export XDG_STATE_HOME="$tmp/clipboard-timeout"
+printf 'retained\n' | rodlog_capture >/dev/null
+copy() { sleep 30; }
+if RODLOG_COPY_TIMEOUT=0.2s rodlog_recover_copy; then
+  exit 1
+else
+  [[ $? == 124 ]]
+fi
+[[ $(rodlog_recover --latest) == retained ]]
+printf 'PASS bounded clipboard recovery\n'

@@ -19,6 +19,9 @@ rodlog_capture() (
     printf '%s\n' "$status" > "$session/capture.exit"
     return "$status"
   }
+  if [[ -n "${RODLOG_COMMAND_STATUS_FILE:-}" && -s "$RODLOG_COMMAND_STATUS_FILE" ]]; then
+    cat -- "$RODLOG_COMMAND_STATUS_FILE" > "$session/command.exit" || return 1
+  fi
   date +%s > "$session/finished.at" || return 1
   printf '0\n' > "$session/capture.exit" || return 1
   if [[ "${1:-}" == "--copy" ]]; then
@@ -83,8 +86,16 @@ rodlog_guard() (
     printf "Execution Guard requires setsid for TTY isolation\n" >&2
     return 127
   fi
-  setsid --wait timeout --kill-after=5s "${RODLOG_GUARD_TIMEOUT:-300s}" "$@" </dev/null 2>&1 |
-    rodlog_capture
+  local status_file status
+  status_file=$(mktemp) || return 1
+  trap 'rm -f -- "$status_file"' EXIT
+  export RODLOG_COMMAND_STATUS_FILE="$status_file"
+  (
+    status=0
+    setsid --wait timeout --kill-after=5s "${RODLOG_GUARD_TIMEOUT:-300s}" "$@" </dev/null 2>&1 || status=$?
+    printf '%s\n' "$status" > "$status_file"
+    exit "$status"
+  ) | rodlog_capture
 )
 
 # Opt-in replacement for interactive copy-wait.
@@ -121,7 +132,7 @@ rodlog_prune() (
     [[ -d "$session" && ! -L "$session" && -f "$session/capture.exit" && ! -L "$session/capture.exit" && -f "$session/output.log" ]] || continue
     count=$((count + 1))
     (( count > keep )) || continue
-    rm -f -- "$session/output.log" "$session/capture.exit" "$session/started.at" "$session/finished.at" || return 1
+    rm -f -- "$session/output.log" "$session/capture.exit" "$session/started.at" "$session/finished.at" "$session/command.exit" || return 1
     rmdir -- "$session" || return 1
   done < <(find "$root" -mindepth 2 -maxdepth 2 -type f -name capture.exit -printf '%T@ %h\0' | sort -z -nr)
 )

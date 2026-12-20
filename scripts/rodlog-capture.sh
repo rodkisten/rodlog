@@ -70,15 +70,15 @@ rodlog_recover_copy() (
     return 127
   fi
   if [[ -n "${ZSH_VERSION:-}" ]] && (( $+functions[copy] )); then
-    timeout --foreground --kill-after=1s "${RODLOG_COPY_TIMEOUT:-5s}" zsh -f -c "$(functions copy)
+    timeout --kill-after=1s "${RODLOG_COPY_TIMEOUT:-5s}" zsh -f -c "$(functions copy)
 copy" < "$session/output.log"
   elif [[ -n "${ZSH_VERSION:-}" ]] && (( $+commands[copy] )); then
-    timeout --foreground --kill-after=1s "${RODLOG_COPY_TIMEOUT:-5s}" "${commands[copy]}" < "$session/output.log"
+    timeout --kill-after=1s "${RODLOG_COPY_TIMEOUT:-5s}" "${commands[copy]}" < "$session/output.log"
   elif [[ "$(type -t copy 2>/dev/null)" == file ]]; then
-    timeout --foreground --kill-after=1s "${RODLOG_COPY_TIMEOUT:-5s}" copy < "$session/output.log"
+    timeout --kill-after=1s "${RODLOG_COPY_TIMEOUT:-5s}" copy < "$session/output.log"
   elif [[ -n "${BASH_VERSION:-}" ]]; then
     export -f copy
-    timeout --foreground --kill-after=1s "${RODLOG_COPY_TIMEOUT:-5s}" bash -c 'copy' < "$session/output.log"
+    timeout --kill-after=1s "${RODLOG_COPY_TIMEOUT:-5s}" bash -c 'copy' < "$session/output.log"
   else
     return 127
   fi

@@ -65,6 +65,19 @@ rodlog_recover_copy() (
     return 2
   fi
   [[ -n "$session" && -f "$session/output.log" ]] || return 1
+  # OSC52 uses the existing terminal output descriptor, not /dev/tty.
+  if [[ -t 2 && "${RODLOG_COPY_MODE:-auto}" != backend ]]; then
+    local bytes
+    bytes=$(wc -c < "$session/output.log") || return 1
+    if (( bytes > 100000 )); then
+      printf 'OSC52 payload too large; capture retained: %s\n' "$session" >&2
+      return 1
+    fi
+    printf '\033]52;c;' >&2
+    base64 -w0 < "$session/output.log" >&2 || return 1
+    printf '\007' >&2
+    return 0
+  fi
   if ! command -v copy >/dev/null 2>&1; then
     printf 'Clipboard backend unavailable; capture retained: %s\n' "$session" >&2
     return 127

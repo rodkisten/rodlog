@@ -3,6 +3,7 @@ package rodlog
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/rodkisten/rodlog/internal/recall"
 	"github.com/rodkisten/rodlog/ui"
 	"io"
 	"regexp"
@@ -19,6 +20,11 @@ import (
 // Incomplete lines, control sequences and alternate screens remain lossless.
 // It never delays a prompt while waiting for a newline.
 type TerminalStream struct {
+
+	// Recall is optional and session-local.
+	// A nil value preserves the original transport.
+	Recall *recall.Session
+
 	ProjectConfig    ProjectConfig
 	Projects         map[string]ProjectOverride
 	ProjectDirectory string
@@ -59,6 +65,11 @@ type TerminalStream struct {
 
 // TransformChunk preserves read boundaries when partial output must be forwarded.
 func (s *TerminalStream) transformOutput(chunk []byte) []byte {
+
+	if s.Recall != nil && s.active {
+		s.Recall.Observe(chunk)
+	}
+
 	var out bytes.Buffer
 	for len(chunk) > 0 {
 		n := bytes.IndexByte(chunk, '\n')

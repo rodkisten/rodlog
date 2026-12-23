@@ -177,13 +177,21 @@ func (s *Server) handle(conn net.Conn) {
 	_ = json.NewEncoder(conn).Encode(result)
 }
 
-func (s *Server) Close() {
+// Detach releases the transport without destroying session memory.
+// The session owner must eventually clear retained output.
+func (s *Server) Detach() {
 	s.once.Do(func() {
 		_ = s.listener.Close()
 		s.workers.Wait()
-		s.session.Clear()
 		close(s.closed)
 	})
+}
+
+// Close terminates the transport and clears retained session output.
+// Use Detach instead when transferring transport ownership.
+func (s *Server) Close() {
+	s.Detach()
+	s.session.Clear()
 }
 
 func Fetch(

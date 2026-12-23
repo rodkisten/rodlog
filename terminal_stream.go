@@ -19,7 +19,11 @@ import (
 // Incomplete lines, control sequences and alternate screens remain lossless.
 // It never delays a prompt while waiting for a newline.
 type TerminalStream struct {
-	Colors SemanticColors
+	ProjectConfig    ProjectConfig
+	Projects         map[string]ProjectOverride
+	ProjectDirectory string
+	stepProject      ProjectContext
+	Colors           SemanticColors
 	// Marker enables the session-scoped, invisible Zsh command protocol.
 	Marker             string
 	Width              func() int
@@ -92,10 +96,11 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 		if safe && len(part) <= 8192 && plainTerminalText(part) {
 			if label := terminalStepLabel(string(part)); label != "" {
 				if s.stepLabel != "" {
-					s.finishSemanticStep()
+					out.WriteString(s.finishSemanticStep())
 				}
 				s.stepExitKnown = false
 				s.stepLabel = label
+				s.stepProject = s.resolveStepProject()
 				s.stepStarted = time.Now()
 			}
 

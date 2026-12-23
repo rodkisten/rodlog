@@ -1,0 +1,49 @@
+package rodlog
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
+
+func projectPowerlineRGB(
+	value string,
+	fallback string,
+) string {
+	value = strings.TrimPrefix(value, "#")
+
+	if len(value) != 6 {
+		return fallback
+	}
+
+	number, err := strconv.ParseUint(value, 16, 24)
+
+	if err != nil {
+		return fallback
+	}
+
+	return fmt.Sprintf(
+		"%d;%d;%d",
+		(number>>16)&255,
+		(number>>8)&255,
+		number&255,
+	)
+}
+
+func (s *TerminalStream) resolveStepProject() ProjectContext {
+	if s.ProjectDirectory == "" {
+		return ProjectContext{}
+	}
+
+	return ResolveProjectContext(
+		s.ProjectDirectory,
+		s.ProjectConfig,
+		s.Projects,
+	)
+}
+
+func (s *TerminalStream) SetProjectDirectory(
+	directory string,
+) {
+	s.ProjectDirectory = directory
+}

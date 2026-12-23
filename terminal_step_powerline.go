@@ -57,17 +57,34 @@ func semanticStepResult(
 	known bool,
 	width int,
 ) string {
+	return semanticStepResultWithColor(
+		label, elapsed, code, known, width, "",
+	)
+}
+
+func semanticStepResultWithColor(
+	label string,
+	elapsed time.Duration,
+	code int,
+	known bool,
+	width int,
+	projectColor string,
+) string {
 	if width < 24 {
 		return ""
 	}
 
 	const (
 		reset    = "\x1b[0m"
-		graphite = "53;56;62"
 		metadata = "73;77;87"
 		neutral  = "98;102;110"
 		success  = "166;218;149"
 		failure  = "237;135;150"
+	)
+
+	graphite := projectPowerlineRGB(
+		projectColor,
+		"53;56;62",
 	)
 
 	duration := fmt.Sprintf(" \U000f0954 %.1fs ", elapsed.Seconds())
@@ -116,17 +133,26 @@ func (s *TerminalStream) finishSemanticStep() string {
 		return ""
 	}
 
-	result := semanticStepResult(
-		s.stepLabel,
+	label := s.stepLabel
+
+	if s.ProjectConfig.PrefixSteps == nil ||
+		*s.ProjectConfig.PrefixSteps {
+		label = s.stepProject.StepLabel(label)
+	}
+
+	result := semanticStepResultWithColor(
+		label,
 		time.Since(s.stepStarted),
 		s.stepExitCode,
 		s.stepExitKnown,
 		s.commandWidth(),
+		s.stepProject.Color,
 	)
 
 	s.stepLabel = ""
 	s.stepStarted = time.Time{}
 	s.stepExitKnown = false
+	s.stepProject = ProjectContext{}
 
 	return result
 }

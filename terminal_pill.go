@@ -36,6 +36,7 @@ func (s *TerminalStream) TransformChunk(chunk []byte) []byte {
 		out.Write(s.transformOutput(chunk[:index]))
 		if !isBegin && s.active && !s.NoColor && !s.NoPill &&
 			(!s.partial || s.promptTail == [4]byte{' ', '\r', ' ', '\r'}) && !s.alternate && s.state == 0 && s.styles == 0 {
+			out.WriteString(s.finishSemanticStep())
 			summary := s.gitSummary.render(s.commandWidth(), s.Colors)
 			out.WriteString(summary)
 			if s.enhanced || summary != "" {

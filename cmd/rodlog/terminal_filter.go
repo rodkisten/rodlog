@@ -1,12 +1,12 @@
 package main
 
 import (
+	"context"
 	"io"
 	"os"
 	"os/exec"
-	"context"
-	"time"
 	"strings"
+	"time"
 
 	"github.com/rodkisten/rodlog"
 )
@@ -28,20 +28,29 @@ func runTerminalFilter(args []string, stdin io.Reader, stdout io.Writer) int {
 		}
 		return 0
 	}
- remote := os.Getenv("RODLOG_GIT_REMOTE")
- if remote=="" && !raw && os.Getenv("RODLOG_LINKS")!="0" {
-  ctx,cancel:=context.WithTimeout(context.Background(),150*time.Millisecond)
-  if data,err:=exec.CommandContext(ctx,"git","config","--get","remote.origin.url").Output();err==nil {remote=strings.TrimSpace(string(data))}
-  cancel()
- }
+	remote := os.Getenv("RODLOG_GIT_REMOTE")
+	if remote == "" && !raw && os.Getenv("RODLOG_LINKS") != "0" {
+		ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
+		if data, err := exec.CommandContext(ctx, "git", "config", "--get", "remote.origin.url").Output(); err == nil {
+			remote = strings.TrimSpace(string(data))
+		}
+		cancel()
+	}
+	configPath, _ := findConfigPath(nil)
+	projectConfig, _ := loadConfig(configPath)
+	directory, _ := os.Getwd()
+
 	stream := rodlog.TerminalStream{
- GitRemote:remote,
- NoCommitLinks:os.Getenv("RODLOG_LINKS")=="0",
-		Colors: terminalColors(),
-		Marker: marker,
-		NoColor: raw,
-		NoPill: os.Getenv("RODLOG_TERMINAL_PILL") == "0",
-		Width: func() int { return terminalColumns(stdout) },
+		ProjectConfig:    projectConfig.Project,
+		Projects:         projectConfig.Projects,
+		ProjectDirectory: directory,
+		GitRemote:        remote,
+		NoCommitLinks:    os.Getenv("RODLOG_LINKS") == "0",
+		Colors:           terminalColors(),
+		Marker:           marker,
+		NoColor:          raw,
+		NoPill:           os.Getenv("RODLOG_TERMINAL_PILL") == "0",
+		Width:            func() int { return terminalColumns(stdout) },
 	}
 	copyStream := stream.Copy
 	if os.Getenv("RODLOG_TERMINAL_ACTIVITY") != "0" && marker != "" && !raw {

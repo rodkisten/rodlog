@@ -47,3 +47,33 @@ func (s *TerminalStream) SetProjectDirectory(
 ) {
 	s.ProjectDirectory = directory
 }
+
+func (s *TerminalStream) projectStepHeading(line string) string {
+	label := terminalStepLabel(line)
+
+	if label == "" {
+		return ""
+	}
+
+	if s.ProjectConfig.PrefixSteps == nil ||
+		*s.ProjectConfig.PrefixSteps {
+		label = s.stepProject.StepLabel(label)
+	}
+
+	color := projectPowerlineRGB(
+		s.stepProject.Color,
+		"53;56;62",
+	)
+
+	ending := "\n"
+
+	if strings.HasSuffix(line, "\r\n") {
+		ending = "\r\n"
+	}
+
+	return renderProjectHeading(
+		label,
+		color,
+		s.commandWidth(),
+	) + ending
+}

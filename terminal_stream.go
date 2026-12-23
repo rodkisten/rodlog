@@ -127,6 +127,13 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 			if strings.HasSuffix(string(part), "\r\n") {
 				colored = strings.ReplaceAll(strings.ReplaceAll(colored, "\r\n", "\n"), "\n", "\r\n")
 			}
+			if s.stepProject.Name != "" &&
+				terminalStepLabel(string(part)) != "" {
+				if heading := s.projectStepHeading(string(part)); heading != "" {
+					colored = heading
+				}
+			}
+
 			out.WriteString(colored)
 		} else {
 			s.tokenWarnings = 0

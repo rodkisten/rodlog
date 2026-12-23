@@ -322,6 +322,12 @@ func clipboardWrite(args []string) int {
 				)
 
 				if waitErr != nil {
+					clipboard.WriteStatus(
+						terminal,
+						clipboard.PillError,
+						len(data),
+					)
+
 					fmt.Fprintln(
 						os.Stderr,
 						"clipboard wait:", waitErr,
@@ -350,6 +356,14 @@ func clipboardWrite(args []string) int {
 			}
 
 			err = backend.Write(data)
+
+			if err != nil && !*quiet {
+				clipboard.WriteStatus(
+					terminal,
+					clipboard.PillError,
+					len(data),
+				)
+			}
 
 		}
 	}

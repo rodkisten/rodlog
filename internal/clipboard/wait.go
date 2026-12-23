@@ -5,9 +5,11 @@ import (
 	"io"
 	"os"
 
-	"github.com/charmbracelet/bubbles/spinner"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"golang.org/x/term"
+
+	"charm.land/bubbles/v2/spinner"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 )
 
 type WaitDecision uint8
@@ -18,22 +20,27 @@ const (
 )
 
 type waitModel struct {
+	width    int
 	spinner  spinner.Model
+	theme    Theme
 	bytes    int
 	decision WaitDecision
 	done     bool
 }
 
 func newWaitModel(size int) waitModel {
+	theme := ResolveTheme()
+
 	animation := spinner.New()
 
 	animation.Spinner = spinner.Points
 
 	animation.Style = lipgloss.NewStyle().
-		Foreground(lipgloss.Color("#A78BFA"))
+		Foreground(theme.Accent())
 
 	return waitModel{
 		spinner:  animation,
+		theme:    theme,
 		bytes:    size,
 		decision: WaitCancelled,
 	}
@@ -47,10 +54,14 @@ func (m waitModel) Update(
 	msg tea.Msg,
 ) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
-	case tea.KeyMsg:
+	case tea.WindowSizeMsg:
+		m.width = msg.Width
+		return m, nil
+
+	case tea.KeyPressMsg:
 		m.done = true
 
-		if msg.Type == tea.KeyEnter {
+		if msg.String() == "enter" {
 			m.decision = WaitConfirmed
 		} else {
 			m.decision = WaitCancelled
@@ -69,29 +80,18 @@ func (m waitModel) Update(
 	return m, nil
 }
 
-func (m waitModel) View() string {
+func (m waitModel) View() tea.View {
 	if m.done {
-		return ""
+		return tea.NewView("")
 	}
 
-	title := lipgloss.NewStyle().
-		Bold(true).
-		Foreground(lipgloss.Color("#E4E4E7"))
-
-	muted := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("#A1A1AA"))
-
-	return fmt.Sprintf(
-		"%s %s\n%s\n%s",
-		m.spinner.View(),
-		title.Render("Waiting for confirmation"),
-		muted.Render(
-			fmt.Sprintf("%d bytes ready", m.bytes),
-		),
-		muted.Render(
-			"Enter to copy | Any other key cancels",
-		),
-	)
+	return tea.NewView(StatusPill{
+		Theme:   m.theme,
+		State:   PillWaiting,
+		Width:   m.width,
+		Spinner: m.spinner.View(),
+		Size:    m.bytes,
+	}.Render())
 }
 
 func Wait(
@@ -99,8 +99,11 @@ func Wait(
 	output io.Writer,
 	size int,
 ) (WaitDecision, error) {
+	model := newWaitModel(size)
+	model.width = terminalWidth(output)
+
 	program := tea.NewProgram(
-		newWaitModel(size),
+		model,
 		tea.WithInput(input),
 		tea.WithOutput(output),
 	)
@@ -111,13 +114,13 @@ func Wait(
 		return WaitCancelled, err
 	}
 
-	model, ok := result.(waitModel)
+	final, ok := result.(waitModel)
 
-	if !ok || !model.done {
+	if !ok || !final.done {
 		return WaitCancelled, nil
 	}
 
-	return model.decision, nil
+	return final.decision, nil
 }
 
 func OpenInteractiveTTY() (*os.File, error) {
@@ -142,29 +145,43 @@ func OpenInteractiveTTY() (*os.File, error) {
 	return tty, nil
 }
 
+func terminalWidth(output io.Writer) int {
+	if file, ok := output.(*os.File); ok {
+		width, _, err := term.GetSize(
+			int(file.Fd()),
+		)
+
+		if err == nil && width > 0 {
+			return width
+		}
+	}
+
+	return 58
+}
+
+func WriteStatus(
+	output io.Writer,
+	state PillState,
+	size int,
+) {
+	fmt.Fprintln(output, StatusPill{
+		Theme: ResolveTheme(),
+		State: state,
+		Width: terminalWidth(output),
+		Size:  size,
+	}.Render())
+}
+
 func WriteFeedback(
 	output io.Writer,
 	copied bool,
 	size int,
 ) {
-	color := lipgloss.Color("#FCA5A5")
-	message := "Copy cancelled. Clipboard unchanged."
+	state := PillCancelled
 
 	if copied {
-		color = lipgloss.Color("#86EFAC")
-
-		message = fmt.Sprintf(
-			"Copied to clipboard (%d bytes sent)",
-			size,
-		)
+		state = PillSuccess
 	}
 
-	style := lipgloss.NewStyle().
-		Bold(true).
-		Foreground(color)
-
-	fmt.Fprintln(
-		output,
-		style.Render(message),
-	)
+	WriteStatus(output, state, size)
 }

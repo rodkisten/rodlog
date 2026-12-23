@@ -142,6 +142,12 @@ func clipboardWrite(args []string) int {
 		"maximum clipboard preview columns; zero disables",
 	)
 
+	previewLines := flags.Int(
+		"preview-lines",
+		clipboard.PreviewLines(),
+		"maximum clipboard preview lines; zero disables",
+	)
+
 	last := flags.Bool(
 		"last", false,
 		"copy the last completed command output",
@@ -190,6 +196,15 @@ func clipboardWrite(args []string) int {
 		return 2
 	}
 
+	if *previewLines < 0 ||
+		*previewLines > clipboard.MaxPreviewLines {
+		fmt.Fprintln(
+			os.Stderr,
+			"clipboard: invalid preview line count",
+		)
+		return 2
+	}
+
 	if *maxBytes <= 0 || *oscMax <= 0 {
 		fmt.Fprintln(
 			os.Stderr,
@@ -232,10 +247,6 @@ func clipboardWrite(args []string) int {
 		len(command) == 0 &&
 		clipboard.IsTTY(os.Stdin) {
 		recallRequested = true
-	}
-
-	if recallRequested && !*wait {
-		*yes = true
 	}
 
 	if *yes && *wait {
@@ -417,10 +428,12 @@ func clipboardWrite(args []string) int {
 					return 1
 				}
 
-				decision, waitErr := clipboard.Wait(
+				decision, waitErr := clipboard.WaitWithPreview(
 					terminal,
 					terminal,
-					len(data),
+					data,
+					*previewLimit,
+					*previewLines,
 				)
 
 				if waitErr != nil {
@@ -443,10 +456,12 @@ func clipboardWrite(args []string) int {
 				}
 
 				if decision != clipboard.WaitConfirmed {
-					clipboard.WriteFeedback(
+					clipboard.WritePreviewResult(
 						terminal,
-						false,
-						0,
+						clipboard.PillCancelled,
+						data,
+						*previewLimit,
+						*previewLines,
 					)
 
 					if code != 0 {
@@ -484,10 +499,12 @@ func clipboardWrite(args []string) int {
 	}
 
 	if !*printOnly && !*quiet {
-		clipboard.WriteCopied(
+		clipboard.WritePreviewResult(
 			terminal,
+			clipboard.PillSuccess,
 			data,
 			*previewLimit,
+			*previewLines,
 		)
 	}
 

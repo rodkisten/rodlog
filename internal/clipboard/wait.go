@@ -20,12 +20,15 @@ const (
 )
 
 type waitModel struct {
-	width    int
-	spinner  spinner.Model
-	theme    Theme
-	bytes    int
-	decision WaitDecision
-	done     bool
+	width        int
+	spinner      spinner.Model
+	theme        Theme
+	bytes        int
+	previewData  []byte
+	previewLimit int
+	previewLines int
+	decision     WaitDecision
+	done         bool
 }
 
 func newWaitModel(size int) waitModel {
@@ -85,7 +88,18 @@ func (m waitModel) View() tea.View {
 		return tea.NewView("")
 	}
 
-	return tea.NewView("\n" + StatusPill{
+	prefix := RenderPreview(
+		m.previewData,
+		m.width,
+		m.previewLimit,
+		m.previewLines,
+	)
+
+	if prefix == "" {
+		prefix = "\\n"
+	}
+
+	return tea.NewView(prefix + StatusPill{
 		Theme:   m.theme,
 		State:   PillWaiting,
 		Width:   m.width,
@@ -99,8 +113,46 @@ func Wait(
 	output io.Writer,
 	size int,
 ) (WaitDecision, error) {
+	return waitWithPreview(
+		input,
+		output,
+		size,
+		nil,
+		0,
+		0,
+	)
+}
+
+func WaitWithPreview(
+	input io.Reader,
+	output io.Writer,
+	data []byte,
+	limit int,
+	lines int,
+) (WaitDecision, error) {
+	return waitWithPreview(
+		input,
+		output,
+		len(data),
+		data,
+		limit,
+		lines,
+	)
+}
+
+func waitWithPreview(
+	input io.Reader,
+	output io.Writer,
+	size int,
+	data []byte,
+	limit int,
+	lines int,
+) (WaitDecision, error) {
 	model := newWaitModel(size)
 	model.width = terminalWidth(output)
+	model.previewData = data
+	model.previewLimit = limit
+	model.previewLines = lines
 
 	program := tea.NewProgram(
 		model,
@@ -211,5 +263,35 @@ func WriteCopied(
 		Width:   width,
 		Size:    len(data),
 		Preview: Preview(data, limit),
+	}.Render())
+}
+
+// WritePreviewResult redraws the final preview and status
+// after Bubble Tea has removed its interactive view.
+func WritePreviewResult(
+	output io.Writer,
+	state PillState,
+	data []byte,
+	limit int,
+	lines int,
+) {
+	width := terminalWidth(output)
+
+	prefix := RenderPreview(
+		data,
+		width,
+		limit,
+		lines,
+	)
+
+	if prefix == "" {
+		prefix = "\\n"
+	}
+
+	fmt.Fprintln(output, prefix+StatusPill{
+		Theme: ResolveTheme(),
+		State: state,
+		Width: width,
+		Size:  len(data),
 	}.Render())
 }

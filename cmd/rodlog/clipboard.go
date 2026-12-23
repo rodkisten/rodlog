@@ -444,6 +444,7 @@ func clipboardWrite(args []string) int {
 	}
 
 	data, err := clipboard.Read(src, opts)
+	originalPayload := data
 
 	var preparedPayload clipboard.PreparedPayload
 
@@ -484,12 +485,13 @@ func clipboardWrite(args []string) int {
 					return 1
 				}
 
-				decision, waitErr := clipboard.WaitWithPayload(
+				decision, waitErr := clipboard.WaitWithCopyChoice(
 					terminal,
 					terminal,
 					preparedPayload,
 					*previewLimit,
 					*previewLines,
+					len(originalPayload) <= *oscMax,
 				)
 
 				if waitErr != nil {
@@ -509,6 +511,39 @@ func clipboardWrite(args []string) int {
 					}
 
 					return 1
+				}
+
+				if decision == clipboard.WaitConfirmedEntire {
+					entirePolicy := payloadPolicy
+					entirePolicy.Entire = true
+
+					full, fullErr := clipboard.PreparePayload(
+						originalPayload,
+						entirePolicy,
+					)
+
+					if fullErr != nil {
+						clipboard.WriteStatus(
+							terminal,
+							clipboard.PillError,
+							len(originalPayload),
+						)
+
+						fmt.Fprintln(
+							os.Stderr,
+							"clipboard:", fullErr,
+						)
+
+						if code != 0 {
+							return code
+						}
+
+						return 1
+					}
+
+					preparedPayload = full
+					data = full.Data
+					decision = clipboard.WaitConfirmed
 				}
 
 				if decision != clipboard.WaitConfirmed {

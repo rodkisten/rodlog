@@ -1,25 +1,23 @@
 package clipboard
 
-import (
-	"fmt"
-	"unicode/utf8"
-)
+import "unicode/utf8"
 
 func (p PreparedPayload) PreviewMetadata() []string {
 	rows := []string{
-		fmt.Sprintf(
-			"Copy: %d characters",
-			utf8.RuneCount(p.Data),
-		),
+		"Copy: " +
+			formatCharacterCount(
+				utf8.RuneCount(p.Data),
+			) +
+			" characters",
 	}
 
 	if p.Truncated {
 		rows = append(
 			rows,
-			fmt.Sprintf(
-				"Omitted: %d characters",
-				p.Remaining,
-			),
+			"Truncated",
+			"Omitted: "+
+				formatCharacterCount(p.Remaining)+
+				" characters",
 			"Use --entire for full output",
 		)
 	} else {

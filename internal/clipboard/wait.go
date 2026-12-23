@@ -17,9 +17,11 @@ type WaitDecision uint8
 const (
 	WaitCancelled WaitDecision = iota
 	WaitConfirmed
+	WaitConfirmedEntire
 )
 
 type waitModel struct {
+	canCopyAll      bool
 	previewMetadata []string
 	width           int
 	spinner         spinner.Model
@@ -68,9 +70,19 @@ func (m waitModel) Update(
 	case tea.KeyPressMsg:
 		m.done = true
 
-		if msg.String() == "enter" {
+		switch msg.String() {
+		case "enter":
 			m.decision = WaitConfirmed
-		} else {
+
+		case "a", "A", "shift+a":
+			if !m.canCopyAll {
+				m.done = false
+				return m, nil
+			}
+
+			m.decision = WaitConfirmedEntire
+
+		default:
 			m.decision = WaitCancelled
 		}
 
@@ -109,11 +121,12 @@ func (m waitModel) View() tea.View {
 	}
 
 	return tea.NewView(prefix + StatusPill{
-		Theme:   m.theme,
-		State:   PillWaiting,
-		Width:   m.width,
-		Spinner: m.spinner.View(),
-		Size:    m.bytes,
+		Theme:      m.theme,
+		State:      PillWaiting,
+		Width:      m.width,
+		Spinner:    m.spinner.View(),
+		CanCopyAll: m.canCopyAll,
+		Size:       m.bytes,
 	}.Render())
 }
 
@@ -186,6 +199,28 @@ func waitWithPreview(
 	)
 }
 
+// WaitWithCopyChoice preserves the prepared preview
+// while allowing selection of the original capture.
+func WaitWithCopyChoice(
+	input io.Reader,
+	output io.Writer,
+	payload PreparedPayload,
+	limit int,
+	lines int,
+	canCopyAll bool,
+) (WaitDecision, error) {
+	return waitWithMetadata(
+		input,
+		output,
+		len(payload.Data),
+		payload.Data,
+		limit,
+		lines,
+		payload.PreviewMetadata(),
+		canCopyAll,
+	)
+}
+
 func waitWithMetadata(
 	input io.Reader,
 	output io.Writer,
@@ -194,8 +229,10 @@ func waitWithMetadata(
 	limit int,
 	lines int,
 	metadata []string,
+	copyAll ...bool,
 ) (WaitDecision, error) {
 	model := newWaitModel(size)
+	model.canCopyAll = len(copyAll) > 0 && copyAll[0]
 	model.width = terminalWidth(output)
 	model.previewData = data
 	model.previewLimit = limit

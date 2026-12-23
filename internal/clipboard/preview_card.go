@@ -1,7 +1,6 @@
 package clipboard
 
 import (
-	"fmt"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -104,14 +103,13 @@ func (c PreviewCard) Render() string {
 	}
 
 	if c.Budget.Remaining > 0 {
-		footer := fmt.Sprintf(
-			"(mais %d caracteres restantes)",
-			c.Budget.Remaining,
-		)
+		footer := "(mais " +
+			formatCharacterCount(c.Budget.Remaining) +
+			" caracteres restantes)"
 
 		// Wrap metadata instead of hiding its count.
 		for _, line := range strings.Split(
-			ansi.Hardwrap(footer, inner, false),
+			ansi.Hardwrap(footer+" - preview", inner, false),
 			"\n",
 		) {
 			rows = append(
@@ -124,16 +122,14 @@ func (c PreviewCard) Render() string {
 	if len(c.Metadata) > 0 {
 		rows = append(rows, separator)
 
-		for _, item := range c.Metadata {
-			for _, line := range strings.Split(
-				ansi.Hardwrap(item, inner, false),
-				"\n",
-			) {
-				rows = append(
-					rows,
-					metaStyle.Render(line),
-				)
-			}
+		for _, line := range layoutPreviewMetadata(
+			c.Metadata,
+			inner,
+		) {
+			rows = append(
+				rows,
+				metaStyle.Render(line),
+			)
 		}
 	}
 

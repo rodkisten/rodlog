@@ -19,6 +19,8 @@ const (
 )
 
 type StatusPill struct {
+	CanCopyAll bool
+
 	Preview string
 
 	Theme   Theme
@@ -180,6 +182,10 @@ func (p StatusPill) Render() string {
 		dots.Render(
 			strings.Repeat("\u00B7", right),
 		)
+
+	if p.State == PillWaiting && p.CanCopyAll {
+		return line + "\n" + renderCopyChoiceHint(width)
+	}
 
 	detail = ansi.Truncate(
 		detail,

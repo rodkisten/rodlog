@@ -58,11 +58,11 @@ func (c PreviewCard) Render() string {
 	}
 
 	titleStyle := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("#B3B3BF")).
+		Foreground(ResolveTheme().Accent()).
 		Bold(true)
 
 	bodyStyle := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("#85858F")).
+		Foreground(lipgloss.Color("#92929F")).
 		Faint(true)
 
 	metaStyle := lipgloss.NewStyle().
@@ -86,11 +86,15 @@ func (c PreviewCard) Render() string {
 	rows := []string{
 		titleStyle.Render(fit(title)),
 		separator,
-		"",
 	}
 
-	for _, line := range strings.Split(
+	visible := strings.TrimLeft(
 		c.Budget.Text,
+		"\n",
+	)
+
+	for _, line := range strings.Split(
+		visible,
 		"\n",
 	) {
 		rows = append(
@@ -118,7 +122,7 @@ func (c PreviewCard) Render() string {
 	}
 
 	if len(c.Metadata) > 0 {
-		rows = append(rows, "", separator)
+		rows = append(rows, separator)
 
 		for _, item := range c.Metadata {
 			for _, line := range strings.Split(

@@ -1,0 +1,288 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+
+	"github.com/rodkisten/rodlog/internal/clipboard"
+)
+
+func clipboardMain(args []string) int {
+	if len(args) == 0 {
+		fmt.Fprintln(
+			os.Stderr,
+			"Usage: rodlog clipboard write [flags] [file]",
+		)
+
+		return 2
+	}
+
+	switch args[0] {
+	case "write":
+		return clipboardWrite(args[1:])
+	case "doctor":
+		return clipboardDoctor()
+	default:
+		fmt.Fprintln(
+			os.Stderr,
+			"unknown clipboard command:",
+			args[0],
+		)
+
+		return 2
+	}
+}
+
+func clipboardDoctor() int {
+	fmt.Printf(
+		"STDIN_TTY: %t\n",
+		clipboard.IsTTY(os.Stdin),
+	)
+
+	fmt.Printf(
+		"STDOUT_TTY: %t\n",
+		clipboard.IsTTY(os.Stdout),
+	)
+
+	fmt.Printf(
+		"STDERR_TTY: %t\n",
+		clipboard.IsTTY(os.Stderr),
+	)
+
+	tty, err := clipboard.OpenTTY()
+
+	if err != nil {
+		fmt.Println("CONTROLLING_TTY: unavailable")
+		return 1
+	}
+
+	defer tty.Close()
+
+	fmt.Println("CONTROLLING_TTY: available")
+	fmt.Println("BACKEND: osc52")
+	fmt.Println("REMOTE_SUPPORT: unverified")
+	fmt.Println("LOCAL_LIMIT: 10485760")
+	fmt.Println("OSC52_LIMIT: 65536")
+
+	return 0
+}
+
+func clipboardWrite(args []string) int {
+	flags := flag.NewFlagSet(
+		"clipboard write",
+		flag.ContinueOnError,
+	)
+
+	flags.SetOutput(os.Stderr)
+
+	raw := flags.Bool(
+		"raw", false,
+		"preserve all input bytes",
+	)
+
+	maxBytes := flags.Int(
+		"max-bytes",
+		clipboard.DefaultMaxBytes,
+		"maximum local capture bytes",
+	)
+
+	oscMax := flags.Int(
+		"osc-max-bytes",
+		clipboard.DefaultOSCMaxBytes,
+		"maximum remote clipboard bytes",
+	)
+
+	includeStderr := flags.Bool(
+		"stderr", true,
+		"include command stderr",
+	)
+
+	includeStatus := flags.Bool(
+		"status", true,
+		"include command exit status",
+	)
+
+	// Useful for testing or inspecting output
+	// without touching the real clipboard.
+	printOnly := flags.Bool(
+		"print", false,
+		"write sanitized content to stdout",
+	)
+
+	var command []string
+	options := args
+
+	for i, arg := range args {
+		if arg == "--" {
+			options = args[:i]
+			command = args[i+1:]
+
+			if len(command) == 0 {
+				fmt.Fprintln(
+					os.Stderr,
+					"missing command after --",
+				)
+
+				return 2
+			}
+
+			break
+		}
+	}
+
+	if err := flags.Parse(options); err != nil {
+		if err == flag.ErrHelp {
+			return 0
+		}
+
+		return 2
+	}
+
+	if *maxBytes <= 0 || *oscMax <= 0 {
+		fmt.Fprintln(
+			os.Stderr,
+			"clipboard limits must be positive",
+		)
+
+		return 2
+	}
+
+	if flags.NArg() > 1 ||
+		(len(command) > 0 && flags.NArg() > 0) {
+		fmt.Fprintln(
+			os.Stderr,
+			"choose one file or one command",
+		)
+
+		return 2
+	}
+
+	opts := clipboard.DefaultOptions()
+	opts.MaxBytes = *maxBytes
+
+	if *raw {
+		opts.StripANSI = false
+		opts.StripMetadata = false
+	}
+
+	var src io.Reader = os.Stdin
+	code := 0
+
+	var backend clipboard.Backend
+
+	if !*printOnly {
+		tty, err := clipboard.OpenTTY()
+
+		if err != nil {
+			fmt.Fprintln(
+				os.Stderr,
+				"clipboard:", err,
+			)
+
+			return 1
+		}
+
+		defer tty.Close()
+
+		backend = clipboard.OSC52{
+			Output:   tty,
+			MaxBytes: *oscMax,
+		}
+	}
+
+	if len(command) > 0 {
+		var liveOut io.Writer = os.Stdout
+
+		if *printOnly {
+			liveOut = os.Stderr
+		}
+
+		result, err := clipboard.Run(
+			context.Background(),
+			command,
+			clipboard.RunOptions{
+				Input:         os.Stdin,
+				Stdout:        liveOut,
+				Stderr:        os.Stderr,
+				MaxBytes:      *maxBytes,
+				IncludeStderr: *includeStderr,
+				IncludeStatus: *includeStatus,
+			},
+		)
+
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+
+		code = result.ExitCode
+
+		if result.Overflow {
+			fmt.Fprintln(
+				os.Stderr,
+				"clipboard: capture limit exceeded",
+			)
+
+			if code != 0 {
+				return code
+			}
+
+			return 1
+		}
+
+		src = bytes.NewReader(result.Output)
+	} else if flags.NArg() == 1 {
+		file, err := os.Open(flags.Arg(0))
+
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+
+		defer file.Close()
+		src = file
+	} else if clipboard.IsTTY(os.Stdin) {
+		fmt.Fprintln(
+			os.Stderr,
+			"Paste text, then press Ctrl-D to copy.",
+		)
+	}
+
+	data, err := clipboard.Read(src, opts)
+
+	if err == nil {
+		if *printOnly {
+			_, err = os.Stdout.Write(data)
+		} else {
+			err = backend.Write(data)
+		}
+	}
+
+	if err != nil {
+		fmt.Fprintln(
+			os.Stderr,
+			"clipboard:", err,
+		)
+
+		if code != 0 {
+			return code
+		}
+
+		return 1
+	}
+
+	if !*printOnly {
+		fmt.Fprintf(
+			os.Stderr,
+			"Clipboard: sent %d bytes via %s\n",
+			len(data),
+			backend.Name(),
+		)
+	}
+
+	return code
+}

@@ -43,5 +43,6 @@ require (
 	github.com/xo/terminfo v1.0.0 // indirect
 	golang.org/x/exp v0.0.0-20250813145105-42675adae3e6 // indirect
 	golang.org/x/sync v0.22.0 // indirect
+	golang.org/x/term v0.29.0 // indirect
 	golang.org/x/text v0.38.0 // indirect
 )

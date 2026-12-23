@@ -555,6 +555,12 @@ separator = "#7AA2F7"
 `
 
 func main() {
+
+	if len(os.Args) > 1 &&
+		os.Args[1] == "clipboard" {
+		os.Exit(clipboardMain(os.Args[2:]))
+	}
+
 	if len(os.Args) > 1 && os.Args[1] == "prism" {
 		if len(os.Args) > 2 {
 			switch os.Args[2] {

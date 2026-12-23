@@ -9,6 +9,7 @@ import (
 	"os"
 
 	"github.com/rodkisten/rodlog/internal/clipboard"
+	"github.com/rodkisten/rodlog/internal/recall"
 )
 
 func clipboardMain(args []string) int {
@@ -141,6 +142,16 @@ func clipboardWrite(args []string) int {
 		"maximum clipboard preview columns; zero disables",
 	)
 
+	last := flags.Bool(
+		"last", false,
+		"copy the last completed command output",
+	)
+
+	lastFailed := flags.Bool(
+		"last-failed", false,
+		"copy the last failed command output",
+	)
+
 	var command []string
 	options := args
 
@@ -198,6 +209,35 @@ func clipboardWrite(args []string) int {
 		return 2
 	}
 
+	if *last && *lastFailed {
+		fmt.Fprintln(
+			os.Stderr,
+			"clipboard: choose last or last-failed",
+		)
+		return 2
+	}
+
+	recallRequested := *last || *lastFailed
+
+	if recallRequested &&
+		(flags.NArg() != 0 || len(command) != 0) {
+		fmt.Fprintln(
+			os.Stderr,
+			"clipboard: recall conflicts with file or command",
+		)
+		return 2
+	}
+
+	if flags.NArg() == 0 &&
+		len(command) == 0 &&
+		clipboard.IsTTY(os.Stdin) {
+		recallRequested = true
+	}
+
+	if recallRequested && !*wait {
+		*yes = true
+	}
+
 	if *yes && *wait {
 		fmt.Fprintln(
 			os.Stderr,
@@ -220,6 +260,33 @@ func clipboardWrite(args []string) int {
 	if *raw {
 		opts.StripANSI = false
 		opts.StripMetadata = false
+	}
+
+	var recalled recall.Entry
+
+	if recallRequested {
+		entry, err := recall.Fetch(
+			os.Getenv(recall.SocketEnv),
+			*lastFailed,
+		)
+
+		if err != nil {
+			if !*printOnly && !*quiet {
+				if tty, openErr := clipboard.OpenInteractiveTTY(); openErr == nil {
+					clipboard.WriteStatus(
+						tty,
+						clipboard.PillError,
+						0,
+					)
+					tty.Close()
+				}
+			}
+
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+
+		recalled = entry
 	}
 
 	var src io.Reader = os.Stdin
@@ -249,7 +316,27 @@ func clipboardWrite(args []string) int {
 		}
 	}
 
-	if len(command) > 0 {
+	if recallRequested {
+		data := recalled.Output
+
+		if *includeStatus && recalled.ExitKnown {
+			data = bytes.Clone(data)
+
+			if len(data) > 0 &&
+				data[len(data)-1] != '\n' {
+				data = append(data, '\n')
+			}
+
+			data = fmt.Appendf(
+				data,
+				"EXIT STATUS: %d\n",
+				recalled.ExitCode,
+			)
+		}
+
+		src = bytes.NewReader(data)
+
+	} else if len(command) > 0 {
 		var liveOut io.Writer = os.Stdout
 
 		if *printOnly {

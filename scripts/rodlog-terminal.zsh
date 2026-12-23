@@ -55,11 +55,31 @@ _rodlog_terminal_bootstrap() {
   # util-linux script normally starts $SHELL -c before Zsh -i, which would
   # source .zshenv twice. Use /bin/sh for this internal exec-only launcher,
   # restoring the user's SHELL variable inside the child.
+  local recall_directory=""
+  local -x RODLOG_RECALL_SOCKET=""
+
+  if [[ ${RODLOG_RECALL:-1} != 0 ]]; then
+    recall_directory=$(
+      umask 077
+      mktemp -d /tmp/rodlog-recall.XXXXXXXX
+    ) || recall_directory=""
+
+    if [[ -n $recall_directory ]]; then
+      RODLOG_RECALL_SOCKET="$recall_directory/s"
+    fi
+  fi
+
   local original_shell=${SHELL:-$shell}
   local invocation="SHELL=${(qq)original_shell} exec ${(qq)shell} -i"
   SHELL=/bin/sh command script --quiet --flush --return --command "$invocation" /dev/null |
     "$binary" terminal-filter
   local -a result=( "${pipestatus[@]}" )
+
+  if [[ -n $recall_directory ]]; then
+    command rm -f -- "$RODLOG_RECALL_SOCKET"
+    command rmdir -- "$recall_directory" 2>/dev/null || :
+  fi
+
   exit "${result[1]}"
 }
 

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/rodkisten/rodlog"
+	"github.com/rodkisten/rodlog/internal/recall"
 )
 
 // runTerminalFilter is a fail-open terminal transport, not the rich log parser.
@@ -52,6 +53,28 @@ func runTerminalFilter(args []string, stdin io.Reader, stdout io.Writer) int {
 		NoPill:           os.Getenv("RODLOG_TERMINAL_PILL") == "0",
 		Width:            func() int { return terminalFilterColumns(stdout) },
 	}
+	if marker != "" &&
+		os.Getenv("RODLOG_RECALL") != "0" {
+
+		socket := os.Getenv(recall.SocketEnv)
+
+		if socket != "" {
+			session := recall.New(
+				recall.DefaultMaxBytes,
+			)
+
+			server, err := recall.Listen(
+				socket,
+				session,
+			)
+
+			if err == nil {
+				stream.Recall = session
+				defer server.Close()
+			}
+		}
+	}
+
 	copyStream := stream.Copy
 	if os.Getenv("RODLOG_TERMINAL_ACTIVITY") != "0" && marker != "" && !raw {
 		if file, ok := stdout.(*os.File); ok {

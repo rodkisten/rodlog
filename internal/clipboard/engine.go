@@ -15,7 +15,7 @@ const DefaultMaxBytes = 10 * 1024 * 1024
 
 // Conservative initial OSC payload limit.
 // Local capture and remote transport have separate limits.
-const DefaultOSCMaxBytes = 64 * 1024
+const DefaultOSCMaxBytes = 1024 * 1024
 
 var ErrLimit = errors.New(
 	"clipboard capture exceeds configured limit",

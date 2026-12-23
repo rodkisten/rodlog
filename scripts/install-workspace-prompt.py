@@ -90,7 +90,7 @@ def main():
     context_segment = {
         "type": "text",
         "style": "powerline",
-        "powerline_symbol": "\\ue0b0",
+        "powerline_symbol": "\ue0b0",
         "foreground": "#FFFFFF",
         "background": "#805AD5",
         "template": (

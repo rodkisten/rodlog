@@ -71,9 +71,38 @@ func (s *TerminalStream) projectStepHeading(line string) string {
 		ending = "\r\n"
 	}
 
+	project, workspace, _, muted :=
+		s.stepWorkspace.PromptParts()
+
+	if workspace != "" &&
+		(s.ProjectConfig.PrefixSteps == nil ||
+			*s.ProjectConfig.PrefixSteps) {
+
+		return renderWorkspaceHeading(
+			project,
+			workspace,
+			terminalStepLabel(line),
+			color,
+			projectPowerlineRGB(muted, "48;52;66"),
+			s.commandWidth(),
+		) + ending
+	}
+
 	return renderProjectHeading(
 		label,
 		color,
 		s.commandWidth(),
 	) + ending
+}
+
+func (s *TerminalStream) resolveStepWorkspace() WorkspaceContext {
+	if s.ProjectDirectory == "" {
+		return WorkspaceContext{}
+	}
+
+	return ResolveWorkspaceContext(
+		s.ProjectDirectory,
+		s.ProjectConfig,
+		s.Projects,
+	)
 }

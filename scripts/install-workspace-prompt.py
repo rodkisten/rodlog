@@ -84,26 +84,39 @@ def main():
         if segment.get("type") == "session"
     )
 
-    expression = '.Env.RODLOG_PROMPT_CONTEXT'
-    color_expression = '.Env.RODLOG_PROMPT_COLOR'
+    expression = ".Env.RODLOG_PROMPT_CONTEXT"
 
-    context_segment = {
-        "type": "text",
-        "style": "powerline",
-        "powerline_symbol": "\ue0b0",
-        "foreground": "#FFFFFF",
-        "background": "#805AD5",
-        "template": (
-            "{{ if " + expression + " }}"
-            " {{ " + expression + " }} "
-            "{{ end }}"
-        ),
-        "background_templates": [
-            "{{ if " + color_expression + " }}"
-            "{{ " + color_expression + " }}"
-            "{{ else }}#805AD5{{ end }}"
-        ],
-    }
+    def powerline_segment(label, color):
+        label_expression = ".Env." + label
+        color_expression = ".Env." + color
+
+        return {
+            "type": "text",
+            "style": "powerline",
+            "powerline_symbol": chr(0xE0B0),
+            "foreground": "#FFFFFF",
+            "background": "#303442",
+            "template": (
+                "{{ if " + label_expression + " }}"
+                " {{ " + label_expression + " }} "
+                "{{ end }}"
+            ),
+            "background_templates": [
+                "{{ if " + color_expression + " }}"
+                "{{ " + color_expression + " }}"
+                "{{ else }}#303442{{ end }}"
+            ],
+        }
+
+    project_segment = powerline_segment(
+        "RODLOG_PROMPT_PROJECT",
+        "RODLOG_PROMPT_COLOR",
+    )
+
+    workspace_segment = powerline_segment(
+        "RODLOG_PROMPT_WORKSPACE",
+        "RODLOG_PROMPT_MUTED",
+    )
 
     session["template"] = (
         "{{ if not " + expression + " }}"
@@ -115,15 +128,23 @@ def main():
         segment for segment in segments
         if not (
             segment.get("type") == "text"
-            and "RODLOG_PROMPT_CONTEXT"
-            in segment.get("template", "")
+            and any(
+                key in segment.get("template", "")
+                for key in (
+                    "RODLOG_PROMPT_CONTEXT",
+                    "RODLOG_PROMPT_PROJECT",
+                    "RODLOG_PROMPT_WORKSPACE",
+                )
+            )
         )
     ]
 
-    segments.insert(
-        segments.index(session),
-        context_segment,
-    )
+    index = segments.index(session)
+
+    segments[index:index] = [
+        project_segment,
+        workspace_segment,
+    ]
 
     updated_theme = json.dumps(
         data,

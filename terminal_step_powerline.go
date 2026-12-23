@@ -149,6 +149,12 @@ func (s *TerminalStream) finishSemanticStep() string {
 		s.stepProject.Color,
 	)
 
+	if rendered, ok := s.workspaceStepResult(label); ok {
+		result = rendered
+	}
+
+	s.stepWorkspace = WorkspaceContext{}
+
 	s.stepLabel = ""
 	s.stepStarted = time.Time{}
 	s.stepExitKnown = false

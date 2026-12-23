@@ -23,6 +23,7 @@ type TerminalStream struct {
 	Projects         map[string]ProjectOverride
 	ProjectDirectory string
 	stepProject      ProjectContext
+	stepWorkspace    WorkspaceContext
 	Colors           SemanticColors
 	// Marker enables the session-scoped, invisible Zsh command protocol.
 	Marker                  string
@@ -102,7 +103,8 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 				}
 				s.stepExitKnown = false
 				s.stepLabel = label
-				s.stepProject = s.resolveStepProject()
+				s.stepWorkspace = s.resolveStepWorkspace()
+				s.stepProject = s.stepWorkspace.Project
 				s.stepStarted = time.Now()
 				s.stepSourceDuration = 0
 				s.stepSourceDurationKnown = false

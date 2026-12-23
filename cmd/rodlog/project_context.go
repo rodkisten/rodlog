@@ -23,7 +23,7 @@ func runProjectContext(
 
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
-		case "--prompt", "--color":
+		case "--prompt", "--color", "--segments":
 			mode = args[i]
 
 		case "--cwd":
@@ -50,7 +50,18 @@ func runProjectContext(
 		config.Projects,
 	)
 
-	if mode == "--color" {
+	if mode == "--segments" {
+		project, workspace, color, muted := context.PromptParts()
+
+		fmt.Fprintf(
+			stdout,
+			"%s|%s|%s|%s\\n",
+			project,
+			workspace,
+			color,
+			muted,
+		)
+	} else if mode == "--color" {
 		fmt.Fprintln(stdout, context.Project.Color)
 	} else {
 		fmt.Fprintln(stdout, context.PromptLabel())

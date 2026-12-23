@@ -41,6 +41,13 @@ _rodlog_terminal_bootstrap() {
   fi
 
   local -x RODLOG_TERMINAL_ACTIVE=1
+
+  local -x RODLOG_STEP_PROTOCOL=0
+
+  if "$binary" terminal-filter --check-step-v1 >/dev/null 2>&1; then
+    RODLOG_STEP_PROTOCOL=1
+  fi
+
   local -x RODLOG_TERMINAL_MARKER="${RANDOM}${RANDOM}$$"
   local -x RODLOG_TERMINAL_PILL="${RODLOG_TERMINAL_PILL:-1}"
   [[ $(command script --version 2>/dev/null) == *util-linux* ]] || return 0

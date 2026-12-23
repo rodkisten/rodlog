@@ -14,6 +14,10 @@ if [[ ${RODLOG_TERMINAL_ACTIVE:-} == 1 ]]; then
     source "$_rodlog_env_dir/rodlog-context.sh"
   fi
 
+  if [[ -r "$_rodlog_env_dir/rodlog-step-event.sh" ]]; then
+    source "$_rodlog_env_dir/rodlog-step-event.sh"
+  fi
+
   if [[ -r $_rodlog_env_dir/rodlog-step.sh ]]; then
     source "$_rodlog_env_dir/rodlog-step.sh"
   fi

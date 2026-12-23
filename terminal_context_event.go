@@ -37,6 +37,14 @@ func decodeContextDirectory(payload string) (string, bool) {
 }
 
 func (s *TerminalStream) applyContextEvent(payload string) {
+	if strings.HasPrefix(
+		payload,
+		stepResultEventPrefix,
+	) {
+		s.applyStepResultEvent(payload)
+		return
+	}
+
 	directory, ok := decodeContextDirectory(
 		strings.TrimSpace(payload),
 	)

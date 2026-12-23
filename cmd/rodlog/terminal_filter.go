@@ -13,7 +13,7 @@ import (
 
 // runTerminalFilter is a fail-open terminal transport, not the rich log parser.
 func runTerminalFilter(args []string, stdin io.Reader, stdout io.Writer) int {
-	if len(args) == 1 && (args[0] == "--check" || args[0] == "--check-pill" || args[0] == "--check-pty-v2") {
+	if len(args) == 1 && (args[0] == "--check" || args[0] == "--check-pill" || args[0] == "--check-pty-v2" || args[0] == "--check-step-v1") {
 		return 0
 	}
 	if len(args) != 0 {

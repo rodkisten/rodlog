@@ -27,6 +27,10 @@ _rodlog_zsh_init() {
     fi
   fi
 
+  if [[ -r "$directory/rodlog-step-event.sh" ]]; then
+    source "$directory/rodlog-step-event.sh"
+  fi
+
   if [[ -r "$directory/rodlog-step.sh" ]]; then
     source "$directory/rodlog-step.sh"
   fi

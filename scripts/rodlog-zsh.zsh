@@ -14,6 +14,23 @@ _rodlog_zsh_init() {
   (( $+commands[rodlog] )) || return 0
 
   local directory=${1:A:h}
+  if [[ -r "$directory/rodlog-context.sh" ]]; then
+    source "$directory/rodlog-context.sh"
+  fi
+
+  if [[ ${RODLOG_TERMINAL_ACTIVE:-} == 1 ]]; then
+    if [[ -r "$directory/rodlog-bash-env.sh" ]]; then
+      if [[ ${BASH_ENV:-} != "$directory/rodlog-bash-env.sh" ]]; then
+        typeset -gx RODLOG_PREVIOUS_BASH_ENV="${BASH_ENV:-}"
+        typeset -gx BASH_ENV="$directory/rodlog-bash-env.sh"
+      fi
+    fi
+  fi
+
+  if [[ -r "$directory/rodlog-step.sh" ]]; then
+    source "$directory/rodlog-step.sh"
+  fi
+
   if [[ -r "$directory/rodlog-capture.sh" ]]; then
     source "$directory/rodlog-capture.sh" || return 1
   fi
@@ -34,6 +51,9 @@ _rodlog_zsh_init() {
 # These OSC boundaries are consumed by the active session filter, not printed.
 _rodlog_terminal_begin() {
   printf '\033]777;rodlog;%s;begin\007' "$RODLOG_TERMINAL_MARKER"
+  if (( $+functions[rodlog_context] )); then
+    rodlog_context
+  fi
 }
 _rodlog_terminal_end() {
   printf '\033]777;rodlog;%s;end\007' "$RODLOG_TERMINAL_MARKER"

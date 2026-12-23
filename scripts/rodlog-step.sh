@@ -22,9 +22,7 @@ run() {
 
   "$@" || status=$?
 
-  if (( status != 0 )); then
-    printf 'EXIT CODE: %d\n' "$status"
-  fi
+  printf 'EXIT CODE: %d\n' "$status"
 
   return "$status"
 }

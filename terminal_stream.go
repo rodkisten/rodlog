@@ -112,7 +112,17 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 		if safe && len(part) <= 8192 && plainTerminalText(part) {
 			if label := terminalStepLabel(string(part)); label != "" {
 				if s.stepLabel != "" {
-					out.WriteString(s.finishSemanticStep())
+					result := s.finishSemanticStep()
+
+					if result != "" {
+						out.WriteString(result)
+
+						if strings.HasSuffix(result, "\r\n") {
+							out.WriteString("\r\n")
+						} else {
+							out.WriteString("\n")
+						}
+					}
 				}
 				s.stepExitKnown = false
 				s.stepLabel = label

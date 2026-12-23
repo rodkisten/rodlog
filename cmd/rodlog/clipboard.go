@@ -15,7 +15,7 @@ func clipboardMain(args []string) int {
 	if len(args) == 0 {
 		fmt.Fprintln(
 			os.Stderr,
-			"Usage: rodlog clipboard write [flags] [file]",
+			"Usage: rodlog clipboard <write|clean|doctor>",
 		)
 
 		return 2
@@ -24,6 +24,8 @@ func clipboardMain(args []string) int {
 	switch args[0] {
 	case "write":
 		return clipboardWrite(args[1:])
+	case "clean":
+		return clipboardClean(args[1:])
 	case "doctor":
 		return clipboardDoctor()
 	default:

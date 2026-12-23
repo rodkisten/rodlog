@@ -555,6 +555,7 @@ separator = "#7AA2F7"
 `
 
 func main() {
+	dispatchMulticall()
 
 	if len(os.Args) > 1 &&
 		os.Args[1] == "clipboard" {

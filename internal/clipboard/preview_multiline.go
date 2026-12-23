@@ -1,6 +1,7 @@
 package clipboard
 
 import (
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -113,13 +114,14 @@ func RenderPreview(
 
 	width = min(width, 1000)
 
-	preview := MultilinePreview(
+	preview := BuildPreview(
 		data,
-		min(max(1, width-1), limit),
+		max(1, width-1),
 		lines,
+		limit,
 	)
 
-	if preview == "" {
+	if preview.Total == 0 {
 		return ""
 	}
 
@@ -131,10 +133,28 @@ func RenderPreview(
 		Foreground(lipgloss.Color("#85858F")).
 		Faint(true)
 
-	rows := strings.Split(preview, "\n")
+	rows := strings.Split(preview.Text, "\n")
 
 	for i, row := range rows {
 		rows[i] = style.Render(row)
+	}
+
+	if preview.Remaining > 0 {
+		footer := fmt.Sprintf(
+			"(mais %d caracteres restantes)",
+			preview.Remaining,
+		)
+
+		footer = ansi.Truncate(
+			footer,
+			max(1, width-1),
+			"\u2026",
+		)
+
+		rows = append(
+			rows,
+			style.Render(footer),
+		)
 	}
 
 	return "\n" + dots + "\n\n" +

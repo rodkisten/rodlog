@@ -20,15 +20,17 @@ const (
 )
 
 type waitModel struct {
-	width        int
-	spinner      spinner.Model
-	theme        Theme
-	bytes        int
-	previewData  []byte
-	previewLimit int
-	previewLines int
-	decision     WaitDecision
-	done         bool
+	width         int
+	spinner       spinner.Model
+	theme         Theme
+	bytes         int
+	previewData   []byte
+	previewLimit  int
+	previewLines  int
+	previewCache  string
+	previewCached bool
+	decision      WaitDecision
+	done          bool
 }
 
 func newWaitModel(size int) waitModel {
@@ -59,6 +61,7 @@ func (m waitModel) Update(
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
+		m.refreshPreview()
 		return m, nil
 
 	case tea.KeyPressMsg:
@@ -88,15 +91,19 @@ func (m waitModel) View() tea.View {
 		return tea.NewView("")
 	}
 
-	prefix := RenderPreview(
-		m.previewData,
-		m.width,
-		m.previewLimit,
-		m.previewLines,
-	)
+	prefix := m.previewCache
+
+	if !m.previewCached {
+		prefix = RenderPreview(
+			m.previewData,
+			m.width,
+			m.previewLimit,
+			m.previewLines,
+		)
+	}
 
 	if prefix == "" {
-		prefix = "\\n"
+		prefix = "\n"
 	}
 
 	return tea.NewView(prefix + StatusPill{
@@ -153,6 +160,7 @@ func waitWithPreview(
 	model.previewData = data
 	model.previewLimit = limit
 	model.previewLines = lines
+	model.refreshPreview()
 
 	program := tea.NewProgram(
 		model,
@@ -285,7 +293,7 @@ func WritePreviewResult(
 	)
 
 	if prefix == "" {
-		prefix = "\\n"
+		prefix = "\n"
 	}
 
 	fmt.Fprintln(output, prefix+StatusPill{
@@ -294,4 +302,16 @@ func WritePreviewResult(
 		Width: width,
 		Size:  len(data),
 	}.Render())
+}
+
+// refreshPreview runs only on initialization and resize.
+func (m *waitModel) refreshPreview() {
+	m.previewCache = RenderPreview(
+		m.previewData,
+		m.width,
+		m.previewLimit,
+		m.previewLines,
+	)
+
+	m.previewCached = true
 }

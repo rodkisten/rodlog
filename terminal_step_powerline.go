@@ -142,7 +142,7 @@ func (s *TerminalStream) finishSemanticStep() string {
 
 	result := semanticStepResultWithColor(
 		label,
-		time.Since(s.stepStarted),
+		s.semanticStepDuration(),
 		s.stepExitCode,
 		s.stepExitKnown,
 		s.commandWidth(),

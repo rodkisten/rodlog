@@ -20,7 +20,21 @@ run() {
 
   printf '\n'
 
+  local started finished elapsed
+
+  started=$(date +%s%N)
+
   "$@" || status=$?
+
+  finished=$(date +%s%N)
+
+  elapsed=$((finished - started))
+
+  if (( elapsed < 0 )); then
+    elapsed=0
+  fi
+
+  printf 'RODLOG DURATION NS: %s\n' "$elapsed"
 
   printf 'EXIT CODE: %d\n' "$status"
 

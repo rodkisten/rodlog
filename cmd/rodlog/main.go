@@ -27,6 +27,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		switch args[0] {
 		case "sessions", "recover":
 			return runCaptureCLI(args[0], args[1:], stdout, stderr)
+		case "context":
+			return runProjectContext(args[1:], stdout, stderr)
 		case "terminal-filter":
 			return runTerminalFilter(args[1:], stdin, stdout)
 		case "orb":

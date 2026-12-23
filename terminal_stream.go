@@ -25,33 +25,35 @@ type TerminalStream struct {
 	stepProject      ProjectContext
 	Colors           SemanticColors
 	// Marker enables the session-scoped, invisible Zsh command protocol.
-	Marker             string
-	Width              func() int
-	GitRemote          string
-	NoCommitLinks      bool
-	commitBase         string
-	commitRemoteSeen   bool
-	NoColor            bool
-	NoPill             bool
-	active, enhanced   bool
-	gitSummary         gitTerminalSummary
-	sectionTool        Tool
-	sectionOrigin      ui.Origin
-	inGitDiff          bool
-	activityUnsafe     bool
-	stepLabel          string
-	stepStarted        time.Time
-	stepExitCode       int
-	stepExitKnown      bool
-	gitDiffFile        string
-	sectionTests       bool
-	tokenWarnings      int
-	pending            []byte
-	partial, alternate bool
-	styles             uint32
-	promptTail         [4]byte
-	state              byte
-	sequence           []byte
+	Marker                  string
+	Width                   func() int
+	GitRemote               string
+	NoCommitLinks           bool
+	commitBase              string
+	commitRemoteSeen        bool
+	NoColor                 bool
+	NoPill                  bool
+	active, enhanced        bool
+	gitSummary              gitTerminalSummary
+	sectionTool             Tool
+	sectionOrigin           ui.Origin
+	inGitDiff               bool
+	activityUnsafe          bool
+	stepLabel               string
+	stepStarted             time.Time
+	stepSourceDuration      time.Duration
+	stepSourceDurationKnown bool
+	stepExitCode            int
+	stepExitKnown           bool
+	gitDiffFile             string
+	sectionTests            bool
+	tokenWarnings           int
+	pending                 []byte
+	partial, alternate      bool
+	styles                  uint32
+	promptTail              [4]byte
+	state                   byte
+	sequence                []byte
 }
 
 // TransformChunk preserves read boundaries when partial output must be forwarded.
@@ -102,8 +104,19 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 				s.stepLabel = label
 				s.stepProject = s.resolveStepProject()
 				s.stepStarted = time.Now()
+				s.stepSourceDuration = 0
+				s.stepSourceDurationKnown = false
 			}
 
+			if duration, ok := parseSourceDuration(string(part)); ok {
+				if s.stepLabel != "" {
+					s.stepSourceDuration = duration
+					s.stepSourceDurationKnown = true
+				}
+				s.partial = !complete
+				chunk = chunk[n:]
+				continue
+			}
 			if s.stepLabel != "" {
 				if code, ok := semanticStepExit(string(part)); ok {
 					s.stepExitCode = code

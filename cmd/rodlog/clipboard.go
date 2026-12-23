@@ -115,6 +115,26 @@ func clipboardWrite(args []string) int {
 		"write sanitized content to stdout",
 	)
 
+	yes := flags.Bool(
+		"yes", false,
+		"copy without confirmation",
+	)
+
+	flags.BoolVar(
+		yes, "y", false,
+		"copy without confirmation",
+	)
+
+	wait := flags.Bool(
+		"wait", false,
+		"require interactive confirmation",
+	)
+
+	quiet := flags.Bool(
+		"quiet", false,
+		"disable clipboard feedback",
+	)
+
 	var command []string
 	options := args
 
@@ -163,6 +183,22 @@ func clipboardWrite(args []string) int {
 		return 2
 	}
 
+	if *yes && *wait {
+		fmt.Fprintln(
+			os.Stderr,
+			"clipboard: --yes and --wait conflict",
+		)
+		return 2
+	}
+
+	if *quiet && !*yes && !*printOnly {
+		fmt.Fprintln(
+			os.Stderr,
+			"clipboard: --quiet requires --yes",
+		)
+		return 2
+	}
+
 	opts := clipboard.DefaultOptions()
 	opts.MaxBytes = *maxBytes
 
@@ -175,9 +211,10 @@ func clipboardWrite(args []string) int {
 	code := 0
 
 	var backend clipboard.Backend
+	var terminal *os.File
 
 	if !*printOnly {
-		tty, err := clipboard.OpenTTY()
+		tty, err := clipboard.OpenInteractiveTTY()
 
 		if err != nil {
 			fmt.Fprintln(
@@ -189,6 +226,7 @@ func clipboardWrite(args []string) int {
 		}
 
 		defer tty.Close()
+		terminal = tty
 
 		backend = clipboard.OSC52{
 			Output:   tty,
@@ -260,7 +298,59 @@ func clipboardWrite(args []string) int {
 		if *printOnly {
 			_, err = os.Stdout.Write(data)
 		} else {
+
+			if !*yes {
+				// Reject oversized payloads before
+				// presenting a confirmation prompt.
+				if len(data) > *oscMax {
+					fmt.Fprintln(
+						os.Stderr,
+						"clipboard: OSC52 payload exceeds limit",
+					)
+
+					if code != 0 {
+						return code
+					}
+
+					return 1
+				}
+
+				decision, waitErr := clipboard.Wait(
+					terminal,
+					terminal,
+					len(data),
+				)
+
+				if waitErr != nil {
+					fmt.Fprintln(
+						os.Stderr,
+						"clipboard wait:", waitErr,
+					)
+
+					if code != 0 {
+						return code
+					}
+
+					return 1
+				}
+
+				if decision != clipboard.WaitConfirmed {
+					clipboard.WriteFeedback(
+						terminal,
+						false,
+						0,
+					)
+
+					if code != 0 {
+						return code
+					}
+
+					return 130
+				}
+			}
+
 			err = backend.Write(data)
+
 		}
 	}
 
@@ -277,12 +367,11 @@ func clipboardWrite(args []string) int {
 		return 1
 	}
 
-	if !*printOnly {
-		fmt.Fprintf(
-			os.Stderr,
-			"Clipboard: sent %d bytes via %s\n",
+	if !*printOnly && !*quiet {
+		clipboard.WriteFeedback(
+			terminal,
+			true,
 			len(data),
-			backend.Name(),
 		)
 	}
 

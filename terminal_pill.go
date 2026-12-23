@@ -15,6 +15,9 @@ func (s *TerminalStream) TransformChunk(chunk []byte) []byte {
 	}
 	begin := []byte("\x1b]777;rodlog;" + s.Marker + ";begin\x07")
 	end := []byte("\x1b]777;rodlog;" + s.Marker + ";end\x07")
+	contextPrefix := []byte(
+		"\x1b]777;rodlog;" + s.Marker + ";cwd;",
+	)
 	if len(s.pending) > 0 {
 		chunk = append(s.pending, chunk...)
 		s.pending = nil
@@ -22,8 +25,43 @@ func (s *TerminalStream) TransformChunk(chunk []byte) []byte {
 	var out bytes.Buffer
 	for len(chunk) > 0 {
 		i, j := bytes.Index(chunk, begin), bytes.Index(chunk, end)
+		k := bytes.Index(chunk, contextPrefix)
+
+		if k >= 0 &&
+			(i < 0 || k < i) &&
+			(j < 0 || k < j) {
+
+			out.Write(s.transformOutput(chunk[:k]))
+
+			frame := chunk[k:]
+			payload := frame[len(contextPrefix):]
+			stop := bytes.IndexByte(payload, 7)
+
+			if stop < 0 {
+				if len(payload) <= maxContextPayload {
+					s.pending = bytes.Clone(frame)
+					break
+				}
+
+				out.Write(s.transformOutput(frame[:1]))
+				chunk = frame[1:]
+				continue
+			}
+
+			if stop <= maxContextPayload {
+				s.applyContextEvent(string(payload[:stop]))
+			}
+
+			chunk = payload[stop+1:]
+			continue
+		}
+
 		if i < 0 && j < 0 {
-			keep := max(markerSuffix(chunk, begin), markerSuffix(chunk, end))
+			keep := max(
+				markerSuffix(chunk, begin),
+				markerSuffix(chunk, end),
+				markerSuffix(chunk, contextPrefix),
+			)
 			out.Write(s.transformOutput(chunk[:len(chunk)-keep]))
 			s.pending = bytes.Clone(chunk[len(chunk)-keep:])
 			break

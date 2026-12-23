@@ -2,6 +2,9 @@
 # Source this file before using section and run.
 
 section() {
+  if command -v rodlog_context >/dev/null 2>&1; then
+    rodlog_context
+  fi
   printf '\n=== %s ===\n' "$*"
 }
 

@@ -108,6 +108,13 @@ func Wait(
 		tea.WithOutput(output),
 	)
 
+	if err := discardPendingInput(input); err != nil {
+		return WaitCancelled, fmt.Errorf(
+			"unable to clear pending terminal input: %w",
+			err,
+		)
+	}
+
 	result, err := program.Run()
 
 	if err != nil {

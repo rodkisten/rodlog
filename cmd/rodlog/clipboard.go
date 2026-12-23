@@ -69,7 +69,7 @@ func clipboardDoctor() int {
 	fmt.Println("BACKEND: osc52")
 	fmt.Println("REMOTE_SUPPORT: unverified")
 	fmt.Println("LOCAL_LIMIT: 10485760")
-	fmt.Println("OSC52_LIMIT: 65536")
+	fmt.Println("OSC52_LIMIT:", clipboard.DefaultOSCMaxBytes)
 
 	return 0
 }

@@ -18,5 +18,14 @@ if [[ ${RODLOG_TERMINAL_ACTIVE:-} == 1 ]]; then
     source "$_rodlog_env_dir/rodlog-step.sh"
   fi
 
+  if [[ -r $_rodlog_env_dir/rodlog-directory.sh ]]; then
+    source "$_rodlog_env_dir/rodlog-directory.sh"
+  fi
+
+  if [[ ${RODLOG_CUSTOM_HEADINGS:-1} == 1 ]] &&
+     [[ -r $_rodlog_env_dir/rodlog-heading.sh ]]; then
+    source "$_rodlog_env_dir/rodlog-heading.sh"
+  fi
+
   unset _rodlog_env_dir
 fi

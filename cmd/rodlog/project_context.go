@@ -55,7 +55,7 @@ func runProjectContext(
 
 		fmt.Fprintf(
 			stdout,
-			"%s|%s|%s|%s\\n",
+			"%s|%s|%s|%s\n",
 			project,
 			workspace,
 			color,

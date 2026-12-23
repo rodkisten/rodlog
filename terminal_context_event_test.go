@@ -2,6 +2,7 @@ package rodlog
 
 import (
 	"encoding/base64"
+	"github.com/charmbracelet/x/ansi"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -90,11 +91,32 @@ func TestContextEventProjectSwitch(t *testing.T) {
 			[]byte("=== BUILD ===\n"),
 		))
 
-		expected := strings.ToUpper(name) +
-			" \u00B7 BUILD"
+		plain := ansi.Strip(got)
+		expected := strings.ToUpper(name)
 
-		if !strings.Contains(got, expected) {
-			t.Fatalf("missing %q: %q", expected, got)
+		if !strings.Contains(
+			plain,
+			" "+expected+" ",
+		) {
+			t.Fatalf(
+				"missing project badge %q: %q",
+				expected,
+				plain,
+			)
+		}
+
+		if !strings.Contains(plain, " BUILD ") {
+			t.Fatalf(
+				"missing step title: %q",
+				plain,
+			)
+		}
+
+		if !strings.Contains(plain, "\uE0B0") {
+			t.Fatalf(
+				"missing Powerline boundary: %q",
+				plain,
+			)
 		}
 	}
 }

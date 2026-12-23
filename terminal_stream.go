@@ -144,7 +144,7 @@ func (s *TerminalStream) transformOutput(chunk []byte) []byte {
 			}
 			if s.stepProject.Name != "" &&
 				terminalStepLabel(string(part)) != "" {
-				if heading := s.projectStepHeading(string(part)); heading != "" {
+				if heading := s.contextualStepHeading(string(part)); heading != "" {
 					colored = heading
 				}
 			}

@@ -11,19 +11,21 @@ import (
 )
 
 type fileConfig struct {
-	Palette rodlog.NamedPalette `toml:"palette"`
-	Mode      string                 `toml:"mode"`
-	Tool      string                 `toml:"tool"`
-	Color     string                 `toml:"color"`
-	Output    string                 `toml:"output"`
-	Theme     string                 `toml:"theme"`
-	Symbols   string                 `toml:"symbols"`
-	Detail    string                 `toml:"detail"`
-	CardWidth int                    `toml:"card_width"`
-	Semantic  rodlog.SemanticColors  `toml:"semantic"`
-	Highlight rodlog.HighlightColors `toml:"highlight"`
-	Icons     rodlog.DiagnosticIcons `toml:"icons"`
-	Syntax    rodlog.SyntaxTheme     `toml:"syntax"`
+	Project   rodlog.ProjectConfig              `toml:"project"`
+	Projects  map[string]rodlog.ProjectOverride `toml:"projects"`
+	Palette   rodlog.NamedPalette               `toml:"palette"`
+	Mode      string                            `toml:"mode"`
+	Tool      string                            `toml:"tool"`
+	Color     string                            `toml:"color"`
+	Output    string                            `toml:"output"`
+	Theme     string                            `toml:"theme"`
+	Symbols   string                            `toml:"symbols"`
+	Detail    string                            `toml:"detail"`
+	CardWidth int                               `toml:"card_width"`
+	Semantic  rodlog.SemanticColors             `toml:"semantic"`
+	Highlight rodlog.HighlightColors            `toml:"highlight"`
+	Icons     rodlog.DiagnosticIcons            `toml:"icons"`
+	Syntax    rodlog.SyntaxTheme                `toml:"syntax"`
 	Docker    struct {
 		Separator string              `toml:"separator"`
 		Colors    rodlog.DockerColors `toml:"colors"`

@@ -35,3 +35,27 @@ ARG = "keyword"
 [docker.tokens]
 error_code = '\b(?:ERESOLVE|ENOENT|EACCES|EPERM)\b'
 path = '(?:/[[:alnum:]_.-]+)+'
+
+
+# Repository-aware custom steps.
+[project]
+enabled = true
+roots = ["~/code"]
+prefix_steps = true
+auto_theme = true
+
+[projects.orb]
+color = "#805AD5"
+
+[projects.jardim]
+color = "#D97736"
+
+[projects.mosaico]
+color = "#0891B2"
+
+[projects.rodlog]
+color = "#64748B"
+
+[projects.userscripts-cf]
+label = "X3"
+color = "#DB2777"

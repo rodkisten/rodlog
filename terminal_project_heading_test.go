@@ -73,3 +73,15 @@ func TestProjectHeadingCRLF(t *testing.T) {
 		t.Fatal("CRLF not preserved")
 	}
 }
+
+func TestProjectHeadingCompact(t *testing.T) {
+	got := renderProjectHeading(
+		"JARDIM \u00B7 BUILD",
+		"82;107;194",
+		80,
+	)
+
+	if strings.Contains(got, strings.Repeat(" ", 10)) {
+		t.Fatal("unexpected excessive padding")
+	}
+}

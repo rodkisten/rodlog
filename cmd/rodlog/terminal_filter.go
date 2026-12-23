@@ -50,7 +50,7 @@ func runTerminalFilter(args []string, stdin io.Reader, stdout io.Writer) int {
 		Marker:           marker,
 		NoColor:          raw,
 		NoPill:           os.Getenv("RODLOG_TERMINAL_PILL") == "0",
-		Width:            func() int { return terminalColumns(stdout) },
+		Width:            func() int { return terminalFilterColumns(stdout) },
 	}
 	copyStream := stream.Copy
 	if os.Getenv("RODLOG_TERMINAL_ACTIVITY") != "0" && marker != "" && !raw {

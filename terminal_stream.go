@@ -20,6 +20,8 @@ import (
 // Incomplete lines, control sequences and alternate screens remain lossless.
 // It never delays a prompt while waiting for a newline.
 type TerminalStream struct {
+	recallExitCode  int
+	recallExitKnown bool
 
 	// Recall is optional and session-local.
 	// A nil value preserves the original transport.
@@ -246,6 +248,11 @@ func (s *TerminalStream) finishCSI(final byte) {
 		for _, mode := range strings.Split(params[1:], ";") {
 			if mode == "47" || mode == "1047" || mode == "1049" {
 				s.alternate = final == 'h'
+
+				if s.alternate && s.Recall != nil {
+					s.Recall.Exclude()
+				}
+
 			}
 		}
 	}

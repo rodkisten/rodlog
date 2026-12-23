@@ -14,6 +14,11 @@ _rodlog_zsh_init() {
   (( $+commands[rodlog] )) || return 0
 
   local directory=${1:A:h}
+
+  if [[ -r "$directory/rodlog-recall.zsh" ]]; then
+    source "$directory/rodlog-recall.zsh"
+  fi
+
   if [[ -r "$directory/rodlog-context.sh" ]]; then
     source "$directory/rodlog-context.sh"
   fi
@@ -54,13 +59,30 @@ _rodlog_zsh_init() {
 
 # These OSC boundaries are consumed by the active session filter, not printed.
 _rodlog_terminal_begin() {
+  local command_text=${1:-}
+
   printf '\033]777;rodlog;%s;begin\007' "$RODLOG_TERMINAL_MARKER"
+
+  if (( $+functions[_rodlog_recall_excluded] )); then
+    if _rodlog_recall_excluded "$command_text"; then
+      _rodlog_recall_event exclude
+    fi
+  fi
+
   if (( $+functions[rodlog_context] )); then
     rodlog_context
   fi
 }
 _rodlog_terminal_end() {
+
+  local command_status=$?
+
+  if (( $+functions[_rodlog_recall_event] )); then
+    _rodlog_recall_event "exit:$command_status"
+  fi
+
   printf '\033]777;rodlog;%s;end\007' "$RODLOG_TERMINAL_MARKER"
+  return 0
 }
 
 _rodlog_zsh_init "${(%):-%x}"

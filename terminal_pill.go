@@ -81,13 +81,7 @@ func (s *TerminalStream) TransformChunk(chunk []byte) []byte {
 				out.WriteString(s.commandPill())
 			}
 		}
-		if s.Recall != nil {
-			if isBegin {
-				s.Recall.Begin(false)
-			} else if s.active {
-				s.Recall.End(0, false)
-			}
-		}
+		s.recallBoundary(isBegin)
 
 		s.active, s.enhanced = isBegin, false
 		s.sectionOrigin = ""

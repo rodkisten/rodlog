@@ -37,6 +37,11 @@ func decodeContextDirectory(payload string) (string, bool) {
 }
 
 func (s *TerminalStream) applyContextEvent(payload string) {
+
+	if s.applyRecallEvent(payload) {
+		return
+	}
+
 	if strings.HasPrefix(
 		payload,
 		stepResultEventPrefix,

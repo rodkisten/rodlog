@@ -1,13 +1,11 @@
 package clipboard
 
 import (
-	"fmt"
 	"os"
 	"strconv"
 	"strings"
 	"unicode"
 
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -108,55 +106,33 @@ func RenderPreview(
 	limit int,
 	lines int,
 ) string {
-	if width <= 0 {
-		width = 58
-	}
+	return RenderPreviewWithMetadata(
+		data,
+		width,
+		limit,
+		lines,
+		nil,
+	)
+}
 
-	width = min(width, 1000)
-
+func RenderPreviewWithMetadata(
+	data []byte,
+	width int,
+	limit int,
+	lines int,
+	metadata []string,
+) string {
 	preview := BuildPreview(
 		data,
-		max(1, width-1),
+		previewCardContentWidth(width),
 		lines,
 		limit,
 	)
 
-	if preview.Total == 0 {
-		return ""
-	}
-
-	dots := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("#555563")).
-		Render(strings.Repeat("\u00B7", width-1))
-
-	style := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("#85858F")).
-		Faint(true)
-
-	rows := strings.Split(preview.Text, "\n")
-
-	for i, row := range rows {
-		rows[i] = style.Render(row)
-	}
-
-	if preview.Remaining > 0 {
-		footer := fmt.Sprintf(
-			"(mais %d caracteres restantes)",
-			preview.Remaining,
-		)
-
-		footer = ansi.Truncate(
-			footer,
-			max(1, width-1),
-			"\u2026",
-		)
-
-		rows = append(
-			rows,
-			style.Render(footer),
-		)
-	}
-
-	return "\n" + dots + "\n\n" +
-		strings.Join(rows, "\n") + "\n\n"
+	return PreviewCard{
+		Width:    width,
+		Title:    "Output preview",
+		Budget:   preview,
+		Metadata: metadata,
+	}.Render()
 }

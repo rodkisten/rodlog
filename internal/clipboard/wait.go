@@ -20,17 +20,18 @@ const (
 )
 
 type waitModel struct {
-	width         int
-	spinner       spinner.Model
-	theme         Theme
-	bytes         int
-	previewData   []byte
-	previewLimit  int
-	previewLines  int
-	previewCache  string
-	previewCached bool
-	decision      WaitDecision
-	done          bool
+	previewMetadata []string
+	width           int
+	spinner         spinner.Model
+	theme           Theme
+	bytes           int
+	previewData     []byte
+	previewLimit    int
+	previewLines    int
+	previewCache    string
+	previewCached   bool
+	decision        WaitDecision
+	done            bool
 }
 
 func newWaitModel(size int) waitModel {
@@ -94,11 +95,12 @@ func (m waitModel) View() tea.View {
 	prefix := m.previewCache
 
 	if !m.previewCached {
-		prefix = RenderPreview(
+		prefix = RenderPreviewWithMetadata(
 			m.previewData,
 			m.width,
 			m.previewLimit,
 			m.previewLines,
+			m.previewMetadata,
 		)
 	}
 
@@ -147,6 +149,24 @@ func WaitWithPreview(
 	)
 }
 
+func WaitWithPayload(
+	input io.Reader,
+	output io.Writer,
+	payload PreparedPayload,
+	limit int,
+	lines int,
+) (WaitDecision, error) {
+	return waitWithMetadata(
+		input,
+		output,
+		len(payload.Data),
+		payload.Data,
+		limit,
+		lines,
+		payload.PreviewMetadata(),
+	)
+}
+
 func waitWithPreview(
 	input io.Reader,
 	output io.Writer,
@@ -155,11 +175,32 @@ func waitWithPreview(
 	limit int,
 	lines int,
 ) (WaitDecision, error) {
+	return waitWithMetadata(
+		input,
+		output,
+		size,
+		data,
+		limit,
+		lines,
+		nil,
+	)
+}
+
+func waitWithMetadata(
+	input io.Reader,
+	output io.Writer,
+	size int,
+	data []byte,
+	limit int,
+	lines int,
+	metadata []string,
+) (WaitDecision, error) {
 	model := newWaitModel(size)
 	model.width = terminalWidth(output)
 	model.previewData = data
 	model.previewLimit = limit
 	model.previewLines = lines
+	model.previewMetadata = metadata
 	model.refreshPreview()
 
 	program := tea.NewProgram(
@@ -276,6 +317,23 @@ func WriteCopied(
 
 // WritePreviewResult redraws the final preview and status
 // after Bubble Tea has removed its interactive view.
+func WritePayloadResult(
+	output io.Writer,
+	state PillState,
+	payload PreparedPayload,
+	limit int,
+	lines int,
+) {
+	writePreviewResult(
+		output,
+		state,
+		payload.Data,
+		limit,
+		lines,
+		payload.PreviewMetadata(),
+	)
+}
+
 func WritePreviewResult(
 	output io.Writer,
 	state PillState,
@@ -283,13 +341,32 @@ func WritePreviewResult(
 	limit int,
 	lines int,
 ) {
+	writePreviewResult(
+		output,
+		state,
+		data,
+		limit,
+		lines,
+		nil,
+	)
+}
+
+func writePreviewResult(
+	output io.Writer,
+	state PillState,
+	data []byte,
+	limit int,
+	lines int,
+	metadata []string,
+) {
 	width := terminalWidth(output)
 
-	prefix := RenderPreview(
+	prefix := RenderPreviewWithMetadata(
 		data,
 		width,
 		limit,
 		lines,
+		metadata,
 	)
 
 	if prefix == "" {
@@ -306,11 +383,12 @@ func WritePreviewResult(
 
 // refreshPreview runs only on initialization and resize.
 func (m *waitModel) refreshPreview() {
-	m.previewCache = RenderPreview(
+	m.previewCache = RenderPreviewWithMetadata(
 		m.previewData,
 		m.width,
 		m.previewLimit,
 		m.previewLines,
+		m.previewMetadata,
 	)
 
 	m.previewCached = true

@@ -82,6 +82,32 @@ func clipboardWrite(args []string) int {
 
 	flags.SetOutput(os.Stderr)
 
+	payloadPolicy := clipboard.DefaultPayloadPolicy()
+
+	maxChars := flags.Int(
+		"max-chars",
+		payloadPolicy.MaxChars,
+		"maximum copied characters including footer",
+	)
+
+	entire := flags.Bool(
+		"entire",
+		payloadPolicy.Entire,
+		"copy entire output",
+	)
+
+	noFooter := flags.Bool(
+		"no-truncation-footer",
+		!payloadPolicy.Footer,
+		"omit truncation footer",
+	)
+
+	printPayload := flags.Bool(
+		"print-payload",
+		false,
+		"print prepared clipboard payload",
+	)
+
 	raw := flags.Bool(
 		"raw", false,
 		"preserve all input bytes",
@@ -139,7 +165,7 @@ func clipboardWrite(args []string) int {
 	previewLimit := flags.Int(
 		"preview-limit",
 		clipboard.PreviewLimit(),
-		"maximum clipboard preview columns; zero disables",
+		"maximum total preview characters; zero disables",
 	)
 
 	previewLines := flags.Int(
@@ -184,6 +210,18 @@ func clipboardWrite(args []string) int {
 			return 0
 		}
 
+		return 2
+	}
+
+	if *printPayload {
+		*printOnly = true
+	}
+
+	if *maxChars <= 0 {
+		fmt.Fprintln(
+			os.Stderr,
+			"clipboard: max-chars must be positive",
+		)
 		return 2
 	}
 
@@ -407,6 +445,24 @@ func clipboardWrite(args []string) int {
 
 	data, err := clipboard.Read(src, opts)
 
+	var preparedPayload clipboard.PreparedPayload
+
+	if err == nil && (!*printOnly || *printPayload) {
+		payloadPolicy.MaxChars = *maxChars
+		payloadPolicy.MaxBytes = *oscMax
+		payloadPolicy.Entire = *entire || *raw
+		payloadPolicy.Footer = !*noFooter
+
+		preparedPayload, err = clipboard.PreparePayload(
+			data,
+			payloadPolicy,
+		)
+
+		if err == nil {
+			data = preparedPayload.Data
+		}
+	}
+
 	if err == nil {
 		if *printOnly {
 			_, err = os.Stdout.Write(data)
@@ -428,10 +484,10 @@ func clipboardWrite(args []string) int {
 					return 1
 				}
 
-				decision, waitErr := clipboard.WaitWithPreview(
+				decision, waitErr := clipboard.WaitWithPayload(
 					terminal,
 					terminal,
-					data,
+					preparedPayload,
 					*previewLimit,
 					*previewLines,
 				)
@@ -456,10 +512,10 @@ func clipboardWrite(args []string) int {
 				}
 
 				if decision != clipboard.WaitConfirmed {
-					clipboard.WritePreviewResult(
+					clipboard.WritePayloadResult(
 						terminal,
 						clipboard.PillCancelled,
-						data,
+						preparedPayload,
 						*previewLimit,
 						*previewLines,
 					)
@@ -499,10 +555,10 @@ func clipboardWrite(args []string) int {
 	}
 
 	if !*printOnly && !*quiet {
-		clipboard.WritePreviewResult(
+		clipboard.WritePayloadResult(
 			terminal,
 			clipboard.PillSuccess,
-			data,
+			preparedPayload,
 			*previewLimit,
 			*previewLines,
 		)

@@ -88,12 +88,34 @@ func TestMultilinePreviewLayout(t *testing.T) {
 		),
 	)
 
-	want := "\n" +
-		strings.Repeat("\u00B7", 57) +
-		"\n\none\ntwo\n\n"
+	for _, expected := range []string{
+		"Output preview",
+		"\u256D",
+		"\u256F",
+		"\u00B7",
+		"one",
+		"two",
+	} {
+		if !strings.Contains(got, expected) {
+			t.Fatalf(
+				"missing %q in card: %q",
+				expected,
+				got,
+			)
+		}
+	}
 
-	if got != want {
-		t.Fatalf("unexpected layout: %q", got)
+	for _, row := range strings.Split(got, "\n") {
+		if row == "" {
+			continue
+		}
+
+		if ansi.StringWidth(row) != 57 {
+			t.Fatalf(
+				"unexpected card width: %q",
+				row,
+			)
+		}
 	}
 }
 
@@ -107,7 +129,12 @@ func TestMultilinePreviewBeforeConfirmation(t *testing.T) {
 
 	got := ansi.Strip(model.View().Content)
 
-	preview := strings.Index(got, "first\nsecond")
+	preview := strings.Index(got, "first")
+	second := strings.Index(got, "second")
+
+	if preview < 0 || second <= preview {
+		t.Fatalf("missing preview rows: %q", got)
+	}
 	confirmation := strings.Index(got, "Enter to copy")
 
 	if preview < 0 ||
@@ -130,7 +157,12 @@ func TestMultilinePreviewFinalResult(t *testing.T) {
 
 	got := ansi.Strip(output.String())
 
-	preview := strings.Index(got, "first\nsecond")
+	preview := strings.Index(got, "first")
+	second := strings.Index(got, "second")
+
+	if preview < 0 || second <= preview {
+		t.Fatalf("missing preview rows: %q", got)
+	}
 	status := strings.Index(got, "Copied")
 
 	if preview < 0 || status <= preview {

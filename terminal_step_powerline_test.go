@@ -63,7 +63,7 @@ func TestSemanticStepPowerline(t *testing.T) {
 		)
 
 		for _, expected := range []string{
-			"BUILD", "3.0s", "\ue0b0", "\ue0b4", tc.expected,
+			"BUILD", "3s", "\ue0b0", "\ue0b4", tc.expected,
 		} {
 			if !strings.Contains(got, expected) {
 				t.Fatalf("Missing %q in %q", expected, got)

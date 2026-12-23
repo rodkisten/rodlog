@@ -87,7 +87,7 @@ func semanticStepResultWithColor(
 		"53;56;62",
 	)
 
-	duration := fmt.Sprintf(" \U000f0954 %.1fs ", elapsed.Seconds())
+	duration := fmt.Sprintf(" \U000f0954 %s ", formatTerminalDuration(elapsed))
 	status := " \u2014 "
 	statusColor := neutral
 

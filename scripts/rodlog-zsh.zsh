@@ -87,3 +87,15 @@ _rodlog_terminal_end() {
 
 _rodlog_zsh_init "${(%):-%x}"
 unfunction _rodlog_zsh_init
+
+
+# Rodlog recall prompt policy.
+# Keep partial-line prompt padding out of captured output.
+# Apply outside emulate -L so the option survives initialization.
+if [[ -o interactive &&
+      ${RODLOG_TERMINAL_ACTIVE:-0} == 1 &&
+      ${RODLOG_RECALL:-1} != 0 &&
+      -n ${RODLOG_RECALL_SOCKET:-} ]]; then
+  unsetopt PROMPT_SP
+  PROMPT_EOL_MARK=''
+fi

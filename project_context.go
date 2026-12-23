@@ -40,6 +40,21 @@ var projectColors = []string{
 }
 
 func ProjectColor(name string) string {
+	switch strings.ToLower(name) {
+	case "orb":
+		return "#805AD5"
+	case "jardim":
+		return "#D97736"
+	case "mosaico":
+		return "#0891B2"
+	case "userscripts-cf", "x3":
+		return "#DB2777"
+	case "rodlog":
+		return "#64748B"
+	case "rodtui":
+		return "#059669"
+	}
+
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(strings.ToLower(name)))
 

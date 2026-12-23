@@ -85,7 +85,7 @@ func (m waitModel) View() tea.View {
 		return tea.NewView("")
 	}
 
-	return tea.NewView(StatusPill{
+	return tea.NewView("\n" + StatusPill{
 		Theme:   m.theme,
 		State:   PillWaiting,
 		Width:   m.width,
@@ -164,11 +164,12 @@ func WriteStatus(
 	state PillState,
 	size int,
 ) {
-	fmt.Fprintln(output, StatusPill{
-		Theme: ResolveTheme(),
-		State: state,
-		Width: terminalWidth(output),
-		Size:  size,
+	fmt.Fprintln(output, "\n"+StatusPill{
+		Theme:   ResolveTheme(),
+		State:   state,
+		Width:   terminalWidth(output),
+		Size:    size,
+		Preview: "Payload sent successfully",
 	}.Render())
 }
 
@@ -184,4 +185,24 @@ func WriteFeedback(
 	}
 
 	WriteStatus(output, state, size)
+}
+
+func WriteCopied(
+	output io.Writer,
+	data []byte,
+	limit int,
+) {
+	width := terminalWidth(output)
+
+	if limit > width {
+		limit = width
+	}
+
+	fmt.Fprintln(output, "\n"+StatusPill{
+		Theme:   ResolveTheme(),
+		State:   PillSuccess,
+		Width:   width,
+		Size:    len(data),
+		Preview: Preview(data, limit),
+	}.Render())
 }

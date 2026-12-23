@@ -19,6 +19,8 @@ const (
 )
 
 type StatusPill struct {
+	Preview string
+
 	Theme   Theme
 	State   PillState
 	Width   int
@@ -133,6 +135,10 @@ func (p StatusPill) Render() string {
 	fg, bg := p.palette()
 	label, detail := p.content()
 
+	if p.State == PillSuccess {
+		detail = p.Preview
+	}
+
 	if width < 8 {
 		return ansi.Truncate(label, width, "")
 	}
@@ -189,7 +195,12 @@ func (p StatusPill) Render() string {
 	) +
 		lipgloss.NewStyle().
 			Foreground(lipgloss.Color("#85858F")).
+			Faint(true).
 			Render(detail)
+
+	if detail == "" {
+		return line
+	}
 
 	return line + "\n" + subtitle
 }

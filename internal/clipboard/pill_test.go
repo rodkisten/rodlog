@@ -18,10 +18,11 @@ func TestStatusPillWidth(t *testing.T) {
 			PillError,
 		} {
 			pill := StatusPill{
-				Theme: ResolveTheme(),
-				State: state,
-				Width: width,
-				Size:  2418,
+				Theme:   ResolveTheme(),
+				State:   state,
+				Width:   width,
+				Size:    2418,
+				Preview: "Sample preview",
 			}
 
 			lines := strings.Split(

@@ -135,6 +135,12 @@ func clipboardWrite(args []string) int {
 		"disable clipboard feedback",
 	)
 
+	previewLimit := flags.Int(
+		"preview-limit",
+		clipboard.PreviewLimit(),
+		"maximum clipboard preview columns; zero disables",
+	)
+
 	var command []string
 	options := args
 
@@ -161,6 +167,15 @@ func clipboardWrite(args []string) int {
 			return 0
 		}
 
+		return 2
+	}
+
+	if *previewLimit < 0 ||
+		*previewLimit > clipboard.MaxPreviewLimit {
+		fmt.Fprintln(
+			os.Stderr,
+			"clipboard: invalid preview limit",
+		)
 		return 2
 	}
 
@@ -382,10 +397,10 @@ func clipboardWrite(args []string) int {
 	}
 
 	if !*printOnly && !*quiet {
-		clipboard.WriteFeedback(
+		clipboard.WriteCopied(
 			terminal,
-			true,
-			len(data),
+			data,
+			*previewLimit,
 		)
 	}
 

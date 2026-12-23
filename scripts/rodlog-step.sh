@@ -37,8 +37,8 @@ run() {
   if command -v _rodlog_step_result >/dev/null 2>&1; then
     _rodlog_step_result "$elapsed" "$status"
   else
-    builtin printf 'RODLOG DURATION NS: %s\\n' "$elapsed"
-    builtin printf 'EXIT CODE: %d\\n' "$status"
+    builtin printf 'RODLOG DURATION NS: %s\n' "$elapsed"
+    builtin printf 'EXIT CODE: %d\n' "$status"
   fi
 
   return "$status"

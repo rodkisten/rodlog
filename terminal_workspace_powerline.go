@@ -30,25 +30,13 @@ func renderWorkspaceHeading(
 	muted string,
 	width int,
 ) string {
-	prefixWidth := runewidth.StringWidth(project) +
-		runewidth.StringWidth(workspace) + 7
-
-	available := width - prefixWidth - 1
-
-	if available < 8 || width > 1000 {
-		return renderProjectHeading(
-			project+" / "+workspace+" | "+label,
-			color,
-			width,
-		)
-	}
-
-	return workspacePowerlinePrefix(
-		project, workspace, color, muted,
-	) + " " + renderProjectHeading(
+	return renderContextualBadge(
+		project,
+		workspace,
 		label,
-		"48;52;66",
-		available,
+		color,
+		muted,
+		width,
 	)
 }
 

@@ -149,7 +149,7 @@ func (s *TerminalStream) finishSemanticStep() string {
 		s.stepProject.Color,
 	)
 
-	if rendered, ok := s.workspaceStepResult(label); ok {
+	if rendered, ok := s.contextualStepResult(); ok {
 		result = rendered
 	}
 

@@ -1,6 +1,7 @@
 package rodlog
 
 import (
+	"github.com/charmbracelet/x/ansi"
 	"os"
 	"path/filepath"
 	"strings"
@@ -148,8 +149,36 @@ func TestProjectStepCompletion(t *testing.T) {
 
 	got := stream.finishSemanticStep()
 
-	if !strings.Contains(got, "ORB · BUILD") {
-		t.Fatalf("missing project prefix: %q", got)
+	plain := ansi.Strip(got)
+
+	for _, expected := range []string{
+		" ORB ",
+		" BUILD ",
+		"\uE0B0",
+	} {
+		if !strings.Contains(plain, expected) {
+			t.Fatalf(
+				"missing contextual segment %q: %q",
+				expected,
+				plain,
+			)
+		}
+	}
+
+	if strings.Count(plain, "\uE0B6") != 1 ||
+		strings.Count(plain, "\uE0B4") != 1 {
+		t.Fatalf(
+			"expected continuous powerline: %q",
+			plain,
+		)
+	}
+
+	if !strings.Contains(got, "48;2;128;90;213") {
+		t.Fatal("missing project badge color")
+	}
+
+	if !strings.Contains(got, "48;2;53;56;62") {
+		t.Fatal("missing graphite step body")
 	}
 
 	if stream.stepProject.Name != "" {

@@ -61,11 +61,10 @@ _rodlog_zsh_init() {
 _rodlog_terminal_begin() {
   local command_text=${1:-}
 
-  [[ -t 1 && -t 2 &&
-     ${RODLOG_MACHINE_OUTPUT:-0} != 1 ]] || return 0
-  (( ZSH_SUBSHELL == 0 )) || return 0
+  (( $+functions[_rodlog_emit] )) || return 0
+  _rodlog_metadata_allowed || return 0
 
-  printf '\033]777;rodlog;%s;begin\007' "$RODLOG_TERMINAL_MARKER"
+  _rodlog_emit begin
 
   if (( $+functions[_rodlog_recall_excluded] )); then
     if _rodlog_recall_excluded "$command_text"; then
@@ -76,19 +75,20 @@ _rodlog_terminal_begin() {
   if (( $+functions[rodlog_context] )); then
     rodlog_context
   fi
+
+  return 0
 }
 _rodlog_terminal_end() {
-
   local command_status=$?
-  [[ -t 1 && -t 2 &&
-     ${RODLOG_MACHINE_OUTPUT:-0} != 1 ]] || return 0
-  (( ZSH_SUBSHELL == 0 )) || return 0
+
+  (( $+functions[_rodlog_emit] )) || return 0
+  _rodlog_metadata_allowed || return 0
 
   if (( $+functions[_rodlog_recall_event] )); then
     _rodlog_recall_event "exit:$command_status"
   fi
 
-  printf '\033]777;rodlog;%s;end\007' "$RODLOG_TERMINAL_MARKER"
+  _rodlog_emit end
   return 0
 }
 

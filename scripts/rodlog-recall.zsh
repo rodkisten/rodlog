@@ -2,14 +2,8 @@
 # Never evaluate command text.
 
 _rodlog_recall_event() {
-  [[ -t 1 && -t 2 &&
-     ${RODLOG_MACHINE_OUTPUT:-0} != 1 ]] || return 0
-  (( ZSH_SUBSHELL == 0 )) || return 0
-  [[ -n ${RODLOG_TERMINAL_MARKER:-} ]] ||
-    return 0
-
-  printf '\033]777;rodlog;%s;cwd;recall:%s\007' \
-    "$RODLOG_TERMINAL_MARKER" "$1"
+  (( $+functions[_rodlog_emit] )) || return 0
+  _rodlog_emit cwd "recall:$1"
 }
 
 _rodlog_recall_excluded() {

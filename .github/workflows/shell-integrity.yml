@@ -55,3 +55,9 @@ jobs:
 
       - name: PTY and exit status regression
         run: python3 scripts/test-shell-pty.py
+
+      - name: Centralized metadata emitter
+        run: python3 scripts/test-metadata-emitter.py
+
+      - name: Project context isolation
+        run: bash scripts/test-project-context.sh

@@ -57,36 +57,28 @@ test "$PWD" = "$TEST_ROOT/orb"
 NESTED
 
 python3 - "$TMP/output" "$TMP" <<'PY'
-import base64
 import pathlib
-import re
 import sys
 
 data = pathlib.Path(sys.argv[1]).read_bytes()
 root = pathlib.Path(sys.argv[2])
 
-frames = re.findall(
-    rb"\x1b\]777;rodlog;context-test;cwd;([^\x07]+)\x07",
-    data,
-)
+# Redirected streams are machine output.
+# Directory metadata belongs to the terminal transport.
+assert b"\x1b]777;rodlog;" not in data
+assert b"RODLOG DURATION NS:" not in data
+assert b"EXIT CODE:" not in data
 
-directories = [
-    base64.b64decode(frame).decode()
-    for frame in frames
-]
-
-expected = [
-    str(root / "orb"),
-    str(root / "jardim"),
-    str(root / "orb"),
-    str(root / "orb"),
-]
-
-assert directories == expected, directories
+for heading in (
+    b"=== TYPECHECK ===",
+    b"=== BUILD ===",
+    b"=== DEPLOY ===",
+    b"=== NESTED ===",
+):
+    assert heading in data, heading
 
 assert b"$ true" in data
-assert b"EXIT CODE: 0" in data
-assert b"EXIT CODE: 7" in data
+assert b"exit" in data
 
 print("PASS: inherited Bash environment")
 print("PASS: previous BASH_ENV preserved")

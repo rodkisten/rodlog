@@ -22,9 +22,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          go mod tidy
-          git diff -- go.mod go.sum
-          git diff --exit-code -- go.mod go.sum
+          bash scripts/check-go-mod.sh
       - name: Build rodlog
         run: go build -o "$RUNNER_TEMP/rodlog" ./cmd/rodlog
       - name: 🧪 Prepare Kitchen Sink Vitest

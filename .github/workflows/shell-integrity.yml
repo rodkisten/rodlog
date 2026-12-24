@@ -1,0 +1,57 @@
+name: Shell Integrity
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shell-integrity:
+    name: Bash and Zsh transparency
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Zsh
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq zsh
+
+      - name: Validate shell syntax
+        run: |
+          set -euo pipefail
+
+          for file in \
+            scripts/rodlog-context.sh \
+            scripts/rodlog-directory.sh \
+            scripts/rodlog-bash-env.sh \
+            scripts/rodlog-bash.sh \
+            scripts/rodlog-heading.sh \
+            scripts/rodlog-step.sh \
+            scripts/rodlog-step-event.sh
+          do
+            bash -n "$file"
+          done
+
+          for file in \
+            scripts/rodlog-context.sh \
+            scripts/rodlog-step.sh \
+            scripts/rodlog-step-event.sh \
+            scripts/rodlog-zsh.zsh \
+            scripts/rodlog-recall.zsh
+          do
+            zsh -n "$file"
+          done
+
+      - name: Machine output regression
+        run: python3 scripts/test-machine-output.py
+
+      - name: PTY and exit status regression
+        run: python3 scripts/test-shell-pty.py

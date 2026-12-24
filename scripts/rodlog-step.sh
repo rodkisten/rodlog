@@ -9,7 +9,7 @@ section() {
 }
 
 run() {
-  local status=0
+  local step_status=0
   local arg
 
   printf '$'
@@ -24,7 +24,7 @@ run() {
 
   started=$(date +%s%N)
 
-  "$@" || status=$?
+  "$@" || step_status=$?
 
   finished=$(date +%s%N)
 
@@ -35,11 +35,11 @@ run() {
   fi
 
   if command -v _rodlog_step_result >/dev/null 2>&1; then
-    _rodlog_step_result "$elapsed" "$status"
+    _rodlog_step_result "$elapsed" "$step_status"
   else
     builtin printf 'RODLOG DURATION NS: %s\n' "$elapsed"
-    builtin printf 'EXIT CODE: %d\n' "$status"
+    builtin printf 'EXIT CODE: %d\n' "$step_status"
   fi
 
-  return "$status"
+  return "$step_status"
 }

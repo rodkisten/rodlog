@@ -64,3 +64,6 @@ jobs:
 
       - name: Independent control transport
         run: python3 scripts/test-control-transport.py
+
+      - name: Clean installer regression
+        run: python3 scripts/test-clean-install.py

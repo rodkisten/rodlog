@@ -61,6 +61,10 @@ _rodlog_zsh_init() {
 _rodlog_terminal_begin() {
   local command_text=${1:-}
 
+  [[ -t 1 && -t 2 &&
+     ${RODLOG_MACHINE_OUTPUT:-0} != 1 ]] || return 0
+  (( ZSH_SUBSHELL == 0 )) || return 0
+
   printf '\033]777;rodlog;%s;begin\007' "$RODLOG_TERMINAL_MARKER"
 
   if (( $+functions[_rodlog_recall_excluded] )); then
@@ -76,6 +80,9 @@ _rodlog_terminal_begin() {
 _rodlog_terminal_end() {
 
   local command_status=$?
+  [[ -t 1 && -t 2 &&
+     ${RODLOG_MACHINE_OUTPUT:-0} != 1 ]] || return 0
+  (( ZSH_SUBSHELL == 0 )) || return 0
 
   if (( $+functions[_rodlog_recall_event] )); then
     _rodlog_recall_event "exit:$command_status"

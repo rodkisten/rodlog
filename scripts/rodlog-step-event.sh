@@ -4,6 +4,21 @@ _rodlog_step_result() {
   local duration="$1"
   local status="$2"
 
+  # Do not emit OSC or legacy textual metadata into
+  # captured command streams.
+  if [[ ${RODLOG_MACHINE_OUTPUT:-0} == 1 ||
+        ! -t 1 || ! -t 2 ]]; then
+    return 0
+  fi
+
+  if [[ -n ${BASH_VERSION:-} ]]; then
+    (( BASH_SUBSHELL == 0 )) || return 0
+  fi
+
+  if [[ -n ${ZSH_VERSION:-} ]]; then
+    (( ZSH_SUBSHELL == 0 )) || return 0
+  fi
+
   if [[ ${RODLOG_STEP_PROTOCOL:-0} == 1 &&
         ${RODLOG_TERMINAL_ACTIVE:-0} == 1 &&
         -n ${RODLOG_TERMINAL_MARKER:-} ]]; then

@@ -2,6 +2,9 @@
 # Never evaluate command text.
 
 _rodlog_recall_event() {
+  [[ -t 1 && -t 2 &&
+     ${RODLOG_MACHINE_OUTPUT:-0} != 1 ]] || return 0
+  (( ZSH_SUBSHELL == 0 )) || return 0
   [[ -n ${RODLOG_TERMINAL_MARKER:-} ]] ||
     return 0
 

@@ -61,3 +61,6 @@ jobs:
 
       - name: Project context isolation
         run: bash scripts/test-project-context.sh
+
+      - name: Independent control transport
+        run: python3 scripts/test-control-transport.py

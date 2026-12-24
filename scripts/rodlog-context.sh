@@ -80,3 +80,62 @@ rodlog_context() {
 
   _rodlog_emit cwd "$encoded"
 }
+
+
+# Explicit experimental control transport.
+# Never used implicitly by directory or prompt hooks.
+# The caller owns the dedicated descriptor.
+rodlog_control_emit() {
+  [[ ${RODLOG_CONTROL_ENABLED:-0} == 1 &&
+     ${RODLOG_MACHINE_OUTPUT:-0} != 1 &&
+     ${RODLOG_TERMINAL_ACTIVE:-0} == 1 ]] ||
+    return 0
+
+  local control_fd="${RODLOG_CONTROL_FD:-}"
+  local event="${1:-}"
+  local payload="${2:-}"
+  local marker="${RODLOG_TERMINAL_MARKER:-}"
+
+  # Only dedicated descriptors in a bounded range.
+  case "$control_fd" in
+    [3-9]|[1-9][0-9]) ;;
+    *) return 0 ;;
+  esac
+
+  case "$marker" in
+    ''|*[!a-zA-Z0-9_.-]*) return 0 ;;
+  esac
+
+  # No arbitrary command text or terminal control bytes.
+  case "$event" in
+    cwd|step|result) ;;
+    *) return 0 ;;
+  esac
+
+  case "$payload" in
+    ''|*[!a-zA-Z0-9_./+=:-]*) return 0 ;;
+  esac
+
+  # Keep each frame bounded.
+  (( ${#payload} <= 2048 )) || return 0
+  (( ${#marker} <= 128 )) || return 0
+
+  # Reject ephemeral subshells. A separately launched
+  # script can explicitly inherit the control descriptor.
+  if [[ -n ${BASH_VERSION:-} ]]; then
+    (( BASH_SUBSHELL == 0 )) || return 0
+  fi
+
+  if [[ -n ${ZSH_VERSION:-} ]]; then
+    (( ZSH_SUBSHELL == 0 )) || return 0
+  fi
+
+  # Silence transport failures. Never fall back to
+  # stdout, stderr or /dev/tty.
+  {
+    builtin printf 'RLC1;%s;%s;%s\n' \
+      "$marker" "$event" "$payload" >&"$control_fd"
+  } 2>/dev/null || true
+
+  return 0
+}

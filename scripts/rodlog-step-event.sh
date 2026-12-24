@@ -2,7 +2,7 @@
 
 _rodlog_step_result() {
   local duration="$1"
-  local status="$2"
+  local step_status="$2"
 
   # Do not emit OSC or legacy textual metadata into
   # captured command streams.
@@ -27,7 +27,7 @@ _rodlog_step_result() {
       '\033]777;rodlog;%s;cwd;result:%s:%s\007' \
       "$RODLOG_TERMINAL_MARKER" \
       "$duration" \
-      "$status"
+      "$step_status"
 
     return 0
   fi
@@ -38,5 +38,5 @@ _rodlog_step_result() {
 
   builtin printf \
     'EXIT CODE: %d\n' \
-    "$status"
+    "$step_status"
 }

@@ -179,3 +179,91 @@ assert b"\x1b]777;rodlog;" in output
 print("PASS: interactive terminal metadata preserved")
 
 print("PASS: machine output transparency suite")
+
+
+# ZSH_MACHINE_OUTPUT_REGRESSION
+
+zsh_env = env.copy()
+zsh_env["RODLOG_TEST_SCRIPTS"] = str(root)
+
+zsh_prefix = """
+source "$RODLOG_TEST_SCRIPTS/rodlog-context.sh"
+source "$RODLOG_TEST_SCRIPTS/rodlog-step-event.sh"
+source "$RODLOG_TEST_SCRIPTS/rodlog-recall.zsh"
+"""
+
+zsh_cases = [
+    ("startup", "true", b""),
+    (
+        "command substitution",
+        'value=$(cd /tmp && rodlog_context && pwd); '
+        'builtin printf "%s" "$value"',
+        b"/tmp",
+    ),
+    (
+        "nested substitution",
+        'builtin printf "%s" '
+        '"$(builtin printf "%s" "$(rodlog_context; pwd)")"',
+        os.fsencode(os.getcwd()),
+    ),
+    (
+        "context pipe",
+        "rodlog_context | cat",
+        b"",
+    ),
+    (
+        "recall capture",
+        "_rodlog_recall_event exclude",
+        b"",
+    ),
+    (
+        "step result capture",
+        "_rodlog_step_result 1000 0",
+        b"",
+    ),
+    (
+        "combined streams",
+        "{ rodlog_context; pwd; } 2>&1",
+        os.fsencode(os.getcwd()) + b"\n",
+    ),
+    (
+        "machine JSON",
+        """rodlog_context; builtin printf '{"ok":true}\\n'""",
+        b'{"ok":true}\n',
+    ),
+    (
+        "step result with nonzero status",
+        "_rodlog_step_result 1000 7",
+        b"",
+    ),
+    (
+        "step result inside substitution",
+        'value=$(_rodlog_step_result 1000 7); '
+        'builtin printf "%s" "$value"',
+        b"",
+    ),
+]
+
+for name, command, expected in zsh_cases:
+    result = subprocess.run(
+        ["zsh", "-f", "-c", zsh_prefix + command],
+        env=zsh_env,
+        capture_output=True,
+        timeout=10,
+    )
+
+    assert result.returncode == 0, (
+        name, result.returncode, result.stderr
+    )
+
+    assert result.stdout == expected, (
+        name, result.stdout, expected
+    )
+
+    assert result.stderr == b"", (
+        name, result.stderr
+    )
+
+    print("PASS: Zsh", name)
+
+print(f"PASS: Zsh transparency {len(zsh_cases)}/{len(zsh_cases)}")

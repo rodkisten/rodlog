@@ -157,3 +157,18 @@ Writes are performed atomically. After applying edits, rodlog reruns the TypeScr
 intelligence adapter from a fresh compiler snapshot and renders the remaining diagnostics.
 `--transport=jsonl` is deliberately read-only and cannot be combined with an applying
 fix mode.
+
+### Experimental dedicated control plane
+
+Set `RODLOG_CONTROL_ENABLED=1` before launching a new
+interactive Rodlog terminal session to enable shadow mode.
+
+The private Unix datagram endpoint receives validated
+directory and step-result metadata. Existing OSC events
+remain authoritative for rendering. Datagram delivery is
+best effort; startup races, saturation and receiver
+unavailability must not interrupt shell commands.
+
+No datagram is written to stdout or stderr by the emitter.
+The experimental descriptor transport remains available
+for explicit callers. Shadow mode is disabled by default.

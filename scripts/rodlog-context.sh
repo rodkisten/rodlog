@@ -79,6 +79,7 @@ rodlog_context() {
   ) || return 0
 
   _rodlog_emit cwd "$encoded"
+  rodlog_control_emit cwd "$encoded"
 }
 
 
@@ -90,6 +91,17 @@ rodlog_control_emit() {
      ${RODLOG_MACHINE_OUTPUT:-0} != 1 &&
      ${RODLOG_TERMINAL_ACTIVE:-0} == 1 ]] ||
     return 0
+
+
+  if [[ -n ${RODLOG_CONTROL_SOCKET:-} ]]; then
+    _rodlog_output_allowed || return 0
+
+    local control_binary="${RODLOG_CONTROL_BINARY:-rodlog}"
+
+    command "$control_binary" control emit       "${1:-}" "${2:-}" >/dev/null 2>&1 || :
+
+    return 0
+  fi
 
   local control_fd="${RODLOG_CONTROL_FD:-}"
   local event="${1:-}"

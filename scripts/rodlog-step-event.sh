@@ -28,6 +28,7 @@ _rodlog_step_result() {
   if [[ ${RODLOG_STEP_PROTOCOL:-0} == 1 ]] &&
      _rodlog_metadata_allowed; then
     _rodlog_emit cwd "result:$duration:$step_status"
+    rodlog_control_emit result "$duration:$step_status"
     return 0
   fi
 

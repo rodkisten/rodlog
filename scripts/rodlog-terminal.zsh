@@ -69,6 +69,23 @@ _rodlog_terminal_bootstrap() {
     fi
   fi
 
+
+  local control_directory=""
+  local -x RODLOG_CONTROL_SOCKET=""
+  local -x RODLOG_CONTROL_BINARY="$binary"
+
+  if [[ ${RODLOG_CONTROL_ENABLED:-0} == 1 ]] &&
+     "$binary" control --check-datagram-v1 >/dev/null 2>&1; then
+    control_directory=$(
+      umask 077
+      mktemp -d /tmp/rodlog-control.XXXXXXXX
+    ) || control_directory=""
+
+    if [[ -n $control_directory ]]; then
+      RODLOG_CONTROL_SOCKET="$control_directory/s"
+    fi
+  fi
+
   local original_shell=${SHELL:-$shell}
   local invocation="SHELL=${(qq)original_shell} exec ${(qq)shell} -i"
   SHELL=/bin/sh command script --quiet --flush --return --command "$invocation" /dev/null |
@@ -78,6 +95,12 @@ _rodlog_terminal_bootstrap() {
   if [[ -n $recall_directory ]]; then
     command rm -f -- "$RODLOG_RECALL_SOCKET"
     command rmdir -- "$recall_directory" 2>/dev/null || :
+  fi
+
+
+  if [[ -n $control_directory ]]; then
+    command rm -f -- "$RODLOG_CONTROL_SOCKET"
+    command rmdir -- "$control_directory" 2>/dev/null || :
   fi
 
   exit "${result[1]}"

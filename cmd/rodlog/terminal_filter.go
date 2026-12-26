@@ -75,6 +75,8 @@ func runTerminalFilter(args []string, stdin io.Reader, stdout io.Writer) int {
 		}
 	}
 
+	shadow := startControlShadow(marker)
+	defer shadow.Close()
 	copyStream := stream.Copy
 	if os.Getenv("RODLOG_TERMINAL_ACTIVITY") != "0" && marker != "" && !raw {
 		if file, ok := stdout.(*os.File); ok {

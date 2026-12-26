@@ -1,6 +1,7 @@
 """Smoke test for the Linux Zsh PTY transport (no real HOME changes)."""
 import errno
 import os
+import re
 import pathlib
 import pty
 import select
@@ -31,6 +32,27 @@ with tempfile.TemporaryDirectory() as temp:
     for key in ("RODLOG_TERMINAL_ACTIVE", "RODLOG_TERMINAL_OWNER", "RODLOG_TERMINAL_BINARY", "RODLOG_TERMINAL", "RODLOG_MODE",
                 "RODLOG_COLOR", "NO_COLOR", "RODLOG_CONFIG", "RODLOG_TERMINAL_PILL", "RODLOG_TERMINAL_MARKER"):
         env.pop(key, None)
+    # Make the Git rendering contract independent of the checkout.
+    links = os.environ.get("RODLOG_TEST_LINKS", "0")
+    assert links in ("0", "1"), links
+    for key in list(env):
+        if key.startswith("GIT_"):
+            env.pop(key)
+    for key in (
+        "RODLOG_MACHINE_OUTPUT",
+        "RODLOG_CONTROL_ENABLED",
+        "RODLOG_CONTROL_FD",
+        "RODLOG_GIT_REMOTE",
+        "RODLOG_RECALL_SOCKET",
+        "BASH_ENV",
+        "ENV",
+    ):
+        env.pop(key, None)
+    env["RODLOG_LINKS"] = links
+    if links == "1":
+        env["RODLOG_GIT_REMOTE"] = (
+            "https://github.com/fixture/rodlog.git"
+        )
     env["RODLOG_ENTER_RECOVERY"] = "0"
     env["SHELL"] = shutil.which("zsh")
     env["RODLOG_EXPECTED_SHELL"] = env["SHELL"]
@@ -41,6 +63,7 @@ with tempfile.TemporaryDirectory() as temp:
     subprocess.run(["sh", str(here / "install-zsh.sh")], env=env, check=True)
     pid, master = pty.fork()
     if pid == 0:
+        os.chdir(root)
         os.execvpe("zsh", ["zsh", "-i"], env)
 
     output = bytearray()
@@ -59,21 +82,33 @@ with tempfile.TemporaryDirectory() as temp:
                 output.extend(chunk)
         assert needle in output[start:], bytes(output)
 
+
+    # Do not inject the next command while the previous
+    # command still owns the terminal execution window.
+    prompt_ready = b"\x1b[?2004h"
+    command_start = 0
+
+    def send_command(data):
+        global command_start
+        read_until(prompt_ready, start=command_start)
+        command_start = len(output)
+        os.write(master, data)
+
     try:
         read_until(b"rodlog-test>")
-        os.write(master, b"[[ -t 0 && -t 1 && -t 2 ]] && printf 'PTY_%s\\n' OK; printf '%s' raw | cat > $HOME/redirected; false; printf 'STATUS_%s\\n' $?\n")
+        send_command(b"[[ -t 0 && -t 1 && -t 2 ]] && printf 'PTY_%s\\n' OK; printf '%s' raw | cat > $HOME/redirected; false; printf 'STATUS_%s\\n' $?\n")
         read_until(b"STATUS_1")
         assert b"PTY_OK" in output
         assert (root / "redirected").read_text() == "raw"
         assert output.count(b"STARTUP_MARKER") == 1
         # No intermediary Zsh -c: only outer interactive shell and PTY child.
         assert (root / "zshenv-invocations").read_text().splitlines() == ["startup", "startup"]
-        os.write(master, b'[[ "$SHELL" == "$RODLOG_EXPECTED_SHELL" ]] && printf "SHELL_%s\\n" OK\n')
+        send_command(b'[[ "$SHELL" == "$RODLOG_EXPECTED_SHELL" ]] && printf "SHELL_%s\\n" OK\n')
         read_until(b"SHELL_OK")
         if real_binary:
-            os.write(master, b'[[ "$RODLOG_TERMINAL_OWNER" == $$ ]] && printf "OWNER_%s\\n" OK\n')
+            send_command(b'[[ "$RODLOG_TERMINAL_OWNER" == $$ ]] && printf "OWNER_%s\\n" OK\n')
             read_until(b"OWNER_OK\r\n")
-            os.write(master, b"printf 'ERROR %s\\n' terminal_check; printf 'WARNING %s\\n' second; printf 'xyz_%s\\n' untouched\n")
+            send_command(b"printf 'ERROR %s\\n' terminal_check; printf 'WARNING %s\\n' second; printf 'xyz_%s\\n' untouched\n")
             read_until(b"xyz_untouched\r\n")
             read_until(b"rodlog-test>", start=output.index(b"xyz_untouched\r\n"))
             assert b"\x1b[" in output and b"ERROR\x1b[0m terminal_check" in output, bytes(output)
@@ -82,20 +117,55 @@ with tempfile.TemporaryDirectory() as temp:
             assert output.index(pill) > output.index(b"xyz_untouched\r\n"), bytes(output)
             assert b";rodlog;" not in output, bytes(output)
             start = len(output)
-            os.write(master, b"(printf 'On branch %s\\n' mixed_branch; (printf 'ok\\t%s\\t(cached)\\n' example/pkg); printf 'ERROR %s\\n' mixed_error)\n")
+            send_command(b"(printf 'On branch %s\\n' mixed_branch; (printf 'ok\\t%s\\t(cached)\\n' example/pkg); printf 'ERROR %s\\n' mixed_error)\n")
             read_until(b"mixed_error\r\n", start=start)
             read_until(b"rodlog-test>", start=output.index(b"mixed_error\r\n", start))
             segment = bytes(output[start:])
-            assert b"On branch mixed_branch\x1b[0m" in segment, segment
+            branch_lines = [
+                line
+                for line in segment.split(b"\r\n")
+                if re.sub(
+                    rb"\x1b\[[0-?]*[ -/]*[@-~]",
+                    b"",
+                    line,
+                ).startswith(b"On branch ")
+            ]
+            assert len(branch_lines) == 1, segment
+            branch_line = branch_lines[0]
+
+            if links == "1":
+                opening = (
+                    b"\x1b]8;;"
+                    b"https://github.com/fixture/rodlog/tree/mixed_branch"
+                    b"\x1b\\"
+                )
+                closing = b"\x1b]8;;\x1b\\"
+
+                assert opening in branch_line, branch_line
+                assert (
+                    opening
+                    + b"mixed_branch"
+                    + closing
+                    + b"\x1b[0m"
+                ) in branch_line, branch_line
+
+                assert b"\x1b[" in branch_line, branch_line
+            else:
+                assert (
+                    b"On branch mixed_branch\x1b[0m"
+                    in branch_line
+                ), branch_line
+                assert b"\x1b]8;;" not in branch_line, branch_line
+
             assert b"ok\texample/pkg\t(cached)\x1b[0m" in segment, segment
             assert segment.count(pill) == 1, segment
             assert segment.index(pill) > segment.index(b"mixed_error\r\n"), segment
 
-            os.write(master, b"printf 'xyz_%s\\n' rawonly\n")
+            send_command(b"printf 'xyz_%s\\n' rawonly\n")
             read_until(b"xyz_rawonly\r\n")
             read_until(b"rodlog-test>", start=output.index(b"xyz_rawonly\r\n"))
             assert output.count(pill) == 2, bytes(output)
-            os.write(master, b"printf 'ERROR %s\\n' next_check\n")
+            send_command(b"printf 'ERROR %s\\n' next_check\n")
             read_until(b"next_check\r\n")
             read_until(b"rodlog-test>", start=output.index(b"next_check\r\n"))
             assert output.count(pill) == 3, bytes(output)
@@ -118,12 +188,12 @@ with tempfile.TemporaryDirectory() as temp:
             ]
             for command, tokens, expected in cases:
                 start = len(output)
-                os.write(master, (command + "\n").encode())
+                send_command((command + "\n").encode())
                 for token in tokens:
                     read_until(b"\x1b[0m " + token.encode() + b"\r\n")
                 # Each result is unique even if the status repeats.
                 suffix = str(start)
-                os.write(master, ("printf 'NESTED_STATUS_%s_%s\\n' " + suffix + " $?\n").encode())
+                send_command(("printf 'NESTED_STATUS_%s_%s\\n' " + suffix + " $?\n").encode())
                 read_until(("NESTED_STATUS_" + suffix + "_" + str(expected) + "\r\n").encode())
                 segment = bytes(output[start:])
                 assert segment.count(pill) == bool(tokens), segment
@@ -137,40 +207,40 @@ with tempfile.TemporaryDirectory() as temp:
             git_clone = root / "git-clone"
             subprocess.run(["git", "clone", "-q", str(git_repo), str(git_clone)], check=True, env=env)
             start = len(output)
-            os.write(master, b'git -C "$HOME/git-clone" pull --progress\n')
+            send_command(b'git -C "$HOME/git-clone" pull --progress\n')
             read_until(b"Up to date\x1b[0m", start=start)
             read_until(b"rodlog-test>", start=output.index(b"Up to date\x1b[0m", start))
             assert b"Already up to date." in output[start:], bytes(output[start:])
             assert b"Git" in output[start:], bytes(output[start:])
             # Nested interactive shells must emit their own command boundaries.
             start = len(output)
-            os.write(master, b"zsh -i\n")
+            send_command(b"zsh -i\n")
             read_until(b"rodlog-test>", start=start)
             start = len(output)
-            os.write(master, b'git -C "$HOME/git-clone" pull --progress\n')
+            send_command(b'git -C "$HOME/git-clone" pull --progress\n')
             read_until(b"Up to date\x1b[0m", start=start)
             read_until(b"rodlog-test>", start=output.index(b"Up to date\x1b[0m", start))
-            os.write(master, b"exit\n")
+            send_command(b"exit\n")
             read_until(b"rodlog-test>", start=len(output))
             # Redirected data must not receive ANSI codes or pills.
-            os.write(master, b"(printf 'ERROR %s\\n' raw_file) > $HOME/nested-redirect; printf 'REDIRECT_%s\\n' OK\n")
+            send_command(b"(printf 'ERROR %s\\n' raw_file) > $HOME/nested-redirect; printf 'REDIRECT_%s\\n' OK\n")
             read_until(b"REDIRECT_OK\r\n")
             assert (root / "nested-redirect").read_bytes() == b"ERROR raw_file\n"
             # A complete line arrives before its producing subshell exits.
-            os.write(master, b"(printf 'ERROR %s\\n' streaming_case; sleep 2; printf 'DONE_%s\\n' stream)\n")
+            send_command(b"(printf 'ERROR %s\\n' streaming_case; sleep 2; printf 'DONE_%s\\n' stream)\n")
             read_until(b"\x1b[0m streaming_case\r\n", limit=1.5)
             assert b"DONE_stream\r\n" not in output
             assert pill not in output[output.index(b"streaming_case\r\n"):], bytes(output)
             read_until(b"DONE_stream\r\n")
             read_until(b"rodlog-test>", start=output.index(b"DONE_stream\r\n"))
             assert pill in output[output.index(b"DONE_stream\r\n"):], bytes(output)
-        os.write(master, b"sleep 10\n")
+        send_command(b"sleep 10\n")
         time.sleep(0.1)
         os.write(master, b"\x03")
         time.sleep(0.1)
-        os.write(master, b"printf 'INTERRUPT_%s\\n' $?\n")
+        send_command(b"printf 'INTERRUPT_%s\\n' $?\n")
         read_until(b"INTERRUPT_130")
-        os.write(master, b"exit 7\n")
+        send_command(b"exit 7\n")
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
             ended, status = os.waitpid(pid, os.WNOHANG)

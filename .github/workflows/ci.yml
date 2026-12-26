@@ -170,7 +170,8 @@ jobs:
           sudo apt-get install -y zsh
           bash scripts/test-zsh-integration.sh
           python3 scripts/test-zle-pty.py
-          RODLOG_BIN="$RUNNER_TEMP/rodlog" python3 scripts/test-terminal-pty.py
+          RODLOG_TEST_LINKS=0 RODLOG_BIN="$RUNNER_TEMP/rodlog" python3 scripts/test-terminal-pty.py
+          RODLOG_TEST_LINKS=1 RODLOG_BIN="$RUNNER_TEMP/rodlog" python3 scripts/test-terminal-pty.py
           go test -run '^$' -bench '^BenchmarkTerminalLatency$' -benchmem -benchtime=200ms .
           RODLOG_BIN="$RUNNER_TEMP/rodlog" python3 scripts/bench-terminal-pty.py
       - name: Shell hook checks

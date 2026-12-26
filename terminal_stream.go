@@ -57,6 +57,8 @@ type TerminalStream struct {
 	gitDiffFile             string
 	sectionTests            bool
 	tokenWarnings           int
+	semanticPending         []byte
+	managedAssembly         bool
 	pending                 []byte
 	partial, alternate      bool
 	styles                  uint32
@@ -66,7 +68,7 @@ type TerminalStream struct {
 }
 
 // TransformChunk preserves read boundaries when partial output must be forwarded.
-func (s *TerminalStream) transformOutput(chunk []byte) []byte {
+func (s *TerminalStream) renderOutput(chunk []byte) []byte {
 
 	if s.Recall != nil && s.active {
 		s.Recall.Observe(chunk)
@@ -363,7 +365,18 @@ func (s *TerminalStream) updateSGR(params string) {
 
 // Copy forwards all bytes immediately, even if the upstream command never
 // terminates its current line. No raw output is stored or persisted.
-func (s *TerminalStream) Copy(dst io.Writer, src io.Reader) error {
+func (s *TerminalStream) Copy(
+	dst io.Writer, src io.Reader,
+) error {
+	if s.Marker == "" || s.NoColor {
+		return s.copyRaw(dst, src)
+	}
+	return s.copyManaged(dst, src, false)
+}
+
+func (s *TerminalStream) copyRaw(
+	dst io.Writer, src io.Reader,
+) error {
 	buffer := make([]byte, 32*1024)
 	for {
 		n, err := src.Read(buffer)
@@ -375,6 +388,18 @@ func (s *TerminalStream) Copy(dst io.Writer, src io.Reader) error {
 			}
 			if written != len(data) {
 				return io.ErrShortWrite
+			}
+		}
+		if err != nil {
+			data := s.flushSemanticPending()
+			if len(data) > 0 {
+				n, writeErr := dst.Write(data)
+				if writeErr != nil {
+					return writeErr
+				}
+				if n != len(data) {
+					return io.ErrShortWrite
+				}
 			}
 		}
 		if err == io.EOF {

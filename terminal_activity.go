@@ -13,10 +13,25 @@ import (
 
 // CopyWithActivity serializes output and transient frames in one writer loop.
 // Enable only on an interactive terminal with command boundary markers.
-func (s *TerminalStream) CopyWithActivity(dst io.Writer, src io.Reader) error {
-	if s.Marker == "" || s.NoColor || s.NoPill {
-		return s.Copy(dst, src)
+func (s *TerminalStream) CopyWithActivity(
+	dst io.Writer, src io.Reader,
+) error {
+	if s.Marker == "" || s.NoColor {
+		return s.copyRaw(dst, src)
 	}
+
+	return s.copyManaged(dst, src, !s.NoPill)
+}
+
+func (s *TerminalStream) copyManaged(
+	dst io.Writer, src io.Reader, activity bool,
+) error {
+	previousAssembly := s.managedAssembly
+	s.managedAssembly = true
+
+	defer func() {
+		s.managedAssembly = previousAssembly
+	}()
 	type packet struct {
 		data []byte
 		err  error
@@ -42,10 +57,14 @@ func (s *TerminalStream) CopyWithActivity(dst io.Writer, src io.Reader) error {
 	ticker := time.NewTicker(40 * time.Millisecond)
 	defer ticker.Stop()
 	var started time.Time
+	var lastInput time.Time
 	visible := false
 	previousWidth := 0
 	var previousFrame progressFrame
 	write := func(data []byte) error {
+		if len(data) == 0 {
+			return nil
+		}
 		n, err := dst.Write(data)
 		if err == nil && n != len(data) {
 			return io.ErrShortWrite
@@ -67,11 +86,16 @@ func (s *TerminalStream) CopyWithActivity(dst io.Writer, src io.Reader) error {
 			}
 			wasActive := s.active
 			if len(p.data) > 0 {
+				lastInput = time.Now()
 				// Only coalesce complete, isolated download records. Mixed chunks
 				// and interactive controls retain their original streaming behavior.
+				hadPending := len(s.semanticPending) > 0
 				data := s.TransformChunk(p.data)
 				nextFrame := progressFrame{}
-				if wasActive && s.active && !s.activityUnsafe && !s.partial {
+				if activity && wasActive && s.active &&
+					!s.activityUnsafe && !s.partial &&
+					len(s.semanticPending) == 0 &&
+					!hadPending {
 					nextFrame = identifyProgressFrame(string(p.data), string(data), s.commandWidth())
 				}
 				if nextFrame.replaces(previousFrame) {
@@ -89,10 +113,15 @@ func (s *TerminalStream) CopyWithActivity(dst io.Writer, src io.Reader) error {
 			}
 			if !s.active {
 				started = time.Time{}
-				s.stepLabel = ""
-				s.stepStarted = time.Time{}
+				if activity {
+					s.stepLabel = ""
+					s.stepStarted = time.Time{}
+				}
 			}
 			if p.err != nil {
+				if err := write(s.flushSemanticPending()); err != nil {
+					return err
+				}
 				if len(s.pending) > 0 {
 					if err := write(s.pending); err != nil {
 						return err
@@ -105,7 +134,18 @@ func (s *TerminalStream) CopyWithActivity(dst io.Writer, src io.Reader) error {
 				return p.err
 			}
 		case now := <-ticker.C:
-			if previousFrame.kind != "" || !s.active || started.IsZero() || now.Sub(started) < 300*time.Millisecond || s.activityUnsafe || s.partial || s.alternate || s.state != 0 || s.styles != 0 || len(s.pending) != 0 {
+			if len(s.semanticPending) > 0 {
+				if now.Sub(lastInput) >= 80*time.Millisecond {
+					if err := clear(); err != nil {
+						return err
+					}
+					if err := write(s.flushSemanticPending()); err != nil {
+						return err
+					}
+				}
+				continue
+			}
+			if !activity || previousFrame.kind != "" || !s.active || started.IsZero() || now.Sub(started) < 300*time.Millisecond || s.activityUnsafe || s.partial || s.alternate || s.state != 0 || s.styles != 0 || len(s.pending) != 0 {
 				continue
 			}
 			label := "Executando"

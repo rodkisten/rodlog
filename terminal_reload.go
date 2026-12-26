@@ -28,6 +28,7 @@ func (s *TerminalStream) ReloadReady() bool {
 		!s.alternate &&
 		s.state == 0 &&
 		len(s.pending) == 0 &&
+		len(s.semanticPending) == 0 &&
 		s.stepLabel == ""
 }
 

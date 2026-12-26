@@ -32,6 +32,7 @@ func (s *TerminalStream) TransformChunk(chunk []byte) []byte {
 			(j < 0 || k < j) {
 
 			out.Write(s.transformOutput(chunk[:k]))
+			out.Write(s.flushSemanticPending())
 
 			frame := chunk[k:]
 			payload := frame[len(contextPrefix):]
@@ -72,6 +73,7 @@ func (s *TerminalStream) TransformChunk(chunk []byte) []byte {
 			index, length = i, len(begin)
 		}
 		out.Write(s.transformOutput(chunk[:index]))
+		out.Write(s.flushSemanticPending())
 		if !isBegin && s.active && !s.NoColor && !s.NoPill &&
 			(!s.partial || s.promptTail == [4]byte{' ', '\r', ' ', '\r'}) && !s.alternate && s.state == 0 && s.styles == 0 {
 			out.WriteString(s.finishSemanticStep())
